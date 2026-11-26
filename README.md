@@ -145,6 +145,16 @@ docker compose exec app php artisan test
 
 Tests run on a separate MySQL database, `academy_test`. `tests/TestCase.php` refuses to run on any other database, so the suite can never wipe development data.
 
+### AI-assisted development (Laravel Boost)
+
+[Laravel Boost](https://laravel.com/docs/boost) runs a local **MCP server** so coding assistants such as Claude Code can read this app's real state instead of guessing: the database schema, the last error, log entries, and the Laravel docs for the installed versions. It is a dev dependency, so it is **not** part of the release package.
+
+- `.mcp.json` registers the server. It runs inside the app container, so start Docker first (`docker compose up -d`). Claude Code asks you to approve the project server the first time.
+- Tools: `database-schema`, `database-query` (read-only), `database-connections`, `search-docs`, `last-error`, `read-log-entries`, `browser-logs`, `get-absolute-url`, `record-rule`.
+- It reads the development database `academy`. The test database is only used by `php artisan test`.
+- Project rules for assistants (domain rules, stack limits, branch and commit conventions) live in `.ai/guidelines/`. After editing them run `docker compose exec app php artisan boost:install --guidelines`, which rewrites `CLAUDE.md`.
+- For another editor run `docker compose exec app php artisan boost:install --mcp`, then change the generated command to `docker compose exec -T app php artisan boost:mcp`, because the database host `db` only exists inside Docker.
+
 ### Project structure
 
 ```
