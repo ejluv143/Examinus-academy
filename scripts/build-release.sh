@@ -42,7 +42,7 @@ tar -c \
   --exclude='./node_modules' --exclude='./vendor' --exclude='./dist' --exclude='./build' \
   --exclude='./tests' --exclude='./docker' --exclude='./docs' --exclude='./scripts' \
   --exclude='./Dockerfile' --exclude='./docker-compose.yml' --exclude='./.dockerignore' \
-  --exclude='./AGENTS.md' --exclude='./CLAUDE.md' --exclude='./phpunit.xml' --exclude='./package.json' --exclude='./package-lock.json' --exclude='./vite.config.js' \
+  --exclude='./AGENTS.md' --exclude='./CLAUDE.md' --exclude='./.ai' --exclude='./.mcp.json' --exclude='./boost.json' --exclude='./phpunit.xml' --exclude='./package.json' --exclude='./package-lock.json' --exclude='./vite.config.js' \
   --exclude='./public' --exclude='./storage/logs' --exclude='./storage/framework' \
   --exclude='./bootstrap/cache' --exclude='*.sqlite' --exclude='.phpunit.result.cache' \
   . | tar -x -C "$APP"
