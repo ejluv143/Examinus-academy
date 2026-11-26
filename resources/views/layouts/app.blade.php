@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="csrf-token" content="{{ csrf_token() }}">
+
+        <title>{{ isset($title) ? $title.' · ' : '' }}{{ config('app.name') }}</title>
+
+        {{-- Icons: Material Symbols from Google Fonts (needs internet; self-host later if the school network blocks it). --}}
+        <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap" rel="stylesheet">
+
+        @vite(['resources/css/app.css', 'resources/js/app.js'])
+        @livewireStyles
+    </head>
+    <body class="bg-surface font-body text-body-md text-on-surface antialiased" x-data="{ nav: false }">
+        <x-sidebar />
+
+        {{-- Mobile backdrop --}}
+        <div x-show="nav" x-cloak x-transition.opacity @click="nav = false" class="fixed inset-0 z-40 bg-inverse-surface/50 lg:hidden"></div>
+
+        <div class="lg:pl-64">
+            <x-topbar />
+
+            <main class="relative min-h-screen bg-surface pt-16">
+                @if (isset($header))
+                    <div class="mx-auto w-full max-w-7xl px-space-lg pt-space-lg">
+                        {{ $header }}
+                    </div>
+                @endif
+                {{ $slot }}
+            </main>
+        </div>
+        @livewireScripts
+    </body>
+</html>
