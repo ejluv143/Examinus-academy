@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use App\Support\SampleSchedule;
 
 test('guests are sent to login', function () {
     $this->get('/defense-schedules')->assertRedirect('/login');
@@ -32,7 +33,7 @@ test('a defense with an open panel seat is shown as waiting, not scheduled', fun
 });
 
 test('the adviser is never listed on the panel', function () {
-    foreach (App\Support\SampleSchedule::sessions() as $s) {
+    foreach (SampleSchedule::sessions() as $s) {
         $panel = array_filter(array_merge([$s['chair']], array_map(fn ($m) => $m[0], $s['members']), [$s['expert']]));
         expect($panel)->not->toContain($s['adviser']);
     }
