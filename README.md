@@ -31,6 +31,7 @@ Grades are computed **per student** with the weights and verdict bands from the 
 ![Tailwind CSS 4](https://img.shields.io/badge/Tailwind-4-06B6D4?logo=tailwindcss&logoColor=white)
 ![MySQL 8.0](https://img.shields.io/badge/MySQL-8.0-4479A1?logo=mysql&logoColor=white)
 ![Tests: Pest](https://img.shields.io/badge/tests-Pest-F28D1A)
+![CI](https://github.com/ejluv143/Examinus-academy/actions/workflows/ci.yml/badge.svg)
 
 > **Pre-alpha.** The eight main screens below are built from the approved designs and run on **sample data**. Nothing is saved yet, and every sample screen shows a red "Sample data" badge.
 
@@ -56,6 +57,7 @@ Screenshots of the running app, taken on the sample data (the people and project
 - [Support](#support)
 - [Roadmap](#roadmap)
 - [Contributing](#contributing)
+- [CI/CD](#cicd)
 - [Deployment](#deployment)
 - [Security and privacy](#security-and-privacy)
 - [Authors and acknowledgment](#authors-and-acknowledgment)
@@ -224,16 +226,59 @@ Example: `feat/proposal-form`.
 
 Title: `[Not done] CODE — title`. Body: `## Problem` and `## Definition of done` (a checklist). Label: `high priority` or `low priority`.
 
+## CI/CD
+
+GitHub Actions runs the checks and builds the package. The workflows are in `.github/workflows/`.
+
+| Workflow | When it runs | What it does |
+|---|---|---|
+| `ci.yml` | Every push to any branch, and by hand | **Code style**: Laravel Pint. **Tests**: PHP 8.3 and a MySQL 8.0 service, builds the assets, runs the Pest suite on `academy_test`. |
+| `release.yml` | A version tag (`v0.1.0`) or by hand | Builds `examinus-academy.zip`, uploads it as an artifact and, on a tag, attaches it to a GitHub release. An optional **deploy** job pushes it to the school server (see below). |
+| Dependabot | Weekly | Opens pull requests for Composer, npm, GitHub Actions and Docker updates. |
+
+Run the same checks locally before you push:
+
+```bash
+docker compose exec app vendor/bin/pint --test    # code style (drop --test to fix)
+docker compose exec app php artisan test          # tests
+```
+
+### Releasing
+
+```bash
+git tag v0.1.0 && git push origin v0.1.0      # builds the package and creates the release
+bash scripts/build-release.sh                 # or build it on your own machine: dist/examinus-academy.zip
+```
+
+On a machine where `npm` cannot install (an exFAT drive), build the assets first and run `SKIP_ASSETS=1 bash scripts/build-release.sh`.
+
+The zip holds two folders:
+
+- `examinus-academy/`: the app with production dependencies only. Upload it **above** `public_html`.
+- `public_html/`: the contents of `public/`, with `index.php` already pointing at `../examinus-academy`.
+
+### Deploying from Actions
+
+The deploy job is **off by default**. It runs only when someone starts `release.yml` by hand and ticks **deploy**, and it waits for approval of the `production` environment. Before it can work:
+
+1. School IT confirms SSH access, the paths and PHP 8.3 ([#9](https://github.com/ejluv143/Examinus-academy/issues/9)).
+2. In the repository settings create the **production** environment, add required reviewers, and add the secrets `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`, `DEPLOY_APP_PATH` and `DEPLOY_PUBLIC_PATH` (and `DEPLOY_PORT` if it is not 22).
+3. Create `.env` and the `storage/` folders on the server once by hand. A deploy never overwrites them.
+
+The job uploads the files, then runs `php artisan down`, `migrate --force`, the config, route and view caches, and `up`.
+
+Recommended: protect `main` in the repository settings and require the **Code style** and **Tests** checks before a pull request can merge.
+
 ## Deployment
 
 Production is the school's cPanel server. The plan, in short:
 
-1. Install dependencies without dev packages and build the assets locally.
-2. Upload the app one level above `public_html`, and the contents of `public/` into it.
-3. Set `.env` for the cPanel database and mail account, run `php artisan migrate --force`, and cache config and routes.
+1. Build the package (see [CI/CD](#cicd)).
+2. Upload `examinus-academy/` one level above `public_html`, and `public_html/` into it.
+3. Create `.env` for the cPanel database and mail account, run `php artisan migrate --force`, and cache config and routes.
 4. Add the one-minute cron: `* * * * * php /path/to/artisan schedule:run`.
 
-A step-by-step runbook and a script that builds an upload-ready zip are tracked as issues. Nothing is deployed yet, and the cPanel details are provisional until school IT answers.
+A step-by-step runbook is tracked as [#10](https://github.com/ejluv143/Examinus-academy/issues/10). Nothing is deployed yet, and the cPanel details are provisional until school IT answers.
 
 ## Security and privacy
 
