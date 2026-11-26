@@ -9,7 +9,7 @@
         ['label' => 'Panel Assignments', 'icon' => 'group',               'route' => 'panels.index'],
         ['label' => 'Defense Schedules', 'icon' => 'calendar_today',      'route' => 'schedule.index'],
         ['label' => 'Evaluations',       'icon' => 'assignment_turned_in','route' => 'evaluations.index'],
-        ['label' => 'Approvals',         'icon' => 'check_circle',        'route' => null, 'badge' => 2],
+        ['label' => 'Approvals',         'icon' => 'check_circle',        'route' => 'approvals.index', 'badge' => 2],
         ['label' => 'Reports',           'icon' => 'bar_chart',           'route' => null],
         ['label' => 'Settings',          'icon' => 'settings',            'route' => 'profile'],
     ];
