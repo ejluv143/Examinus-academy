@@ -34,6 +34,10 @@ Route::view('evaluations', 'evaluations.index')
     ->middleware(['auth', 'verified'])
     ->name('evaluations.index');
 
+Route::view('approvals', 'approvals.index')
+    ->middleware(['auth', 'verified'])
+    ->name('approvals.index');
+
 Route::view('document-reviews', 'reviews.show')
     ->middleware(['auth', 'verified'])
     ->name('reviews.show');

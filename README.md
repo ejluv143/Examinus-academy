@@ -33,7 +33,7 @@ Grades are computed **per student** with the weights and verdict bands from the 
 ![Tests: Pest](https://img.shields.io/badge/tests-Pest-F28D1A)
 ![CI](https://github.com/ejluv143/Examinus-academy/actions/workflows/ci.yml/badge.svg)
 
-> **Pre-alpha.** The eight main screens below are built from the approved designs and run on **sample data**. Nothing is saved yet, and every sample screen shows a red "Sample data" badge.
+> **Pre-alpha.** The nine main screens below are built from the approved designs and run on **sample data**. Nothing is saved yet, and every sample screen shows a red "Sample data" badge.
 
 ## Visuals
 
@@ -46,7 +46,7 @@ Screenshots of the running app, taken on the sample data (the people and project
 | ![Projects](docs/images/projects.jpg) **Projects.** Registry with search, stage tabs and a status filter. | ![My Capstone](docs/images/my-capstone.jpg) **My Capstone.** A team's milestones, current submission and open comments. |
 | ![Submissions](docs/images/submissions.jpg) **Submissions.** Deliverables D1 to D19, upload staging and version history. | ![Document Reviews](docs/images/document-reviews.jpg) **Document Reviews.** Manuscript, index and comment threads side by side. |
 | ![Panel Assignments](docs/images/panel-assignments.jpg) **Panel Assignments.** Chair, two members and an optional content expert, with the adviser rule. | ![Defense Schedules](docs/images/defense-schedules.jpg) **Defense Schedules.** Weekly timetable, defense details and conflicts. |
-| ![Evaluations](docs/images/evaluations.jpg) **Evaluations.** Per-student scoring with the SIC weights and a verdict gate. | |
+| ![Evaluations](docs/images/evaluations.jpg) **Evaluations.** Per-student scoring with the SIC weights and a verdict gate. | ![Approvals](docs/images/approvals.jpg) **Approvals.** The approval sheet signature chain, revision list and your decision. |
 
 ## Contents
 
@@ -133,6 +133,7 @@ Sign in at http://localhost:8000/login with the seeded development account. Ever
 | Panel Assignments | `/panel-assignments` | Seat a candidate, add a content expert, see why the adviser cannot be chosen |
 | Defense Schedules | `/defense-schedules` | Pick a session, filter by kind, resolve a room or panelist conflict |
 | Evaluations | `/evaluations` | Score each student, switch between final defense and proposal, submit, and reach the verdict gate |
+| Approvals | `/approvals` | Sign the approval sheet, return it for correction or refer it back to the panel, and follow the signature chain |
 
 These interactions change only what is on the screen. Nothing is saved until phase 1 and later phases land.
 
@@ -158,7 +159,7 @@ resources/
   views/
     layouts/        App shell
     components/     Sidebar and top bar
-    projects/ capstone/ reviews/ submissions/ panels/ schedule/ evaluations/
+    projects/ capstone/ reviews/ submissions/ panels/ schedule/ evaluations/ approvals/
 routes/web.php
 tests/Feature/      One test file per screen, plus auth
 ```
@@ -182,7 +183,7 @@ Work is tracked as [GitHub issues](https://github.com/ejluv143/Examinus-academy/
 
 | Phase | Content | Status |
 |---|---|---|
-| 0 | Layout, sidebar and the eight screens on sample data | Done |
+| 0 | Layout, sidebar and the nine screens on sample data | Done |
 | 1 | Users, roles, terms, teams and the proposal flow | Planned |
 | 2 | Deliverables D1 to D19, versions and secure file uploads | Planned |
 | 3 | PDF viewer with page and text comments | Planned |
@@ -307,7 +308,7 @@ Not chosen yet. The choice depends on the school's intellectual property policy 
 
 **Pre-alpha, in active development.**
 
-- **Done:** the app shell and the eight screens on sample data, Docker setup, the test suite, the design document and the hosting request.
+- **Done:** the app shell and the nine screens on sample data, Docker setup, the test suite, the design document and the hosting request.
 - **Next:** phase 1, real users, roles, teams and the proposal flow ([#2](https://github.com/ejluv143/Examinus-academy/issues/2)).
 - **Waiting on others:** answers from the school IT office ([#9](https://github.com/ejluv143/Examinus-academy/issues/9)) and the official evaluation forms ([#8](https://github.com/ejluv143/Examinus-academy/issues/8)).
 - **Not deployed anywhere yet.**
