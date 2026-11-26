@@ -13,7 +13,7 @@
     <div class="flex items-center gap-space-md">
         <div class="hidden items-center gap-space-xs rounded-lg bg-surface-container px-space-sm py-space-xs text-on-surface-variant xl:flex">
             <span class="material-symbols-outlined text-[18px] text-primary">event</span>
-            <span class="font-data-tabular text-data-tabular">{{ config('academy.term_label') }}</span>
+            <span class="font-data-tabular text-data-tabular">{{ \App\Models\Term::current()?->label ?? config('academy.term_label') }}</span>
         </div>
 
         <button type="button" aria-label="Notifications" class="relative rounded-full p-space-xs text-on-surface-variant transition-colors hover:bg-surface-container">
