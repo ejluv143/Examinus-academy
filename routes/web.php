@@ -61,6 +61,10 @@ Route::view('document-reviews', 'reviews.show')
     ->middleware(['auth', 'verified', 'role:faculty,coordinator,admin'])
     ->name('reviews.show');
 
+Route::view('reports', 'reports.index')
+    ->middleware(['auth', 'verified', 'role:faculty,coordinator,admin'])
+    ->name('reports.index');
+
 Route::view('profile', 'profile')
     ->middleware(['auth'])
     ->name('profile');

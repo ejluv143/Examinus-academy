@@ -33,7 +33,7 @@ Grades are computed **per student** with the weights and verdict bands from the 
 ![Tests: Pest](https://img.shields.io/badge/tests-Pest-F28D1A)
 ![CI](https://github.com/ejluv143/Examinus-academy/actions/workflows/ci.yml/badge.svg)
 
-> **Pre-alpha.** The **student area** (dashboard, team, proposal) is real: it uses the database, roles and the audit log. The nine staff screens below are built from the approved designs and still run on **sample data**; each shows a red "Sample data" badge.
+> **Pre-alpha.** The **student area** (dashboard, team, proposal) is real: it uses the database, roles and the audit log. The ten staff screens below are built from the approved designs and still run on **sample data**; each shows a red "Sample data" badge.
 
 ## Visuals
 
@@ -47,6 +47,7 @@ Screenshots of the running app, taken on the sample data (the people and project
 | ![Submissions](docs/images/submissions.jpg) **Submissions.** Deliverables D1 to D19, upload staging and version history. | ![Document Reviews](docs/images/document-reviews.jpg) **Document Reviews.** Manuscript, index and comment threads side by side. |
 | ![Panel Assignments](docs/images/panel-assignments.jpg) **Panel Assignments.** Chair, two members and an optional content expert, with the adviser rule. | ![Defense Schedules](docs/images/defense-schedules.jpg) **Defense Schedules.** Weekly timetable, defense details and conflicts. |
 | ![Evaluations](docs/images/evaluations.jpg) **Evaluations.** Per-student scoring with the SIC weights and a verdict gate. | ![Approvals](docs/images/approvals.jpg) **Approvals.** The approval sheet signature chain, revision list and your decision. |
+| ![Reports](docs/images/reports.jpg) **Reports.** Term results by guideline band, progress, workload and compliance. | |
 
 ### Student area (real data)
 
@@ -176,6 +177,7 @@ Sign in at http://localhost:8000/login. Staff screens need a staff account, and 
 | Defense Schedules | `/defense-schedules` | Pick a session, filter by kind, resolve a room or panelist conflict |
 | Evaluations | `/evaluations` | Score each student, switch between final defense and proposal, submit, and reach the verdict gate |
 | Approvals | `/approvals` | Sign the approval sheet, return it for correction or refer it back to the panel, and follow the signature chain |
+| Reports | `/reports` | Switch between results, progress, advisers and panels, and compliance; filter results by project category |
 
 These interactions change only what is on the screen. Nothing is saved until phase 1 and later phases land.
 
@@ -214,7 +216,7 @@ resources/
   views/
     layouts/        App shell
     components/     Sidebar and top bar
-    projects/ capstone/ reviews/ submissions/ panels/ schedule/ evaluations/ approvals/
+    projects/ capstone/ reviews/ submissions/ panels/ schedule/ evaluations/ approvals/ reports/
 routes/web.php
 tests/Feature/      One test file per screen, plus auth
 ```
@@ -238,7 +240,7 @@ Work is tracked as [GitHub issues](https://github.com/ejluv143/Examinus-academy/
 
 | Phase | Content | Status |
 |---|---|---|
-| 0 | Layout, sidebar and the nine screens on sample data | Done |
+| 0 | Layout, sidebar and the ten staff screens on sample data | Done |
 | 1 | Users, roles, terms, teams and the proposal flow | In progress: student accounts, dashboard, teams and proposal are done. Adviser review and staff screens on real data come next |
 | 2 | Deliverables D1 to D19, versions and secure file uploads | Planned |
 | 3 | PDF viewer with page and text comments | Planned |
@@ -363,7 +365,7 @@ Not chosen yet. The choice depends on the school's intellectual property policy 
 
 **Pre-alpha, in active development.**
 
-- **Done:** the app shell and the nine staff screens on sample data, the student area on real data (accounts, dashboard, teams, proposal), Docker setup, CI, the test suite, the design document and the hosting request.
+- **Done:** the app shell and the ten staff screens on sample data, the student area on real data (accounts, dashboard, teams, proposal), Docker setup, CI, the test suite, the design document and the hosting request.
 - **Next:** the rest of phase 1: the adviser's review of a proposal, then the staff screens on real data ([#2](https://github.com/ejluv143/Examinus-academy/issues/2)).
 - **Waiting on others:** answers from the school IT office ([#9](https://github.com/ejluv143/Examinus-academy/issues/9)) and the official evaluation forms ([#8](https://github.com/ejluv143/Examinus-academy/issues/8)).
 - **Not deployed anywhere yet.**

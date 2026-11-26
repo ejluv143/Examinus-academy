@@ -10,7 +10,7 @@
         ['label' => 'Defense Schedules', 'icon' => 'calendar_today',      'route' => 'schedule.index'],
         ['label' => 'Evaluations',       'icon' => 'assignment_turned_in','route' => 'evaluations.index'],
         ['label' => 'Approvals',         'icon' => 'check_circle',        'route' => 'approvals.index', 'badge' => 2],
-        ['label' => 'Reports',           'icon' => 'bar_chart',           'route' => null],
+        ['label' => 'Reports',           'icon' => 'bar_chart',           'route' => 'reports.index'],
         ['label' => 'Settings',          'icon' => 'settings',            'route' => 'profile'],
     ];
 @endphp

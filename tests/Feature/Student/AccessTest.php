@@ -21,7 +21,7 @@ test('staff keep the coordinator overview on the dashboard route', function (str
 
 test('students cannot open the staff screens', function (string $path) {
     $this->actingAs(User::factory()->create())->get($path)->assertForbidden();
-})->with(['/projects', '/my-capstone', '/submissions', '/panel-assignments', '/defense-schedules', '/evaluations', '/approvals', '/document-reviews']);
+})->with(['/projects', '/my-capstone', '/submissions', '/panel-assignments', '/defense-schedules', '/evaluations', '/approvals', '/document-reviews', '/reports']);
 
 test('staff cannot open the student area', function (string $state, string $route) {
     $this->actingAs(User::factory()->{$state}()->create())->get(route($route))->assertForbidden();
