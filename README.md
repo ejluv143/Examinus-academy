@@ -2,37 +2,19 @@
 
 Thesis, capstone and research management for **San Isidro College, School of Information Technology** (BSIT).
 
-Students propose and develop projects, advisers guide them, and panels review, defend and grade them, across the three sequential courses of the SIC *Revised Capstone Project Guidelines 2026* (Research Subject, Capstone 1, Capstone 2).
+## Description
 
-![Status: pre-alpha](https://img.shields.io/badge/status-pre--alpha-orange)
-![Laravel 13](https://img.shields.io/badge/Laravel-13-FF2D20?logo=laravel&logoColor=white)
-![PHP 8.3+](https://img.shields.io/badge/PHP-8.3%2B-777BB4?logo=php&logoColor=white)
-![Livewire 3](https://img.shields.io/badge/Livewire-3-4E56A6)
-![Tailwind CSS 4](https://img.shields.io/badge/Tailwind-4-06B6D4?logo=tailwindcss&logoColor=white)
-![MySQL 8.0](https://img.shields.io/badge/MySQL-8.0-4479A1?logo=mysql&logoColor=white)
+Capstone work at the School of IT runs through paper forms, scattered files and chat messages: teams propose a topic, advisers read drafts, panels meet for hearings and defenses, and grades are worked out by hand. Examinus Academy puts the whole path in one place.
 
-> **Status: pre-alpha.** The eight main screens are built from the approved designs and run on **sample data**. Nothing is saved yet. Every sample page shows a red "Sample data" badge. The real data layer starts in phase 1 of the [roadmap](#roadmap), tracked in the [issues](https://github.com/ejluv143/Examinus-academy/issues).
+Students propose and develop projects, advisers guide them, and panels review, defend and grade them, across the three sequential courses of the SIC *Revised Capstone Project Guidelines 2026*: Research Subject, Capstone 1 and Capstone 2. Deliverables D1 to D19, the panel rules, the grading weights and the verdict bands all come from those guidelines.
 
-## Contents
+Examinus Academy is a separate project that can later share logins and rosters with [Examinus](https://github.com/ejluv143/ExamSIC), the school's quiz and exam platform.
 
-- [What it does](#what-it-does)
-- [Screens](#screens)
-- [Tech stack](#tech-stack)
-- [Getting started](#getting-started)
-- [Running the tests](#running-the-tests)
-- [Project structure](#project-structure)
-- [Documentation](#documentation)
-- [Roadmap](#roadmap)
-- [Contributing](#contributing)
-- [Deployment](#deployment)
-- [Security and privacy](#security-and-privacy)
-- [License](#license)
-
-## What it does
+### Who uses it
 
 | Who | What they do |
 |---|---|
-| **Student** | Forms a team of up to five (one role each), proposes the project and picks an adviser, uploads deliverables D1 to D19 as versions, replies to review comments, keeps a progress journal and takes part in peer evaluation. |
+| **Student** | Forms a team of up to five (one role each), proposes the project and picks an adviser, uploads deliverables as versions, replies to review comments, keeps a progress journal and takes part in peer evaluation. |
 | **Adviser** | Approves, returns or comments on proposals, reviews every deliverable, logs consultations (at least two a month), and endorses the team for a hearing or final defense. |
 | **Panel** (chair + 2 members) | Reviews the manuscript, scores with the official forms, and the chair issues the verdict. The adviser can never sit on their own team's panel. |
 | **Coordinator** | Assigns advisers and panels, schedules hearings, watches overdue items and conflicts, and releases grades. |
@@ -40,20 +22,45 @@ Students propose and develop projects, advisers guide them, and panels review, d
 
 Grades are computed **per student** with the weights and verdict bands from the guidelines (see [docs/DESIGN.md](docs/DESIGN.md), section 7).
 
-## Screens
+## Badges
 
-All routes need a signed-in, verified account.
+![Status: pre-alpha](https://img.shields.io/badge/status-pre--alpha-orange)
+![Laravel 13](https://img.shields.io/badge/Laravel-13-FF2D20?logo=laravel&logoColor=white)
+![PHP 8.3+](https://img.shields.io/badge/PHP-8.3%2B-777BB4?logo=php&logoColor=white)
+![Livewire 3](https://img.shields.io/badge/Livewire-3-4E56A6)
+![Tailwind CSS 4](https://img.shields.io/badge/Tailwind-4-06B6D4?logo=tailwindcss&logoColor=white)
+![MySQL 8.0](https://img.shields.io/badge/MySQL-8.0-4479A1?logo=mysql&logoColor=white)
+![Tests: Pest](https://img.shields.io/badge/tests-Pest-F28D1A)
 
-| Screen | Route | What is on it |
-|---|---|---|
-| Overview | `/dashboard` | Coordinator dashboard: metrics, items needing attention, stage distribution, deadlines |
-| Projects | `/projects` | Registry with search, stage tabs and status filter |
-| My Capstone | `/my-capstone` | A team's milestones, current submission, comments to address, grading, consultations |
-| Submissions | `/submissions` | Deliverables register D1 to D19, upload staging, version history drawer |
-| Document Reviews | `/document-reviews` | Three-column review workspace with comment threads (sample manuscript page) |
-| Panel Assignments | `/panel-assignments` | Build a panel: chair, two members, optional content expert, rules check |
-| Defense Schedules | `/defense-schedules` | Weekly timetable, defense inspector, conflict resolution |
-| Evaluations | `/evaluations` | Per-student scoring, panel average, verdict gate |
+> **Pre-alpha.** The eight main screens below are built from the approved designs and run on **sample data**. Nothing is saved yet, and every sample screen shows a red "Sample data" badge.
+
+## Visuals
+
+Screenshots of the running app, taken on the sample data (the people and projects are fictional).
+
+![Overview: coordinator dashboard with metrics, items needing attention and deadlines](docs/images/overview.jpg)
+
+| | |
+|---|---|
+| ![Projects](docs/images/projects.jpg) **Projects.** Registry with search, stage tabs and a status filter. | ![My Capstone](docs/images/my-capstone.jpg) **My Capstone.** A team's milestones, current submission and open comments. |
+| ![Submissions](docs/images/submissions.jpg) **Submissions.** Deliverables D1 to D19, upload staging and version history. | ![Document Reviews](docs/images/document-reviews.jpg) **Document Reviews.** Manuscript, index and comment threads side by side. |
+| ![Panel Assignments](docs/images/panel-assignments.jpg) **Panel Assignments.** Chair, two members and an optional content expert, with the adviser rule. | ![Defense Schedules](docs/images/defense-schedules.jpg) **Defense Schedules.** Weekly timetable, defense details and conflicts. |
+| ![Evaluations](docs/images/evaluations.jpg) **Evaluations.** Per-student scoring with the SIC weights and a verdict gate. | |
+
+## Contents
+
+- [Description](#description) · [Badges](#badges) · [Visuals](#visuals)
+- [Tech stack](#tech-stack)
+- [Installation](#installation)
+- [Usage](#usage)
+- [Support](#support)
+- [Roadmap](#roadmap)
+- [Contributing](#contributing)
+- [Deployment](#deployment)
+- [Security and privacy](#security-and-privacy)
+- [Authors and acknowledgment](#authors-and-acknowledgment)
+- [License](#license)
+- [Project status](#project-status)
 
 ## Tech stack
 
@@ -69,15 +76,15 @@ All routes need a signed-in, verified account.
 
 The target host is the school's **cPanel** server (PHP and MySQL only). That is why the app is a single Laravel monolith with no separate API, WebSockets or containers in production. The hosting answers are tracked in [docs/IT-REQUEST.md](docs/IT-REQUEST.md).
 
-## Getting started
+## Installation
 
-### Prerequisites
+### Requirements
 
 - Docker and Docker Compose
 - PHP 8.3+ and Composer (only to install dependencies the first time; Docker runs the app)
 - Git
 
-### Setup
+### Steps
 
 ```bash
 git clone https://github.com/ejluv143/Examinus-academy.git
@@ -110,7 +117,24 @@ Then open:
 - **exFAT drives:** exFAT has no symlinks. Install frontend packages with `npm install --no-bin-links` and call tools through `node node_modules/<pkg>/...`, for example `node node_modules/vite/bin/vite.js build`. Set `git config core.fileMode false` there.
 - **Icons:** Material Symbols load from Google Fonts, so the pages need internet access for icons. Self-hosting is tracked as an issue.
 
-## Running the tests
+## Usage
+
+Sign in at http://localhost:8000/login with the seeded development account. Every screen needs a signed-in, verified account.
+
+| Screen | Route | What you can do |
+|---|---|---|
+| Overview | `/dashboard` | Read the coordinator metrics, items needing attention, stage distribution and deadlines |
+| Projects | `/projects` | Search, filter by stage tab and status |
+| My Capstone | `/my-capstone` | Follow a team's milestones, comments to address, grading and consultations |
+| Submissions | `/submissions` | Browse deliverables D1 to D19 by stage, search, open the version history |
+| Document Reviews | `/document-reviews` | Read comment threads, filter All, Mine, Open and Resolved, resolve and reopen |
+| Panel Assignments | `/panel-assignments` | Seat a candidate, add a content expert, see why the adviser cannot be chosen |
+| Defense Schedules | `/defense-schedules` | Pick a session, filter by kind, resolve a room or panelist conflict |
+| Evaluations | `/evaluations` | Score each student, switch between final defense and proposal, submit, and reach the verdict gate |
+
+These interactions change only what is on the screen. Nothing is saved until phase 1 and later phases land.
+
+### Running the tests
 
 ```bash
 docker compose exec app php artisan test
@@ -118,7 +142,7 @@ docker compose exec app php artisan test
 
 Tests run on a separate MySQL database, `academy_test`. `tests/TestCase.php` refuses to run on any other database, so the suite can never wipe development data.
 
-## Project structure
+### Project structure
 
 ```
 app/
@@ -126,7 +150,7 @@ app/
 config/academy.php  Term label and project settings
 database/seeders/   Local development account
 docker/mysql/       Creates the academy_test database on first start
-docs/               System design and the hosting request for school IT
+docs/               System design, hosting request for school IT, screenshots
 resources/
   css/app.css       Design tokens (colors, type, spacing) from the approved mockups
   views/
@@ -137,16 +161,22 @@ routes/web.php
 tests/Feature/      One test file per screen, plus auth
 ```
 
-## Documentation
+### Documentation
 
 | Document | Contents |
 |---|---|
 | [docs/DESIGN.md](docs/DESIGN.md) | Requirements, architecture, capacity estimates, data model, deliverables D1 to D19, grading, security and the test strategy |
 | [docs/IT-REQUEST.md](docs/IT-REQUEST.md) | The hosting notice and questions for the school IT office |
 
+## Support
+
+- **Questions and bugs:** open an [issue](https://github.com/ejluv143/Examinus-academy/issues) using the format below.
+- **Hosting, accounts and data policy:** ask the School of IT office or the school IT office (see [docs/IT-REQUEST.md](docs/IT-REQUEST.md)).
+- **Security problems:** do not open a public issue. Contact the maintainer directly.
+
 ## Roadmap
 
-Work is tracked as GitHub issues, grouped by the phases in the design document.
+Work is tracked as [GitHub issues](https://github.com/ejluv143/Examinus-academy/issues), grouped by the phases in the design document.
 
 | Phase | Content | Status |
 |---|---|---|
@@ -158,7 +188,11 @@ Work is tracked as GitHub issues, grouped by the phases in the design document.
 | 5 | Weighted grades, peer evaluation, approval sheet and exports | Blocked on the official SIC forms |
 | 6 | Notifications, coordinator dashboard, load test, deployment runbook | Planned |
 
+Later: sign in with Examinus accounts and import class rosters from it.
+
 ## Contributing
+
+Contributions are welcome. The team is small, so please open an issue before starting anything large.
 
 ### Branches
 
@@ -207,8 +241,28 @@ A step-by-step runbook and a script that builds an upload-ready zip are tracked 
 - Grades, verdicts and status changes are written to an append-only audit log.
 - The app stores student names, school email, contact details and academic work, so it follows the Data Privacy Act of 2012 (RA 10173) and the school's data policy.
 - **Do not** commit `.env` files, real student data or credentials. The sample data in this repository is fictional.
-- Found a vulnerability? Please do not open a public issue. Contact the maintainer directly.
+
+## Authors and acknowledgment
+
+**Maintainer:** [@ejluv143](https://github.com/ejluv143), for the San Isidro College School of Information Technology.
+
+Thanks to:
+
+- The School of IT for the *Revised Capstone Project Guidelines 2026*, which define the stages, deliverables, panel rules, grading weights and verdicts used here.
+- The open-source projects this is built on: [Laravel](https://laravel.com), [Livewire](https://livewire.laravel.com), [Alpine.js](https://alpinejs.dev), [Tailwind CSS](https://tailwindcss.com), [Pest](https://pestphp.com) and [Vite](https://vitejs.dev).
+- [The System Design Primer](https://github.com/donnemartin/system-design-primer), whose four-step method shaped the capacity and scaling analysis in the design document.
+- The [Inter](https://rsms.me/inter/) and [Plus Jakarta Sans](https://fonts.google.com/specimen/Plus+Jakarta+Sans) typefaces and Google's Material Symbols icons.
+- [Make a README](https://www.makeareadme.com), whose structure this file follows.
 
 ## License
 
-The license has not been chosen yet. It depends on the school's intellectual property policy for student and faculty work. Until then, all rights are reserved by the authors. Laravel and the other dependencies keep their own licenses (Laravel is MIT).
+Not chosen yet. The choice depends on the school's intellectual property policy for student and faculty work. Until then, all rights are reserved by the authors. Laravel and the other dependencies keep their own licenses (Laravel is MIT).
+
+## Project status
+
+**Pre-alpha, in active development.**
+
+- **Done:** the app shell and the eight screens on sample data, Docker setup, the test suite, the design document and the hosting request.
+- **Next:** phase 1, real users, roles, teams and the proposal flow ([#2](https://github.com/ejluv143/Examinus-academy/issues/2)).
+- **Waiting on others:** answers from the school IT office ([#9](https://github.com/ejluv143/Examinus-academy/issues/9)) and the official evaluation forms ([#8](https://github.com/ejluv143/Examinus-academy/issues/8)).
+- **Not deployed anywhere yet.**
