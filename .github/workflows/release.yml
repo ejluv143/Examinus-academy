@@ -1,0 +1,109 @@
+name: Release package
+
+# Builds the upload-ready package for the school's cPanel server.
+# - Push a version tag (v0.1.0) to build it and attach it to a GitHub release.
+# - Or run it by hand. Tick "deploy" to also push it to the server; that step needs the
+#   production environment (reviewers and secrets) to exist, and school IT to have confirmed access.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: 'Deploy to the school server after building (needs the production environment)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build the package
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # create the GitHub release on a tag
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, intl, pdo_mysql, zip, gd, bcmath
+          coverage: none
+          tools: composer:v2
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Build the package
+        run: bash scripts/build-release.sh
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: examinus-academy-package
+          path: dist/examinus-academy.zip
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Attach the package to the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/examinus-academy.zip --title "$GITHUB_REF_NAME" --generate-notes
+
+  deploy:
+    name: Deploy to the school server
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && inputs.deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Create this environment in the repository settings and add required reviewers,
+    # so a person approves every deploy.
+    environment: production
+    env:
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_PORT: ${{ secrets.DEPLOY_PORT || '22' }}
+      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      DEPLOY_APP_PATH: ${{ secrets.DEPLOY_APP_PATH }}       # for example /home/<user>/examinus-academy
+      DEPLOY_PUBLIC_PATH: ${{ secrets.DEPLOY_PUBLIC_PATH }} # for example /home/<user>/public_html
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: examinus-academy-package
+
+      - name: Check the deploy settings
+        run: |
+          for v in DEPLOY_HOST DEPLOY_USER DEPLOY_APP_PATH DEPLOY_PUBLIC_PATH; do
+            if [ -z "${!v}" ]; then echo "::error::Secret $v is not set in the production environment"; exit 1; fi
+          done
+
+      - name: Unpack
+        run: unzip -q examinus-academy.zip -d package
+
+      - name: Set up SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          echo "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          echo "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Upload the files
+        run: |
+          SSH="ssh -i ~/.ssh/deploy_key -p $DEPLOY_PORT -o StrictHostKeyChecking=yes"
+          # The app. .env and everything under storage/ stay on the server.
+          rsync -az --delete --exclude='/.env' --exclude='/storage/' --exclude='/bootstrap/cache/' \
+            -e "$SSH" package/examinus-academy/ "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_APP_PATH/"
+          # The public folder.
+          rsync -az -e "$SSH" package/public_html/ "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_PUBLIC_PATH/"
+
+      - name: Migrate and refresh the caches
+        run: |
+          ssh -i ~/.ssh/deploy_key -p "$DEPLOY_PORT" -o StrictHostKeyChecking=yes "$DEPLOY_USER@$DEPLOY_HOST" \
+            "cd '$DEPLOY_APP_PATH' && php artisan down --retry=60 && php artisan migrate --force && php artisan config:cache && php artisan route:cache && php artisan view:cache && php artisan up"

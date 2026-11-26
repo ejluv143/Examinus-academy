@@ -31,8 +31,9 @@ Grades are computed **per student** with the weights and verdict bands from the 
 ![Tailwind CSS 4](https://img.shields.io/badge/Tailwind-4-06B6D4?logo=tailwindcss&logoColor=white)
 ![MySQL 8.0](https://img.shields.io/badge/MySQL-8.0-4479A1?logo=mysql&logoColor=white)
 ![Tests: Pest](https://img.shields.io/badge/tests-Pest-F28D1A)
+![CI](https://github.com/ejluv143/Examinus-academy/actions/workflows/ci.yml/badge.svg)
 
-> **Pre-alpha.** The ten main screens below are built from the approved designs and run on **sample data**. Nothing is saved yet, and every sample screen shows a red "Sample data" badge.
+> **Pre-alpha.** The **student area** (dashboard, team, proposal) is real: it uses the database, roles and the audit log. The ten staff screens below are built from the approved designs and still run on **sample data**; each shows a red "Sample data" badge.
 
 ## Visuals
 
@@ -48,6 +49,14 @@ Screenshots of the running app, taken on the sample data (the people and project
 | ![Evaluations](docs/images/evaluations.jpg) **Evaluations.** Per-student scoring with the SIC weights and a verdict gate. | ![Approvals](docs/images/approvals.jpg) **Approvals.** The approval sheet signature chain, revision list and your decision. |
 | ![Reports](docs/images/reports.jpg) **Reports.** Term results by guideline band, progress, workload and compliance. | |
 
+### Student area (real data)
+
+Registration with a school email, then the student's own dashboard, team and proposal. Nothing here is sample data.
+
+| | | |
+|---|---|---|
+| ![Student dashboard](docs/images/student-dashboard.jpg) **Dashboard.** Team, proposal status, adviser and the first steps. | ![My Team](docs/images/student-team.jpg) **My Team.** Join code, roles and open seats. | ![Proposal](docs/images/student-proposal.jpg) **Proposal.** Draft, choose an adviser and submit. |
+
 ## Contents
 
 - [Description](#description) · [Badges](#badges) · [Visuals](#visuals)
@@ -57,6 +66,7 @@ Screenshots of the running app, taken on the sample data (the people and project
 - [Support](#support)
 - [Roadmap](#roadmap)
 - [Contributing](#contributing)
+- [CI/CD](#cicd)
 - [Deployment](#deployment)
 - [Security and privacy](#security-and-privacy)
 - [Authors and acknowledgment](#authors-and-acknowledgment)
@@ -120,7 +130,41 @@ Then open:
 
 ## Usage
 
-Sign in at http://localhost:8000/login with the seeded development account. Every screen needs a signed-in, verified account.
+### Accounts and roles
+
+| Role | How the account is made | Sees |
+|---|---|---|
+| **Student** | Registers at `/register` with a school email (setting `ACADEMY_SCHOOL_EMAIL_DOMAIN`, default `sic.edu.ph`) and a student number, then verifies the email | The student area at `/student` |
+| **Faculty**, **Coordinator**, **Admin** | Created by an administrator. Public registration never creates them | The staff screens below |
+
+Students are sent to their own dashboard after sign-in. Staff screens answer a student with 403, and the student area answers staff with 403.
+
+The local seeder (`php artisan db:seed`) creates a current term and five accounts: a coordinator (`dev@example.test`), a demo student (`student@example.test`) and three faculty (`faculty1@example.test` to `faculty3@example.test`). They share one password, set by `DEV_ACCOUNT_PASSWORD` in `.env` and defaulting to the value in `database/seeders/DatabaseSeeder.php`. The seeder does nothing outside the `local` and `testing` environments.
+
+In production create the first term by hand. New teams are created in the **current** term:
+
+```bash
+php artisan academy:term 2026-2027 1
+```
+
+### Student area
+
+| Screen | Route | What a student does |
+|---|---|---|
+| Dashboard | `/student` | See their team, proposal status, adviser, and the next step |
+| My Team | `/student/team` | Create a team (becomes its Project Manager by default) or join with an 8-character code, pick a role, change role, leave |
+| Proposal | `/student/proposal` | Fill in the title, category, scope, limitations and plan, choose an adviser, and submit |
+
+Rules from the guidelines, enforced by the code and covered by tests:
+
+- A team has at most **5 members**, each with one of the five roles (Project Manager, Systems Analyst, Lead Programmer, QA/Tester, Documenter), and a student is in **one team per term**.
+- A team needs **3 members** before it can submit. Only the **Project Manager** submits.
+- A proposal needs every field and a **faculty** adviser. After it is submitted it is **read-only**, and nobody can leave the team.
+- Every change is written to an append-only audit log (`events`).
+
+### Staff screens
+
+Sign in at http://localhost:8000/login. Staff screens need a staff account, and every screen needs a signed-in, verified account.
 
 | Screen | Route | What you can do |
 |---|---|---|
@@ -145,12 +189,25 @@ docker compose exec app php artisan test
 
 Tests run on a separate MySQL database, `academy_test`. `tests/TestCase.php` refuses to run on any other database, so the suite can never wipe development data.
 
+### AI-assisted development (Laravel Boost)
+
+[Laravel Boost](https://laravel.com/docs/boost) runs a local **MCP server** so coding assistants such as Claude Code can read this app's real state instead of guessing: the database schema, the last error, log entries, and the Laravel docs for the installed versions. It is a dev dependency, so it is **not** part of the release package.
+
+- `.mcp.json` registers the server. It runs inside the app container, so start Docker first (`docker compose up -d`). Claude Code asks you to approve the project server the first time.
+- Tools: `database-schema`, `database-query` (read-only), `database-connections`, `search-docs`, `last-error`, `read-log-entries`, `browser-logs`, `get-absolute-url`, `record-rule`.
+- It reads the development database `academy`. The test database is only used by `php artisan test`.
+- Project rules for assistants (domain rules, stack limits, branch and commit conventions) live in `.ai/guidelines/`. After editing them run `docker compose exec app php artisan boost:install --guidelines`, which rewrites `CLAUDE.md`.
+- For another editor run `docker compose exec app php artisan boost:install --mcp`, then change the generated command to `docker compose exec -T app php artisan boost:mcp`, because the database host `db` only exists inside Docker.
+
 ### Project structure
 
 ```
 app/
   Support/          Sample-data classes for each screen (replaced by real queries)
-config/academy.php  Term label and project settings
+app/Enums/          Roles, team roles, project status and categories
+app/Services/       Team and proposal rules
+app/Policies/       Who can see and change a team or a project
+config/academy.php  School email domain and the fallback term label
 database/seeders/   Local development account
 docker/mysql/       Creates the academy_test database on first start
 docs/               System design, hosting request for school IT, screenshots
@@ -183,8 +240,8 @@ Work is tracked as [GitHub issues](https://github.com/ejluv143/Examinus-academy/
 
 | Phase | Content | Status |
 |---|---|---|
-| 0 | Layout, sidebar and the ten screens on sample data | Done |
-| 1 | Users, roles, terms, teams and the proposal flow | Planned |
+| 0 | Layout, sidebar and the ten staff screens on sample data | Done |
+| 1 | Users, roles, terms, teams and the proposal flow | In progress: student accounts, dashboard, teams and proposal are done. Adviser review and staff screens on real data come next |
 | 2 | Deliverables D1 to D19, versions and secure file uploads | Planned |
 | 3 | PDF viewer with page and text comments | Planned |
 | 4 | Defenses, panels, score sheets and verdicts | Blocked on the official SIC forms |
@@ -227,16 +284,59 @@ Example: `feat/proposal-form`.
 
 Title: `[Not done] CODE — title`. Body: `## Problem` and `## Definition of done` (a checklist). Label: `high priority` or `low priority`.
 
+## CI/CD
+
+GitHub Actions runs the checks and builds the package. The workflows are in `.github/workflows/`.
+
+| Workflow | When it runs | What it does |
+|---|---|---|
+| `ci.yml` | Every push to any branch, and by hand | **Code style**: Laravel Pint. **Tests**: PHP 8.3 and a MySQL 8.0 service, builds the assets, runs the Pest suite on `academy_test`. |
+| `release.yml` | A version tag (`v0.1.0`) or by hand | Builds `examinus-academy.zip`, uploads it as an artifact and, on a tag, attaches it to a GitHub release. An optional **deploy** job pushes it to the school server (see below). |
+| Dependabot | Weekly | Opens pull requests for Composer, npm, GitHub Actions and Docker updates. |
+
+Run the same checks locally before you push:
+
+```bash
+docker compose exec app vendor/bin/pint --test    # code style (drop --test to fix)
+docker compose exec app php artisan test          # tests
+```
+
+### Releasing
+
+```bash
+git tag v0.1.0 && git push origin v0.1.0      # builds the package and creates the release
+bash scripts/build-release.sh                 # or build it on your own machine: dist/examinus-academy.zip
+```
+
+On a machine where `npm` cannot install (an exFAT drive), build the assets first and run `SKIP_ASSETS=1 bash scripts/build-release.sh`.
+
+The zip holds two folders:
+
+- `examinus-academy/`: the app with production dependencies only. Upload it **above** `public_html`.
+- `public_html/`: the contents of `public/`, with `index.php` already pointing at `../examinus-academy`.
+
+### Deploying from Actions
+
+The deploy job is **off by default**. It runs only when someone starts `release.yml` by hand and ticks **deploy**, and it waits for approval of the `production` environment. Before it can work:
+
+1. School IT confirms SSH access, the paths and PHP 8.3 ([#9](https://github.com/ejluv143/Examinus-academy/issues/9)).
+2. In the repository settings create the **production** environment, add required reviewers, and add the secrets `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`, `DEPLOY_APP_PATH` and `DEPLOY_PUBLIC_PATH` (and `DEPLOY_PORT` if it is not 22).
+3. Create `.env` and the `storage/` folders on the server once by hand. A deploy never overwrites them.
+
+The job uploads the files, then runs `php artisan down`, `migrate --force`, the config, route and view caches, and `up`.
+
+Recommended: protect `main` in the repository settings and require the **Code style** and **Tests** checks before a pull request can merge.
+
 ## Deployment
 
 Production is the school's cPanel server. The plan, in short:
 
-1. Install dependencies without dev packages and build the assets locally.
-2. Upload the app one level above `public_html`, and the contents of `public/` into it.
-3. Set `.env` for the cPanel database and mail account, run `php artisan migrate --force`, and cache config and routes.
+1. Build the package (see [CI/CD](#cicd)).
+2. Upload `examinus-academy/` one level above `public_html`, and `public_html/` into it.
+3. Create `.env` for the cPanel database and mail account, run `php artisan migrate --force`, and cache config and routes.
 4. Add the one-minute cron: `* * * * * php /path/to/artisan schedule:run`.
 
-A step-by-step runbook and a script that builds an upload-ready zip are tracked as issues. Nothing is deployed yet, and the cPanel details are provisional until school IT answers.
+A step-by-step runbook is tracked as [#10](https://github.com/ejluv143/Examinus-academy/issues/10). Nothing is deployed yet, and the cPanel details are provisional until school IT answers.
 
 ## Security and privacy
 
@@ -265,7 +365,7 @@ Not chosen yet. The choice depends on the school's intellectual property policy 
 
 **Pre-alpha, in active development.**
 
-- **Done:** the app shell and the ten screens on sample data, Docker setup, the test suite, the design document and the hosting request.
-- **Next:** phase 1, real users, roles, teams and the proposal flow ([#2](https://github.com/ejluv143/Examinus-academy/issues/2)).
+- **Done:** the app shell and the ten staff screens on sample data, the student area on real data (accounts, dashboard, teams, proposal), Docker setup, CI, the test suite, the design document and the hosting request.
+- **Next:** the rest of phase 1: the adviser's review of a proposal, then the staff screens on real data ([#2](https://github.com/ejluv143/Examinus-academy/issues/2)).
 - **Waiting on others:** answers from the school IT office ([#9](https://github.com/ejluv143/Examinus-academy/issues/9)) and the official evaluation forms ([#8](https://github.com/ejluv143/Examinus-academy/issues/8)).
 - **Not deployed anywhere yet.**

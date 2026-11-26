@@ -48,3 +48,36 @@ function something()
 {
     // ..
 }
+
+/*
+|--------------------------------------------------------------------------
+| Student module helpers
+|--------------------------------------------------------------------------
+*/
+
+use App\Enums\TeamRole;
+use App\Models\Team;
+use App\Models\Term;
+use App\Models\User;
+use App\Services\TeamService;
+
+function openTerm(): Term
+{
+    $term = Term::factory()->current()->create();
+
+    return $term;
+}
+
+/** A team in the term with one student per role, up to $size members. The first student is the Project Manager. */
+function teamWith(Term $term, int $size = 3): Team
+{
+    $roles = TeamRole::cases();
+    $students = User::factory()->count($size)->create();
+    $team = app(TeamService::class)->create($students[0], $term, 'Team '.fake()->unique()->word(), $roles[0]);
+
+    foreach ($students->slice(1)->values() as $i => $student) {
+        app(TeamService::class)->join($student, $term, $team->join_code, $roles[$i + 1]);
+    }
+
+    return $team->fresh();
+}

@@ -7,7 +7,7 @@ test('guests are sent to login', function () {
 });
 
 test('signed-in users see the review workspace', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->coordinator()->create();
 
     $this->actingAs($user)
         ->get('/document-reviews')

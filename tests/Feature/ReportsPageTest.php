@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use App\Support\SamplePanels;
 use App\Support\SampleReports;
 
 test('guests are sent to login', function () {
@@ -8,7 +9,7 @@ test('guests are sent to login', function () {
 });
 
 test('signed-in users see the reports screen built on the SIC guidelines', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->coordinator()->create();
 
     $this->actingAs($user)
         ->get('/reports')
@@ -49,12 +50,16 @@ test('component maxima follow the guidelines', function () {
 
 test('no sample faculty member is over the panel limit', function () {
     foreach (SampleReports::faculty() as $f) {
-        expect($f[2])->toBeLessThanOrEqual(App\Support\SamplePanels::MAX_LOAD);
+        expect($f[2])->toBeLessThanOrEqual(SamplePanels::MAX_LOAD);
     }
 });
 
 test('the sidebar links to reports', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->coordinator()->create();
 
     $this->actingAs($user)->get('/reports')->assertSee(route('reports.index'), false);
+});
+
+test('students cannot open the reports screen', function () {
+    $this->actingAs(User::factory()->create())->get('/reports')->assertForbidden();
 });
