@@ -7,7 +7,7 @@ test('guests are sent to login', function () {
 });
 
 test('signed-in users see the capstone overview', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->coordinator()->create();
 
     $this->actingAs($user)
         ->get('/my-capstone')
@@ -21,7 +21,7 @@ test('signed-in users see the capstone overview', function () {
 });
 
 test('the capstone page links to the review workspace', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->coordinator()->create();
 
     $this->actingAs($user)
         ->get('/my-capstone')

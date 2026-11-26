@@ -14,7 +14,11 @@
         @livewireStyles
     </head>
     <body class="bg-surface font-body text-body-md text-on-surface antialiased" x-data="{ nav: false }">
-        <x-sidebar />
+        @if (auth()->user()->isStudent())
+            <x-student-sidebar />
+        @else
+            <x-sidebar />
+        @endif
 
         {{-- Mobile backdrop --}}
         <div x-show="nav" x-cloak x-transition.opacity @click="nav = false" class="fixed inset-0 z-40 bg-inverse-surface/50 lg:hidden"></div>

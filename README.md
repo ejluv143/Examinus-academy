@@ -33,7 +33,7 @@ Grades are computed **per student** with the weights and verdict bands from the 
 ![Tests: Pest](https://img.shields.io/badge/tests-Pest-F28D1A)
 ![CI](https://github.com/ejluv143/Examinus-academy/actions/workflows/ci.yml/badge.svg)
 
-> **Pre-alpha.** The nine main screens below are built from the approved designs and run on **sample data**. Nothing is saved yet, and every sample screen shows a red "Sample data" badge.
+> **Pre-alpha.** The **student area** (dashboard, team, proposal) is real: it uses the database, roles and the audit log. The nine staff screens below are built from the approved designs and still run on **sample data**; each shows a red "Sample data" badge.
 
 ## Visuals
 
@@ -47,6 +47,14 @@ Screenshots of the running app, taken on the sample data (the people and project
 | ![Submissions](docs/images/submissions.jpg) **Submissions.** Deliverables D1 to D19, upload staging and version history. | ![Document Reviews](docs/images/document-reviews.jpg) **Document Reviews.** Manuscript, index and comment threads side by side. |
 | ![Panel Assignments](docs/images/panel-assignments.jpg) **Panel Assignments.** Chair, two members and an optional content expert, with the adviser rule. | ![Defense Schedules](docs/images/defense-schedules.jpg) **Defense Schedules.** Weekly timetable, defense details and conflicts. |
 | ![Evaluations](docs/images/evaluations.jpg) **Evaluations.** Per-student scoring with the SIC weights and a verdict gate. | ![Approvals](docs/images/approvals.jpg) **Approvals.** The approval sheet signature chain, revision list and your decision. |
+
+### Student area (real data)
+
+Registration with a school email, then the student's own dashboard, team and proposal. Nothing here is sample data.
+
+| | | |
+|---|---|---|
+| ![Student dashboard](docs/images/student-dashboard.jpg) **Dashboard.** Team, proposal status, adviser and the first steps. | ![My Team](docs/images/student-team.jpg) **My Team.** Join code, roles and open seats. | ![Proposal](docs/images/student-proposal.jpg) **Proposal.** Draft, choose an adviser and submit. |
 
 ## Contents
 
@@ -121,7 +129,41 @@ Then open:
 
 ## Usage
 
-Sign in at http://localhost:8000/login with the seeded development account. Every screen needs a signed-in, verified account.
+### Accounts and roles
+
+| Role | How the account is made | Sees |
+|---|---|---|
+| **Student** | Registers at `/register` with a school email (setting `ACADEMY_SCHOOL_EMAIL_DOMAIN`, default `sic.edu.ph`) and a student number, then verifies the email | The student area at `/student` |
+| **Faculty**, **Coordinator**, **Admin** | Created by an administrator. Public registration never creates them | The staff screens below |
+
+Students are sent to their own dashboard after sign-in. Staff screens answer a student with 403, and the student area answers staff with 403.
+
+The local seeder (`php artisan db:seed`) creates a current term and five accounts: a coordinator (`dev@example.test`), a demo student (`student@example.test`) and three faculty (`faculty1@example.test` to `faculty3@example.test`). They share one password, set by `DEV_ACCOUNT_PASSWORD` in `.env` and defaulting to the value in `database/seeders/DatabaseSeeder.php`. The seeder does nothing outside the `local` and `testing` environments.
+
+In production create the first term by hand. New teams are created in the **current** term:
+
+```bash
+php artisan academy:term 2026-2027 1
+```
+
+### Student area
+
+| Screen | Route | What a student does |
+|---|---|---|
+| Dashboard | `/student` | See their team, proposal status, adviser, and the next step |
+| My Team | `/student/team` | Create a team (becomes its Project Manager by default) or join with an 8-character code, pick a role, change role, leave |
+| Proposal | `/student/proposal` | Fill in the title, category, scope, limitations and plan, choose an adviser, and submit |
+
+Rules from the guidelines, enforced by the code and covered by tests:
+
+- A team has at most **5 members**, each with one of the five roles (Project Manager, Systems Analyst, Lead Programmer, QA/Tester, Documenter), and a student is in **one team per term**.
+- A team needs **3 members** before it can submit. Only the **Project Manager** submits.
+- A proposal needs every field and a **faculty** adviser. After it is submitted it is **read-only**, and nobody can leave the team.
+- Every change is written to an append-only audit log (`events`).
+
+### Staff screens
+
+Sign in at http://localhost:8000/login. Staff screens need a staff account, and every screen needs a signed-in, verified account.
 
 | Screen | Route | What you can do |
 |---|---|---|
@@ -160,7 +202,10 @@ Tests run on a separate MySQL database, `academy_test`. `tests/TestCase.php` ref
 ```
 app/
   Support/          Sample-data classes for each screen (replaced by real queries)
-config/academy.php  Term label and project settings
+app/Enums/          Roles, team roles, project status and categories
+app/Services/       Team and proposal rules
+app/Policies/       Who can see and change a team or a project
+config/academy.php  School email domain and the fallback term label
 database/seeders/   Local development account
 docker/mysql/       Creates the academy_test database on first start
 docs/               System design, hosting request for school IT, screenshots
@@ -194,7 +239,7 @@ Work is tracked as [GitHub issues](https://github.com/ejluv143/Examinus-academy/
 | Phase | Content | Status |
 |---|---|---|
 | 0 | Layout, sidebar and the nine screens on sample data | Done |
-| 1 | Users, roles, terms, teams and the proposal flow | Planned |
+| 1 | Users, roles, terms, teams and the proposal flow | In progress: student accounts, dashboard, teams and proposal are done. Adviser review and staff screens on real data come next |
 | 2 | Deliverables D1 to D19, versions and secure file uploads | Planned |
 | 3 | PDF viewer with page and text comments | Planned |
 | 4 | Defenses, panels, score sheets and verdicts | Blocked on the official SIC forms |
@@ -318,7 +363,7 @@ Not chosen yet. The choice depends on the school's intellectual property policy 
 
 **Pre-alpha, in active development.**
 
-- **Done:** the app shell and the nine screens on sample data, Docker setup, the test suite, the design document and the hosting request.
-- **Next:** phase 1, real users, roles, teams and the proposal flow ([#2](https://github.com/ejluv143/Examinus-academy/issues/2)).
+- **Done:** the app shell and the nine staff screens on sample data, the student area on real data (accounts, dashboard, teams, proposal), Docker setup, CI, the test suite, the design document and the hosting request.
+- **Next:** the rest of phase 1: the adviser's review of a proposal, then the staff screens on real data ([#2](https://github.com/ejluv143/Examinus-academy/issues/2)).
 - **Waiting on others:** answers from the school IT office ([#9](https://github.com/ejluv143/Examinus-academy/issues/9)) and the official evaluation forms ([#8](https://github.com/ejluv143/Examinus-academy/issues/8)).
 - **Not deployed anywhere yet.**

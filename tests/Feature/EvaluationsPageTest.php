@@ -8,7 +8,7 @@ test('guests are sent to login', function () {
 });
 
 test('signed-in users see the evaluation page built on the SIC components', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->coordinator()->create();
 
     $this->actingAs($user)
         ->get('/evaluations')
