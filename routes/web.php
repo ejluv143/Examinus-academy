@@ -40,6 +40,10 @@ Route::view('document-reviews', 'reviews.show')
     ->middleware(['auth', 'verified'])
     ->name('reviews.show');
 
+Route::view('reports', 'reports.index')
+    ->middleware(['auth', 'verified'])
+    ->name('reports.index');
+
 Route::view('profile', 'profile')
     ->middleware(['auth'])
     ->name('profile');
