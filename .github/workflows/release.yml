@@ -71,7 +71,7 @@ jobs:
       DEPLOY_APP_PATH: ${{ secrets.DEPLOY_APP_PATH }}       # for example /home/<user>/examinus-academy
       DEPLOY_PUBLIC_PATH: ${{ secrets.DEPLOY_PUBLIC_PATH }} # for example /home/<user>/public_html
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: examinus-academy-package
 
