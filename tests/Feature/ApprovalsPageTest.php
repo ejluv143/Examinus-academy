@@ -8,7 +8,7 @@ test('guests are sent to login', function () {
 });
 
 test('signed-in users see the approvals screen built on the SIC approval sheet', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->coordinator()->create();
 
     $this->actingAs($user)
         ->get('/approvals')
@@ -45,7 +45,7 @@ test('a proposal approved with revisions only shows verified or ready revisions'
 });
 
 test('the sidebar links to approvals', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->coordinator()->create();
 
     $this->actingAs($user)->get('/approvals')->assertSee(route('approvals.index'), false);
 });

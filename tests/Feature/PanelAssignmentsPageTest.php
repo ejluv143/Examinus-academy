@@ -7,7 +7,7 @@ test('guests are sent to login', function () {
 });
 
 test('signed-in users see the panel assignment workspace', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->coordinator()->create();
 
     $this->actingAs($user)
         ->get('/panel-assignments')
@@ -21,7 +21,7 @@ test('signed-in users see the panel assignment workspace', function () {
 });
 
 test('the adviser is shown as ineligible and cannot be assigned', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->coordinator()->create();
 
     $html = $this->actingAs($user)->get('/panel-assignments')->getContent();
 

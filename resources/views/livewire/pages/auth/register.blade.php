@@ -1,6 +1,8 @@
 <?php
 
+use App\Enums\UserRole;
 use App\Models\User;
+use App\Rules\SchoolEmail;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -11,6 +13,7 @@ use Livewire\Volt\Component;
 new #[Layout('layouts.guest')] class extends Component
 {
     public string $name = '';
+    public string $student_no = '';
     public string $email = '';
     public string $password = '';
     public string $password_confirmation = '';
@@ -22,13 +25,19 @@ new #[Layout('layouts.guest')] class extends Component
     {
         $validated = $this->validate([
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:'.User::class],
+            'student_no' => ['required', 'string', 'regex:/^[A-Za-z0-9-]{5,30}$/', 'unique:'.User::class],
+            'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:'.User::class, new SchoolEmail],
             'password' => ['required', 'string', 'confirmed', Rules\Password::defaults()],
         ]);
 
         $validated['password'] = Hash::make($validated['password']);
 
-        event(new Registered($user = User::create($validated)));
+        // Public registration only ever creates students. Staff accounts are made by a coordinator.
+        $user = new User($validated);
+        $user->role = UserRole::Student;
+        $user->save();
+
+        event(new Registered($user));
 
         Auth::login($user);
 
@@ -45,10 +54,18 @@ new #[Layout('layouts.guest')] class extends Component
             <x-input-error :messages="$errors->get('name')" class="mt-2" />
         </div>
 
+        <!-- Student number -->
+        <div class="mt-4">
+            <x-input-label for="student_no" :value="__('Student number')" />
+            <x-text-input wire:model="student_no" id="student_no" class="block mt-1 w-full" type="text" name="student_no" required autocomplete="off" />
+            <x-input-error :messages="$errors->get('student_no')" class="mt-2" />
+        </div>
+
         <!-- Email Address -->
         <div class="mt-4">
-            <x-input-label for="email" :value="__('Email')" />
+            <x-input-label for="email" :value="__('School email')" />
             <x-text-input wire:model="email" id="email" class="block mt-1 w-full" type="email" name="email" required autocomplete="username" />
+            <p class="mt-1 text-xs text-gray-500">Use your school address, the one that ends with {{ config('academy.school_email_domain') }}.</p>
             <x-input-error :messages="$errors->get('email')" class="mt-2" />
         </div>
 
