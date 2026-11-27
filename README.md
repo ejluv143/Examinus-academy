@@ -206,6 +206,8 @@ docker compose exec app php artisan test
 
 Tests run on a separate MySQL database, `academy_test`. `tests/TestCase.php` refuses to run on any other database, so the suite can never wipe development data.
 
+Test helpers give every generated team alias a fixed-width numeric suffix, so name-based assertions never match another team by accident.
+
 ### AI-assisted development (Laravel Boost)
 
 [Laravel Boost](https://laravel.com/docs/boost) runs a local **MCP server** so coding assistants such as Claude Code can read this app's real state instead of guessing: the database schema, the last error, log entries, and the Laravel docs for the installed versions. It is a dev dependency, so it is **not** part of the release package.

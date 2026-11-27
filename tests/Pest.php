@@ -73,7 +73,9 @@ function teamWith(Term $term, int $size = 3): Team
 {
     $roles = TeamRole::cases();
     $students = User::factory()->count($size)->create();
-    $team = app(TeamService::class)->create($students[0], $term, 'Team '.fake()->unique()->word(), $roles[0]);
+    // A fixed-width number ends every alias, so no alias can be a substring of another ("qui" inside "quia").
+    static $n = 0;
+    $team = app(TeamService::class)->create($students[0], $term, 'Team '.fake()->unique()->word().' '.str_pad((string) ++$n, 3, '0', STR_PAD_LEFT), $roles[0]);
 
     foreach ($students->slice(1)->values() as $i => $student) {
         app(TeamService::class)->join($student, $term, $team->join_code, $roles[$i + 1]);
