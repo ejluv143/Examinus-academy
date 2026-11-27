@@ -43,8 +43,8 @@ Screenshots of the running app, taken on the sample data (the people and project
 
 | | |
 |---|---|
-| ![Projects](docs/images/projects.jpg) **Projects.** Registry with search, stage tabs and a status filter. | ![My Capstone](docs/images/my-capstone.jpg) **My Capstone.** A team's milestones, current submission and open comments. |
-| ![Submissions](docs/images/submissions.jpg) **Submissions.** Deliverables D1 to D19, upload staging and version history. | ![Document Reviews](docs/images/document-reviews.jpg) **Document Reviews.** Manuscript, index and comment threads side by side. |
+| ![Projects](docs/images/projects.jpg) **Projects.** Registry with search, stage tabs and a status filter. | |
+| ![Document Reviews](docs/images/document-reviews.jpg) **Document Reviews.** Manuscript, index and comment threads side by side. |
 | ![Panel Assignments](docs/images/panel-assignments.jpg) **Panel Assignments.** Chair, two members and an optional content expert, with the adviser rule. | ![Defense Schedules](docs/images/defense-schedules.jpg) **Defense Schedules.** Weekly timetable, defense details and conflicts. |
 | ![Evaluations](docs/images/evaluations.jpg) **Evaluations.** Per-student scoring with the SIC weights and a verdict gate. | ![Approvals](docs/images/approvals.jpg) **Approvals.** The approval sheet signature chain, revision list and your decision. |
 | ![Reports](docs/images/reports.jpg) **Reports.** Term results by guideline band, progress, workload and compliance. | |
@@ -170,8 +170,6 @@ Sign in at http://localhost:8000/login. Staff screens need a staff account, and 
 |---|---|---|
 | Overview | `/dashboard` | Read the coordinator metrics, items needing attention, stage distribution and deadlines |
 | Projects | `/projects` | Search, filter by stage tab and status |
-| My Capstone | `/my-capstone` | Follow a team's milestones, comments to address, grading and consultations |
-| Submissions | `/submissions` | Browse deliverables D1 to D19 by stage, search, open the version history |
 | Document Reviews | `/document-reviews` | Read comment threads, filter All, Mine, Open and Resolved, resolve and reopen |
 | Panel Assignments | `/panel-assignments` | Seat a candidate, add a content expert, see why the adviser cannot be chosen |
 | Defense Schedules | `/defense-schedules` | Pick a session, filter by kind, resolve a room or panelist conflict |
@@ -203,7 +201,6 @@ Tests run on a separate MySQL database, `academy_test`. `tests/TestCase.php` ref
 
 ```
 app/
-  Support/          Sample-data classes for each screen (replaced by real queries)
 app/Enums/          Roles, team roles, project status and categories
 app/Services/       Team and proposal rules
 app/Policies/       Who can see and change a team or a project
@@ -216,7 +213,7 @@ resources/
   views/
     layouts/        App shell
     components/     Sidebar and top bar
-    projects/ capstone/ reviews/ submissions/ panels/ schedule/ evaluations/ approvals/ reports/
+    projects/ reviews/ panels/ schedule/ evaluations/ approvals/ reports/
 routes/web.php
 tests/Feature/      One test file per screen, plus auth
 ```
