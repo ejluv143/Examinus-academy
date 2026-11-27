@@ -46,6 +46,8 @@ function Editor({ value, editable, onChange, placeholder }) {
             theme={theme}
             onChange={async () => {
                 const markdown = (await editor.blocksToMarkdownLossy(editor.document)).trim();
+                // Putting text in from outside also fires onChange; that echo must not overwrite what the page already has.
+                if (markdown === emitted.current) return;
                 emitted.current = markdown;
                 onChange(markdown);
             }}

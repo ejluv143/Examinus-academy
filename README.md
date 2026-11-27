@@ -170,6 +170,8 @@ Rules from the guidelines, enforced by the code and covered by tests:
 - A proposal needs every field and a **faculty** adviser. After it is submitted it is **read-only**, and nobody can leave the team.
 - Every change is written to an append-only audit log (`events`).
 
+The student screens share one layout. The dashboard also loads before a team has submitted anything.
+
 ### Staff screens
 
 Sign in at http://localhost:8000/login. Staff screens need a staff account, and every screen needs a signed-in, verified account.
