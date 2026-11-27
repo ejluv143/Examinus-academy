@@ -1,0 +1,294 @@
+<?php
+
+use App\Exceptions\RuleViolation;
+use App\Models\Defense;
+use App\Models\EvaluationScore;
+use App\Models\Event;
+use App\Models\Finding;
+use App\Models\Grade;
+use App\Models\ProjectStaff;
+use App\Models\User;
+use App\Services\GradingService;
+use App\Services\PanelService;
+use App\Services\ProjectService;
+
+function panelFor(Defense $defense, $coordinator): array
+{
+    $service = app(PanelService::class);
+    $users = ['chair' => User::factory()->faculty()->create(['name' => 'Chair C']), 'm1' => User::factory()->faculty()->create(['name' => 'Member A']), 'm2' => User::factory()->faculty()->create(['name' => 'Member B'])];
+    $service->assign($defense, $users['chair'], 'chair', $coordinator);
+    $service->assign($defense, $users['m1'], 'member', $coordinator);
+    $service->assign($defense, $users['m2'], 'member', $coordinator);
+
+    return $users;
+}
+
+/** Every panelist scores every panel part of a final defense for all students. */
+function scoreFinal(Defense $defense, array $panel, array $output, array $oral, array $skills): void
+{
+    $students = $defense->team->activeMembers()->pluck('id')->values();
+    foreach (array_values($panel) as $i => $user) {
+        $scores = ['output' => $output[$i]];
+        foreach ($students as $j => $id) {
+            $scores['oral'][$id] = $oral[$i][$j];
+            $scores['skills'][$id] = $skills[$i][$j];
+        }
+        app(GradingService::class)->save($defense, $user, $scores);
+    }
+}
+
+beforeEach(function () {
+    $this->term = openTerm();
+    $this->team = teamWith($this->term, 3);
+    $this->coordinator = User::factory()->coordinator()->create();
+    $this->adviser = User::factory()->faculty()->create(['name' => 'Dr. Adviser']);
+    ProjectStaff::create(['project_id' => app(ProjectService::class)->forTeam($this->team)->id, 'user_id' => $this->adviser->id, 'type' => 'adviser']);
+    $this->final = Defense::create(['team_id' => $this->team->id, 'kind' => 'final', 'scheduled_at' => now()->addDays(5), 'venue' => 'Hall A']);
+    $this->service = app(GradingService::class);
+});
+
+// ---- access -------------------------------------------------------------------------------------------
+
+test('guests are sent to login and students are refused', function () {
+    $this->get('/evaluations')->assertRedirect('/login');
+    $this->actingAs($this->team->activeMembers()->first()->user)->get('/evaluations')->assertForbidden();
+    $this->actingAs($this->team->activeMembers()->first()->user)->get(route('evaluations.show', $this->final))->assertForbidden();
+});
+
+test('the coordinator reads every evaluation, a panelist and the adviser only theirs', function () {
+    $panel = panelFor($this->final, $this->coordinator);
+    $other = Defense::create(['team_id' => teamWith($this->term, 3)->id, 'kind' => 'final', 'scheduled_at' => now()->addDays(6), 'venue' => 'Hall B']);
+    $stranger = User::factory()->faculty()->create();
+
+    $this->actingAs($this->coordinator)->get('/evaluations')->assertOk()->assertSee('Team '.$this->team->alias)->assertSee('Team '.$other->team->alias)->assertDontSee('Sample data');
+    $this->actingAs($panel['m1'])->get('/evaluations')->assertSee('Team '.$this->team->alias)->assertDontSee('Team '.$other->team->alias);
+    $this->actingAs($this->adviser)->get(route('evaluations.show', $this->final))->assertOk();
+    $this->actingAs($stranger)->get(route('evaluations.show', $this->final))->assertForbidden();
+    $this->actingAs($stranger)->post(route('evaluations.save', $this->final), ['scores' => ['output' => 50]])->assertForbidden();
+});
+
+test('the menu has Evaluations for the coordinator and for advisers', function () {
+    $this->actingAs($this->coordinator)->get('/dashboard')->assertSee('Evaluations');
+    $this->actingAs($this->adviser)->get('/dashboard')->assertSee('Evaluations');
+});
+
+// ---- scoring ------------------------------------------------------------------------------------------
+
+test('a panelist saves scores and can change them until the verdict', function () {
+    $panel = panelFor($this->final, $this->coordinator);
+    $ids = $this->team->activeMembers()->pluck('id');
+    $scores = ['output' => 50, 'oral' => [$ids[0] => 15, $ids[1] => 16, $ids[2] => 17], 'skills' => [$ids[0] => 12, $ids[1] => 13, $ids[2] => 14]];
+
+    $this->actingAs($panel['m1'])->post(route('evaluations.save', $this->final), ['scores' => $scores])->assertRedirect()->assertSessionHas('status');
+    expect(EvaluationScore::where('scorer_id', $panel['m1']->id)->count())->toBe(7);
+
+    $this->actingAs($panel['m1'])->post(route('evaluations.save', $this->final), ['scores' => ['output' => 55]]);
+    expect(EvaluationScore::where('scorer_id', $panel['m1']->id)->where('part', 'output')->sole()->score)->toBe(55.0)->and(EvaluationScore::count())->toBe(7);
+    expect(Event::where('type', 'evaluation.scored')->count())->toBe(2);
+    $this->actingAs($panel['m1'])->get(route('evaluations.show', $this->final))->assertSee('Your scores')->assertSee('value="55"', false);
+});
+
+test('scores must be within the maximum of their part', function () {
+    $panel = panelFor($this->final, $this->coordinator);
+    $id = $this->team->activeMembers()->first()->id;
+
+    $this->actingAs($panel['m1'])->post(route('evaluations.save', $this->final), ['scores' => ['output' => 61]])->assertSessionHasErrors('evaluation');
+    $this->actingAs($panel['m1'])->post(route('evaluations.save', $this->final), ['scores' => ['oral' => [$id => 21]]])->assertSessionHasErrors('evaluation');
+    $this->actingAs($panel['m1'])->post(route('evaluations.save', $this->final), ['scores' => ['oral' => [$id => -1]]])->assertSessionHasErrors('evaluation');
+    $this->actingAs($panel['m1'])->post(route('evaluations.save', $this->final), ['scores' => ['oral' => [$id => 'abc']]])->assertSessionHasErrors('evaluation');
+
+    expect(EvaluationScore::count())->toBe(0);
+});
+
+test('a student from another team cannot be scored', function () {
+    $panel = panelFor($this->final, $this->coordinator);
+    $stranger = teamWith($this->term, 1)->activeMembers()->first();
+
+    $this->actingAs($panel['m1'])->post(route('evaluations.save', $this->final), ['scores' => ['oral' => [$stranger->id => 10]]])->assertSessionHasErrors('evaluation');
+    expect(EvaluationScore::count())->toBe(0);
+});
+
+test('people can only fill in their own parts', function () {
+    $panel = panelFor($this->final, $this->coordinator);
+    $id = $this->team->activeMembers()->first()->id;
+
+    // the adviser and the coordinator have no part in a final defense, and a panelist cannot score the adviser part
+    $this->actingAs($this->coordinator)->post(route('evaluations.save', $this->final), ['scores' => ['output' => 50]])->assertSessionHasErrors('evaluation');
+    $this->actingAs($this->adviser)->post(route('evaluations.save', $this->final), ['scores' => ['output' => 50]])->assertSessionHasErrors('evaluation');
+    expect(fn () => $this->service->save($this->final, $panel['m1'], ['adviser' => [$id => 20]]))->toThrow(RuleViolation::class, 'cannot score');
+    expect(EvaluationScore::count())->toBe(0);
+});
+
+test('the content expert does not score', function () {
+    $expert = User::factory()->faculty()->create();
+    app(PanelService::class)->assign($this->final, $expert, 'expert', $this->coordinator);
+
+    $this->actingAs($expert)->get(route('evaluations.show', $this->final))->assertOk()->assertSee('no part of it to fill in');
+    $this->actingAs($expert)->post(route('evaluations.save', $this->final), ['scores' => ['output' => 40]])->assertSessionHasErrors('evaluation');
+});
+
+// ---- totals and verdicts ------------------------------------------------------------------------------
+
+test('panel scores are averaged across the three panelists and added up per student', function () {
+    $panel = panelFor($this->final, $this->coordinator);
+    // output: 50, 55, 60 -> 55 ; oral: student1 15,16,17 -> 16 ; skills: student1 10,12,14 -> 12  => 83
+    scoreFinal($this->final, $panel, [50, 55, 60], [[15, 10, 10], [16, 10, 10], [17, 10, 10]], [[10, 10, 10], [12, 10, 10], [14, 10, 10]]);
+
+    $row = $this->service->summary($this->final->fresh())['students'][0];
+
+    expect($row['values'])->toBe(['output' => 55.0, 'oral' => 16.0, 'skills' => 12.0])->and($row['total'])->toBe(83.0)->and($row['verdict'])->toBe('Accepted');
+});
+
+test('verdict bands for the final defense follow the guidelines', function () {
+    expect($this->service->verdict('final', 100))->toBe('Accepted')->and($this->service->verdict('final', 70))->toBe('Accepted')
+        ->and($this->service->verdict('final', 69.99))->toBe('Re-defense')->and($this->service->verdict('final', 65))->toBe('Re-defense')
+        ->and($this->service->verdict('final', 64.99))->toBe('Not Accepted')->and($this->service->verdict('final', 0))->toBe('Not Accepted');
+});
+
+test('verdict bands for the proposal follow the guidelines', function () {
+    expect($this->service->verdict('proposal', 100))->toBe('Approved')->and($this->service->verdict('proposal', 86))->toBe('Approved')
+        ->and($this->service->verdict('proposal', 85.99))->toBe('Approved with Revisions')->and($this->service->verdict('proposal', 70))->toBe('Approved with Revisions')
+        ->and($this->service->verdict('proposal', 69.99))->toBe('Disapproved');
+});
+
+test('rounding is two decimals half up, applied once at the end', function () {
+    expect($this->service->round(69.995))->toBe(70.0)->and($this->service->round(84.125))->toBe(84.13)->and($this->service->round(33.333333))->toBe(33.33);
+});
+
+test('the weights come from the grading profile and add up to 100', function () {
+    foreach (config('grading.kinds') as $kind) {
+        expect(collect($kind['parts'])->sum('max'))->toBe(100);
+    }
+});
+
+test('a total is not worked out until every part is in', function () {
+    $panel = panelFor($this->final, $this->coordinator);
+    $this->service->save($this->final, $panel['chair'], ['output' => 50]);
+
+    $summary = $this->service->summary($this->final);
+
+    expect($summary['students'][0]['total'])->toBeNull()->and($summary['students'][0]['verdict'])->toBeNull()->and($summary['ready'])->toBeFalse()
+        ->and($summary['missing'])->not->toBeEmpty();
+});
+
+test('the panel must be complete before there is a verdict', function () {
+    expect($this->service->summary($this->final)['missing'][0])->toBe('The panel needs a chair and two members.');
+});
+
+// ---- issuing ------------------------------------------------------------------------------------------
+
+test('the chair issues the verdict and every student gets a final grade', function () {
+    $panel = panelFor($this->final, $this->coordinator);
+    scoreFinal($this->final, $panel, [50, 55, 60], [[15, 10, 5], [16, 10, 5], [17, 10, 5]], [[10, 10, 5], [12, 10, 5], [14, 10, 5]]);
+
+    $this->actingAs($panel['chair'])->get(route('evaluations.show', $this->final))->assertSee('Ready to issue')->assertSee('Issue verdict');
+    $this->actingAs($panel['chair'])->post(route('evaluations.issue', $this->final))->assertRedirect()->assertSessionHas('status');
+
+    $grades = Grade::orderBy('id')->get();
+    expect($grades)->toHaveCount(3)->and($grades[0]->total)->toBe(83.0)->and($grades[0]->verdict)->toBe('Accepted')
+        ->and($grades[0]->issued_by)->toBe($panel['chair']->id)->and($grades[0]->components)->toEqual(['output' => 55, 'oral' => 16, 'skills' => 12]);
+    expect($grades[2]->total)->toBe(55.0 + 5 + 5.0)->and($grades[2]->verdict)->toBe('Re-defense');
+    expect(Event::where('type', 'evaluation.issued')->count())->toBe(1);
+    $this->actingAs($this->coordinator)->get('/evaluations')->assertSee('Verdict issued');
+});
+
+test('only the chair can issue and only when everything is in', function () {
+    $panel = panelFor($this->final, $this->coordinator);
+
+    $this->actingAs($panel['chair'])->post(route('evaluations.issue', $this->final))->assertSessionHasErrors('evaluation');
+    scoreFinal($this->final, $panel, [50, 55, 60], [[15, 10, 10], [16, 10, 10], [17, 10, 10]], [[10, 10, 10], [12, 10, 10], [14, 10, 10]]);
+
+    $this->actingAs($panel['m1'])->post(route('evaluations.issue', $this->final))->assertSessionHasErrors('evaluation');
+    $this->actingAs($this->coordinator)->post(route('evaluations.issue', $this->final))->assertSessionHasErrors('evaluation');
+    $this->actingAs($this->adviser)->post(route('evaluations.issue', $this->final))->assertSessionHasErrors('evaluation');
+    expect(Grade::count())->toBe(0);
+    $this->actingAs($panel['m1'])->get(route('evaluations.show', $this->final))->assertDontSee('Issue verdict');
+});
+
+test('after the verdict nothing can change', function () {
+    $panel = panelFor($this->final, $this->coordinator);
+    scoreFinal($this->final, $panel, [50, 55, 60], [[15, 10, 10], [16, 10, 10], [17, 10, 10]], [[10, 10, 10], [12, 10, 10], [14, 10, 10]]);
+    $this->service->issue($this->final, $panel['chair']);
+
+    $this->actingAs($panel['m1'])->post(route('evaluations.save', $this->final), ['scores' => ['output' => 1]])->assertSessionHasErrors('evaluation');
+    expect(fn () => $this->service->issue($this->final, $panel['chair']))->toThrow(RuleViolation::class, 'already issued');
+    expect(fn () => Grade::first()->update(['total' => 100]))->toThrow(LogicException::class);
+    expect(fn () => Grade::first()->delete())->toThrow(LogicException::class);
+    $this->actingAs($panel['m1'])->get(route('evaluations.show', $this->final))->assertDontSee('Your scores')->assertSee('These grades are final');
+});
+
+test('a proposal needs the adviser and peer parts too', function () {
+    $proposal = Defense::create(['team_id' => $this->team->id, 'kind' => 'proposal', 'scheduled_at' => now()->addDays(2), 'venue' => 'Hall B']);
+    $panel = panelFor($proposal, $this->coordinator);
+    $ids = $this->team->activeMembers()->pluck('id');
+
+    foreach (array_values($panel) as $i => $user) {
+        $this->service->save($proposal, $user, ['manuscript' => [48, 51, 54][$i]]);   // average 51
+    }
+    $this->actingAs($this->adviser)->get(route('evaluations.show', $proposal))->assertSee("Adviser's evaluation")->assertDontSee('Capstone project output');
+    $this->service->save($proposal, $this->adviser, ['adviser' => [$ids[0] => 27, $ids[1] => 24, $ids[2] => 21]]);
+
+    expect($this->service->summary($proposal)['ready'])->toBeFalse();
+    $this->actingAs($this->coordinator)->get(route('evaluations.show', $proposal))->assertSee('Peer evaluation for')->assertSee('View only');
+
+    $this->service->save($proposal, $this->adviser, ['peer' => [$ids[0] => 9, $ids[1] => 8, $ids[2] => 7]]);
+    $summary = $this->service->summary($proposal);
+    expect($summary['ready'])->toBeTrue()->and($summary['students'][0]['total'])->toBe(87.0)->and($summary['students'][0]['verdict'])->toBe('Approved')
+        ->and($summary['students'][1]['total'])->toBe(83.0)->and($summary['students'][1]['verdict'])->toBe('Approved with Revisions')
+        ->and($summary['students'][2]['total'])->toBe(79.0);
+
+    $this->service->issue($proposal, $panel['chair']);
+    expect(Grade::where('kind', 'proposal')->count())->toBe(3);
+});
+
+test('a student sees their own result on the dashboard and nobody elses', function () {
+    $panel = panelFor($this->final, $this->coordinator);
+    scoreFinal($this->final, $panel, [50, 55, 60], [[15, 10, 5], [16, 10, 5], [17, 10, 5]], [[10, 10, 5], [12, 10, 5], [14, 10, 5]]);
+    $this->service->issue($this->final, $panel['chair']);
+    $first = $this->team->activeMembers()->orderBy('id')->first()->user;
+    $stranger = teamWith($this->term, 1)->activeMembers()->first()->user;
+
+    $this->actingAs($first)->get(route('student.dashboard'))->assertSee('Your result')->assertSee('83')->assertSee('Accepted');
+    $this->actingAs($stranger)->get(route('student.dashboard'))->assertDontSee('Your result');
+});
+
+test('students see no result before the verdict is issued', function () {
+    $panel = panelFor($this->final, $this->coordinator);
+    scoreFinal($this->final, $panel, [50, 55, 60], [[15, 10, 5], [16, 10, 5], [17, 10, 5]], [[10, 10, 5], [12, 10, 5], [14, 10, 5]]);
+
+    $this->actingAs($this->team->activeMembers()->first()->user)->get(route('student.dashboard'))->assertDontSee('Your result');
+});
+
+// ---- the coordinator only reads -----------------------------------------------------------------------
+
+test('the coordinator and admin only view evaluations: they cannot score, record findings or issue', function () {
+    $panel = panelFor($this->final, $this->coordinator);
+    $this->actingAs($panel['m1'])->post(route('evaluations.findings.add', $this->final), ['finding' => 'Something to fix', 'severity' => 'major', 'corrective_action' => 'Fix it']);
+    $finding = Finding::sole();
+
+    foreach ([$this->coordinator, User::factory()->admin()->create()] as $viewer) {
+        $this->actingAs($viewer)->get(route('evaluations.show', $this->final))
+            ->assertOk()->assertSee('View only')->assertSee('Something to fix')->assertDontSee('Your scores')->assertDontSee('Save my scores')
+            ->assertDontSee('Record a finding')->assertDontSee('Mark as verified')->assertDontSee('Issue verdict');
+        $this->actingAs($viewer)->post(route('evaluations.save', $this->final), ['scores' => ['output' => 50]])->assertSessionHasErrors('evaluation');
+        $this->actingAs($viewer)->post(route('evaluations.findings.add', $this->final), ['finding' => 'x', 'severity' => 'minor', 'corrective_action' => 'y'])->assertForbidden();
+        $this->actingAs($viewer)->post(route('evaluations.findings.verify', $finding))->assertForbidden();
+        $this->actingAs($viewer)->post(route('evaluations.issue', $this->final))->assertSessionHasErrors('evaluation');
+    }
+
+    expect(EvaluationScore::count())->toBe(0)->and(Finding::count())->toBe(1)->and($finding->fresh()->isOpen())->toBeTrue();
+});
+
+test('the coordinator still sees every score and result', function () {
+    $panel = panelFor($this->final, $this->coordinator);
+    scoreFinal($this->final, $panel, [50, 55, 60], [[15, 10, 10], [16, 10, 10], [17, 10, 10]], [[10, 10, 10], [12, 10, 10], [14, 10, 10]]);
+
+    $this->actingAs($this->coordinator)->get(route('evaluations.show', $this->final))->assertSee('83')->assertSee('Accepted')->assertSee('Ready to issue');
+    $this->actingAs($this->coordinator)->get('/evaluations')->assertSee('Ready to issue')->assertSee('Read only');
+});
+
+test('the adviser enters both the adviser and the peer part of a proposal', function () {
+    $proposal = Defense::create(['team_id' => $this->team->id, 'kind' => 'proposal', 'scheduled_at' => now()->addDays(2), 'venue' => 'Hall C']);
+
+    expect($this->service->partsFor($proposal, $this->adviser))->toBe(['adviser', 'peer'])->and($this->service->partsFor($proposal, $this->coordinator))->toBe([]);
+});

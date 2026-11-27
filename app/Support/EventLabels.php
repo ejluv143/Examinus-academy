@@ -1,0 +1,35 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\Event;
+
+/** Plain-words versions of audit events, for activity lists. */
+class EventLabels
+{
+    private const LABELS = [
+        'team.created' => 'created the team', 'team.joined' => 'joined the team', 'team.left' => 'left the team',
+        'team.disbanded' => 'disbanded the team', 'team.role_changed' => 'changed role',
+        'project.saved' => 'saved the proposal draft', 'project.adviser_chosen' => 'changed the adviser',
+        'project.submitted' => 'submitted the proposal', 'document.uploaded' => 'uploaded a file', 'project.approved' => 'approved the proposal', 'project.revision_requested' => 'asked for revisions',
+        'consultation.logged' => 'logged a consultation', 'journal.acknowledged' => 'acknowledged a journal entry',
+        'defense.scheduled' => 'scheduled a defense', 'defense.updated' => 'changed a defense date or venue', 'panel.assigned' => 'added a panelist', 'panel.removed' => 'removed a panelist',
+        'evaluation.scored' => 'saved evaluation scores', 'evaluation.issued' => 'issued the verdict',
+        'criteria.added' => 'added an evaluation criterion', 'criteria.updated' => 'changed an evaluation criterion', 'criteria.removed' => 'removed an evaluation criterion',
+        'finding.added' => 'recorded a finding', 'finding.verified' => 'verified a finding',
+        'approval.signed' => 'recorded a signature', 'approval.unsigned' => 'removed a recorded signature', 'approval.completed' => 'completed the approval sheet',
+        'comment.added' => 'commented on a file', 'comment.replied' => 'replied to a comment',
+        'comment.resolved' => 'resolved a comment', 'comment.reopened' => 'reopened a comment',
+    ];
+
+    public static function for(Event $event): string
+    {
+        $text = self::LABELS[$event->type] ?? $event->type;
+
+        if ($event->type === 'document.uploaded' && isset($event->after['deliverable'])) {
+            $text .= ' ('.$event->after['deliverable'].', version '.$event->after['version'].')';
+        }
+
+        return $text;
+    }
+}

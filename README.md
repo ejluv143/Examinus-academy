@@ -43,8 +43,8 @@ Screenshots of the running app, taken on the sample data (the people and project
 
 | | |
 |---|---|
-| ![Projects](docs/images/projects.jpg) **Projects.** Registry with search, stage tabs and a status filter. | ![My Capstone](docs/images/my-capstone.jpg) **My Capstone.** A team's milestones, current submission and open comments. |
-| ![Submissions](docs/images/submissions.jpg) **Submissions.** Deliverables D1 to D19, upload staging and version history. | ![Document Reviews](docs/images/document-reviews.jpg) **Document Reviews.** Manuscript, index and comment threads side by side. |
+| ![Projects](docs/images/projects.jpg) **Projects.** Registry with search, stage tabs and a status filter. | |
+| ![Document Reviews](docs/images/document-reviews.jpg) **Document Reviews.** Manuscript, index and comment threads side by side. |
 | ![Panel Assignments](docs/images/panel-assignments.jpg) **Panel Assignments.** Chair, two members and an optional content expert, with the adviser rule. | ![Defense Schedules](docs/images/defense-schedules.jpg) **Defense Schedules.** Weekly timetable, defense details and conflicts. |
 | ![Evaluations](docs/images/evaluations.jpg) **Evaluations.** Per-student scoring with the SIC weights and a verdict gate. | ![Approvals](docs/images/approvals.jpg) **Approvals.** The approval sheet signature chain, revision list and your decision. |
 | ![Reports](docs/images/reports.jpg) **Reports.** Term results by guideline band, progress, workload and compliance. | |
@@ -83,6 +83,9 @@ Registration with a school email, then the student's own dashboard, team and pro
 | Database | MySQL 8.0 (development and tests both run on it) |
 | Tests | [Pest](https://pestphp.com) 4 |
 | Queue and schedule | Database queue and `schedule:run`, driven by a one-minute cron (no daemon, so it fits shared hosting) |
+| Packages | Composer (`composer.lock`) and npm (`package-lock.json`) are committed; install both before running the app |
+| Theme | Light, dark and default themes on one type scale, defined in `resources/css/app.css`. The choice is saved per user |
+| Rich text | BlockNote editor for journals and project documents. Markdown is escaped before it is shown (`app/Support/Markdown.php`) |
 | Local environment | Docker Compose: app, scheduler, MySQL, Mailpit |
 
 The target host is the school's **cPanel** server (PHP and MySQL only). That is why the app is a single Laravel monolith with no separate API, WebSockets or containers in production. The hosting answers are tracked in [docs/IT-REQUEST.md](docs/IT-REQUEST.md).
@@ -154,6 +157,10 @@ php artisan academy:term 2026-2027 1
 | Dashboard | `/student` | See their team, proposal status, adviser, and the next step |
 | My Team | `/student/team` | Create a team (becomes its Project Manager by default) or join with an 8-character code, pick a role, change role, leave |
 | Proposal | `/student/proposal` | Fill in the title, category, scope, limitations and plan, choose an adviser, and submit |
+| Submissions | `/student/submissions` | Upload deliverables D1 to D19 and open the version history |
+| Journal | `/student/journal` | Write journal entries for the team |
+
+The student pages read their data through a GraphQL API at `/graphql` (schema in `graphql/schema.graphql`).
 
 Rules from the guidelines, enforced by the code and covered by tests:
 
@@ -170,16 +177,26 @@ Sign in at http://localhost:8000/login. Staff screens need a staff account, and 
 |---|---|---|
 | Overview | `/dashboard` | Read the coordinator metrics, items needing attention, stage distribution and deadlines |
 | Projects | `/projects` | Search, filter by stage tab and status |
-| My Capstone | `/my-capstone` | Follow a team's milestones, comments to address, grading and consultations |
-| Submissions | `/submissions` | Browse deliverables D1 to D19 by stage, search, open the version history |
+| Advisers | `/advisers` | Assign each team's adviser and see the adviser rule |
 | Document Reviews | `/document-reviews` | Read comment threads, filter All, Mine, Open and Resolved, resolve and reopen |
 | Panel Assignments | `/panel-assignments` | Seat a candidate, add a content expert, see why the adviser cannot be chosen |
-| Defense Schedules | `/defense-schedules` | Pick a session, filter by kind, resolve a room or panelist conflict |
+| Defense Schedules | `/defense-schedules` | Pick a session in the weekly calendar, filter by kind, resolve a room or panelist conflict |
 | Evaluations | `/evaluations` | Score each student, switch between final defense and proposal, submit, and reach the verdict gate |
-| Approvals | `/approvals` | Sign the approval sheet, return it for correction or refer it back to the panel, and follow the signature chain |
-| Reports | `/reports` | Switch between results, progress, advisers and panels, and compliance; filter results by project category |
+| Criteria | `/evaluation-criteria` | Edit the rubric criteria, load the defaults and reorder them |
+| Approvals | `/approvals` | Sign, unsign or complete the approval sheet at `/approvals/{defense}`, return it for correction or refer it back to the panel, and follow the signature chain |
+| Reports | `/reports` | Switch between results, progress, advisers and panels, and compliance; filter results by project category, and export a report |
+| Consultations | `/consultations` | Record consultations with the teams you advise |
+| Journals | `/journals` | Read advisees' journal entries and acknowledge them |
 
 These interactions change only what is on the screen. Nothing is saved until phase 1 and later phases land.
+
+### Messages
+
+Students and faculty exchange messages at `/messages`.
+
+### Profile and settings
+
+Account details and password are at `/profile`. The theme and active sessions are at `/settings`.
 
 ### Running the tests
 
@@ -203,7 +220,8 @@ Tests run on a separate MySQL database, `academy_test`. `tests/TestCase.php` ref
 
 ```
 app/
-  Support/          Sample-data classes for each screen (replaced by real queries)
+  Support/          Markdown rendering and shared helpers
+  GraphQL/          GraphQL resolvers for the student and chat APIs
 app/Enums/          Roles, team roles, project status and categories
 app/Services/       Team and proposal rules
 app/Policies/       Who can see and change a team or a project
@@ -216,7 +234,8 @@ resources/
   views/
     layouts/        App shell
     components/     Sidebar and top bar
-    projects/ capstone/ reviews/ submissions/ panels/ schedule/ evaluations/ approvals/ reports/
+    adviser/ chat/ coordinator/ student/ projects/ reviews/ panels/ schedule/ evaluations/ approvals/ reports/
+    settings.blade.php
 routes/web.php
 tests/Feature/      One test file per screen, plus auth
 ```

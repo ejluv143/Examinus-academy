@@ -1,0 +1,31 @@
+<?php
+
+namespace App\Policies;
+
+use App\Enums\UserRole;
+use App\Models\Defense;
+use App\Models\User;
+
+class DefensePolicy
+{
+    /** Who may enter scores and findings: the panelists and the team's adviser. Coordinators and admins only read. */
+    public function score(User $user, Defense $defense): bool
+    {
+        return $user->hasRole(UserRole::Faculty)
+            && ($defense->panel()->where('user_id', $user->id)->exists() || (bool) $defense->team->project?->isAdvisedBy($user));
+    }
+
+    /** Who may open a defense's evaluation: coordinators and admins, its panelists and the team's adviser. */
+    public function evaluate(User $user, Defense $defense): bool
+    {
+        if ($user->hasRole(UserRole::Coordinator, UserRole::Admin)) {
+            return true;
+        }
+
+        if (! $user->hasRole(UserRole::Faculty)) {
+            return false;
+        }
+
+        return $defense->panel()->where('user_id', $user->id)->exists() || (bool) $defense->team->project?->isAdvisedBy($user);
+    }
+}

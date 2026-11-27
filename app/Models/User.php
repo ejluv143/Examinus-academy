@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\DB;
 
 // `role` is not fillable on purpose: it is set explicitly (registration makes students).
 #[Fillable(['name', 'email', 'password', 'student_no'])]
@@ -56,5 +57,31 @@ class User extends Authenticatable implements MustVerifyEmail
             ->where('term_id', $term->id)
             ->whereHas('members', fn ($q) => $q->where('user_id', $this->id)->whereNull('left_at'))
             ->first();
+    }
+
+    /**
+     * Why this account cannot delete itself, or null when it can.
+     * Grades, approvals, reviews and the audit log point at people, so an account with academic
+     * records is kept; the coordinator handles those.
+     */
+    public function deletionBlocker(): ?string
+    {
+        if ($this->hasRole(UserRole::Coordinator, UserRole::Admin)) {
+            return 'Coordinator and admin accounts can only be removed by another administrator.';
+        }
+
+        $hasRecords = DB::table('team_members')->where('user_id', $this->id)->exists()
+            || DB::table('teams')->where('created_by', $this->id)->exists()
+            || DB::table('project_staff')->where('user_id', $this->id)->exists()
+            || DB::table('panel_members')->where('user_id', $this->id)->exists()
+            || DB::table('evaluation_scores')->where('scorer_id', $this->id)->exists()
+            || DB::table('grades')->where('issued_by', $this->id)->exists()
+            || DB::table('comments')->where('author_id', $this->id)->exists()
+            || DB::table('consultations')->where('adviser_id', $this->id)->exists()
+            || DB::table('events')->where('actor_id', $this->id)->exists();
+
+        return $hasRecords
+            ? 'This account is part of capstone records (a team, reviews, grades or the audit log), so it cannot be deleted here. Ask the coordinator if it must be removed.'
+            : null;
     }
 }

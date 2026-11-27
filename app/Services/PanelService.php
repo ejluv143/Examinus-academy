@@ -1,0 +1,165 @@
+<?php
+
+namespace App\Services;
+
+use App\Enums\UserRole;
+use App\Exceptions\RuleViolation;
+use App\Models\Defense;
+use App\Models\Event;
+use App\Models\PanelMember;
+use App\Models\Team;
+use App\Models\User;
+use Carbon\CarbonInterface;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Defenses and their panels. The guidelines' rules live here: a chair and two members (plus an optional
+ * content expert), faculty only, and the team's adviser can never sit on its panel.
+ */
+class PanelService
+{
+    /** Seats per role. */
+    public const SEATS = ['chair' => 1, 'member' => 2, 'expert' => 1];
+
+    public function schedule(Team $team, string $kind, CarbonInterface $at, string $venue, User $actor): Defense
+    {
+        if (! array_key_exists($kind, Defense::KINDS)) {
+            throw new RuleViolation('Choose a proposal hearing or a final defense.');
+        }
+
+        if (Defense::query()->where('team_id', $team->id)->where('kind', $kind)->exists()) {
+            throw new RuleViolation('This team already has a '.strtolower(Defense::KINDS[$kind]).' scheduled.');
+        }
+
+        if ($this->venueClash($venue, $at)) {
+            throw new RuleViolation($venue.' is already booked around that time. Pick another venue or time.');
+        }
+
+        return DB::transaction(function () use ($team, $kind, $at, $venue, $actor) {
+            $defense = Defense::create(['team_id' => $team->id, 'kind' => $kind, 'scheduled_at' => $at, 'venue' => trim($venue)]);
+            Event::record('defense.scheduled', $defense, $actor, null, ['team' => $team->alias, 'kind' => $kind, 'at' => $at->toDateTimeString()]);
+
+            return $defense;
+        });
+    }
+
+    /** Moving a defense must not double-book anyone already on its panel. */
+    public function reschedule(Defense $defense, CarbonInterface $at, string $venue, User $actor): Defense
+    {
+        return DB::transaction(function () use ($defense, $at, $venue, $actor) {
+            $defense = Defense::query()->lockForUpdate()->findOrFail($defense->id);
+
+            if ($this->venueClash($venue, $at, $defense)) {
+                throw new RuleViolation($venue.' is already booked around that time. Pick another venue or time.');
+            }
+
+            foreach ($defense->panel()->with('user')->get() as $seat) {
+                if ($this->clash($seat->user, $at, $defense)) {
+                    throw new RuleViolation($seat->user->name.' already sits on another panel at that time.');
+                }
+            }
+
+            $before = ['at' => $defense->scheduled_at->toDateTimeString(), 'venue' => $defense->venue];
+            $defense->update(['scheduled_at' => $at, 'venue' => trim($venue)]);
+            Event::record('defense.updated', $defense, $actor, $before, ['at' => $at->toDateTimeString(), 'venue' => $defense->venue]);
+
+            return $defense;
+        });
+    }
+
+    public function assign(Defense $defense, User $user, string $role, User $actor): PanelMember
+    {
+        if (! array_key_exists($role, self::SEATS)) {
+            throw new RuleViolation('Choose chair, member or content expert.');
+        }
+
+        return DB::transaction(function () use ($defense, $user, $role, $actor) {
+            $defense = Defense::query()->lockForUpdate()->findOrFail($defense->id);
+
+            if ($reason = $this->ineligibleReason($defense, $user)) {
+                throw new RuleViolation($reason);
+            }
+
+            if ($defense->panel()->where('role', $role)->count() >= self::SEATS[$role]) {
+                throw new RuleViolation('That seat is already taken. Remove the current '.strtolower(PanelMember::ROLES[$role]).' first.');
+            }
+
+            $seat = PanelMember::create(['defense_id' => $defense->id, 'user_id' => $user->id, 'role' => $role]);
+            Event::record('panel.assigned', $defense, $actor, null, ['user' => $user->name, 'role' => $role]);
+
+            return $seat;
+        });
+    }
+
+    public function remove(PanelMember $seat, User $actor): void
+    {
+        DB::transaction(function () use ($seat, $actor) {
+            $defense = $seat->defense;
+            $seat->delete();
+            Event::record('panel.removed', $defense, $actor, ['user' => $seat->user->name, 'role' => $seat->role], null);
+        });
+    }
+
+    /** Why this person cannot join the panel, or null if they can. */
+    public function ineligibleReason(Defense $defense, User $user): ?string
+    {
+        if (! $user->hasRole(UserRole::Faculty)) {
+            return 'Only faculty can sit on a panel.';
+        }
+
+        if ($defense->team->project?->isAdvisedBy($user)) {
+            return 'An adviser cannot sit on the panel of their own team.';
+        }
+
+        if ($defense->panel()->where('user_id', $user->id)->exists()) {
+            return 'Already on this panel.';
+        }
+
+        if ($this->clash($user, $defense->scheduled_at, $defense)) {
+            return 'Already on another panel at that time.';
+        }
+
+        if ($this->load($user, $defense->team->term_id) >= config('academy.panel_max_load')) {
+            return 'Already on the maximum of '.config('academy.panel_max_load').' panels this term.';
+        }
+
+        return null;
+    }
+
+    /** Panels a faculty member sits on in a term. */
+    public function load(User $user, int $termId): int
+    {
+        return PanelMember::query()->where('user_id', $user->id)->whereHas('defense.team', fn ($q) => $q->where('term_id', $termId))->count();
+    }
+
+    /** Is another defense already held in this venue at an overlapping time? */
+    public function venueClash(string $venue, CarbonInterface $at, ?Defense $ignore = null): bool
+    {
+        $window = Defense::MINUTES;
+
+        return Defense::query()->whereRaw('lower(venue) = ?', [mb_strtolower(trim($venue))])->when($ignore, fn ($q) => $q->where('id', '!=', $ignore->id))
+            ->where('scheduled_at', '>', $at->copy()->subMinutes($window))->where('scheduled_at', '<', $at->copy()->addMinutes($window))->exists();
+    }
+
+    /** Is this person already on another defense that overlaps the given time? */
+    public function clash(User $user, CarbonInterface $at, Defense $ignore): bool
+    {
+        $window = Defense::MINUTES;
+
+        return PanelMember::query()->where('user_id', $user->id)->where('defense_id', '!=', $ignore->id)
+            ->whereHas('defense', fn ($q) => $q->where('scheduled_at', '>', $at->copy()->subMinutes($window))->where('scheduled_at', '<', $at->copy()->addMinutes($window)))
+            ->exists();
+    }
+
+    /**
+     * Every faculty member with the reason they cannot join (null if they can) and their load this term.
+     *
+     * @return Collection<int, array{user: User, load: int, reason: ?string}>
+     */
+    public function candidates(Defense $defense): Collection
+    {
+        return User::query()->where('role', UserRole::Faculty->value)->orderBy('name')->get()
+            ->map(fn (User $u) => ['user' => $u, 'load' => $this->load($u, $defense->team->term_id), 'reason' => $this->ineligibleReason($defense, $u)]);
+    }
+}

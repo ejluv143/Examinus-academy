@@ -4,6 +4,9 @@ namespace App\Http\Controllers\Student;
 
 use App\Enums\ProjectStatus;
 use App\Http\Controllers\Controller;
+use App\Models\Approval;
+use App\Models\Defense;
+use App\Models\Grade;
 use App\Models\Team;
 use App\Models\Term;
 use Illuminate\Http\Request;
@@ -34,6 +37,9 @@ class DashboardController extends Controller
             'project' => $project,
             'adviser' => $adviser,
             'memberCount' => $memberCount,
+            'defenses' => $team ? Defense::query()->where('team_id', $team->id)->with('panel.user')->orderBy('scheduled_at')->get() : collect(),
+            'grades' => $team?->memberFor($user) ? Grade::query()->where('team_member_id', $team->memberFor($user)->id)->with('defense')->latest('issued_at')->get() : collect(),
+            'approvals' => $team ? Approval::query()->whereHas('defense', fn ($q) => $q->where('team_id', $team->id))->with('defense')->latest('completed_at')->get() : collect(),
             'steps' => $steps,
             'next' => collect($steps)->firstWhere('done', false),
         ]);

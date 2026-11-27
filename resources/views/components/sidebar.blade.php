@@ -2,17 +2,31 @@
     // Route name => null until that page exists. Role filtering comes with roles (phase 1).
     $items = [
         ['label' => 'Overview',          'icon' => 'dashboard',           'route' => 'dashboard'],
-        ['label' => 'Projects',          'icon' => 'folder',              'route' => 'projects.index'],
-        ['label' => 'My Capstone',       'icon' => 'school',              'route' => 'capstone.show'],
-        ['label' => 'Submissions',       'icon' => 'upload_file',         'route' => 'submissions.index'],
-        ['label' => 'Document Reviews',  'icon' => 'find_in_page',        'route' => 'reviews.show', 'badge' => 4],
-        ['label' => 'Panel Assignments', 'icon' => 'group',               'route' => 'panels.index'],
+        ['label' => 'Projects',          'icon' => 'folder',              'route' => 'projects.index', 'match' => 'projects.*'],
+        ['label' => 'Document Reviews',  'icon' => 'find_in_page',        'route' => 'reviews.index', 'match' => 'reviews.*'],
+        ['label' => 'Assign Advisers',   'icon' => 'supervisor_account',  'route' => 'advisers.index', 'roles' => ['coordinator', 'admin']],
+        ['label' => 'Panel Assignments', 'icon' => 'group',               'route' => 'panels.index', 'match' => 'panels.*', 'roles' => ['coordinator', 'admin']],
         ['label' => 'Defense Schedules', 'icon' => 'calendar_today',      'route' => 'schedule.index'],
-        ['label' => 'Evaluations',       'icon' => 'assignment_turned_in','route' => 'evaluations.index'],
-        ['label' => 'Approvals',         'icon' => 'check_circle',        'route' => 'approvals.index', 'badge' => 2],
-        ['label' => 'Reports',           'icon' => 'bar_chart',           'route' => 'reports.index'],
-        ['label' => 'Settings',          'icon' => 'settings',            'route' => 'profile'],
+        ['label' => 'Evaluations',       'icon' => 'assignment_turned_in','route' => 'evaluations.index', 'match' => 'evaluations.*'],
+        ['label' => 'Evaluation Criteria', 'icon' => 'rule', 'route' => 'criteria.index', 'match' => 'criteria.*', 'roles' => ['coordinator', 'admin']],
+        ['label' => 'Approvals',         'icon' => 'check_circle',        'route' => 'approvals.index', 'match' => 'approvals.*', 'roles' => ['coordinator', 'admin']],
+        ['label' => 'Reports',           'icon' => 'bar_chart',           'route' => 'reports.index', 'match' => 'reports.*', 'roles' => ['coordinator', 'admin']],
+        ['label' => 'Settings',          'icon' => 'settings',            'route' => 'settings'],
     ];
+
+    // An adviser works with their own teams only: no coordinator tools and none of the mockup screens.
+    if (auth()->user()->role->value === 'faculty') {
+        $items = [
+            ['label' => 'Overview',         'icon' => 'dashboard',      'route' => 'dashboard'],
+            ['label' => 'My Teams',         'icon' => 'groups',         'route' => 'projects.index', 'match' => 'projects.*'],
+            ['label' => 'Document Reviews', 'icon' => 'find_in_page',   'route' => 'reviews.index', 'match' => 'reviews.*'],
+            ['label' => 'Journals',         'icon' => 'edit_note',      'route' => 'journals.index', 'match' => 'journals.*'],
+            ['label' => 'Consultations',    'icon' => 'event_available','route' => 'consultations.index', 'match' => 'consultations.*'],
+            ['label' => 'Defense Schedule', 'icon' => 'calendar_today', 'route' => 'schedule.index'],
+            ['label' => 'Evaluations',      'icon' => 'assignment_turned_in', 'route' => 'evaluations.index', 'match' => 'evaluations.*'],
+            ['label' => 'Settings',         'icon' => 'settings',       'route' => 'settings'],
+        ];
+    }
 @endphp
 
 <aside
@@ -32,14 +46,15 @@
         </div>
 
         <div class="px-space-md pb-space-xs pt-space-lg">
-            <p class="font-label-sm text-label-sm uppercase tracking-wider text-outline-variant">Capstone Management</p>
+            <p class="font-label-sm text-label-sm uppercase tracking-wider text-outline-variant">{{ auth()->user()->role->value === 'faculty' ? 'Adviser' : 'Capstone Management' }}</p>
         </div>
 
         <nav class="flex flex-col space-y-space-xs px-space-sm">
             @foreach ($items as $item)
+                @continue (isset($item['roles']) && ! in_array(auth()->user()->role->value, $item['roles'], true))
                 @php
                     $href = $item['route'] ? route($item['route']) : '#';
-                    $active = $item['route'] && request()->routeIs($item['route']);
+                    $active = $item['route'] && request()->routeIs($item['match'] ?? $item['route']);
                 @endphp
                 <a
                     href="{{ $href }}"
@@ -52,7 +67,7 @@
                     ])
                 >
                     <span class="material-symbols-outlined text-[20px]">{{ $item['icon'] }}</span>
-                    <span class="flex-1 font-body-md text-body-md">{{ $item['label'] }}</span>
+                    <span class="flex-1 font-body-md text-body-md font-medium">{{ $item['label'] }}</span>
                     @isset($item['badge'])
                         <span class="rounded-full bg-secondary-container px-space-xs py-0.5 font-label-sm text-label-sm text-on-secondary-container">{{ $item['badge'] }}</span>
                     @endisset

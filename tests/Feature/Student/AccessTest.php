@@ -12,16 +12,16 @@ test('students are sent from the dashboard route to their own dashboard', functi
         ->assertRedirect(route('student.dashboard'));
 });
 
-test('staff keep the coordinator overview on the dashboard route', function (string $state) {
+test('coordinators and admins get the coordinator overview, advisers their own', function (string $state, string $heading) {
     $this->actingAs(User::factory()->{$state}()->create())
         ->get('/dashboard')
         ->assertOk()
-        ->assertSee('Capstone Coordinator Dashboard');
-})->with(['faculty', 'coordinator', 'admin']);
+        ->assertSee($heading);
+})->with([['coordinator', 'Capstone Coordinator Dashboard'], ['admin', 'Capstone Coordinator Dashboard'], ['faculty', 'Adviser Dashboard']]);
 
 test('students cannot open the staff screens', function (string $path) {
     $this->actingAs(User::factory()->create())->get($path)->assertForbidden();
-})->with(['/projects', '/my-capstone', '/submissions', '/panel-assignments', '/defense-schedules', '/evaluations', '/approvals', '/document-reviews', '/reports']);
+})->with(['/projects', '/panel-assignments', '/defense-schedules', '/evaluations', '/approvals', '/document-reviews', '/reports']);
 
 test('staff cannot open the student area', function (string $state, string $route) {
     $this->actingAs(User::factory()->{$state}()->create())->get(route($route))->assertForbidden();

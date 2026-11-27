@@ -1,0 +1,204 @@
+"""
+The API behind the student screens: team, proposal, submissions, journal and chat.
+Everything runs through the same services and policies as the rest of the app,
+so a rule (team size, roles, locked proposals, private files) cannot be bypassed here.
+Staff screens still run on sample data and are not exposed yet.
+"""
+
+scalar Date @scalar(class: "Nuwave\\Lighthouse\\Schema\\Types\\Scalars\\Date")
+"A file in a multipart request."
+scalar Upload @scalar(class: "Nuwave\\Lighthouse\\Schema\\Types\\Scalars\\Upload")
+scalar DateTime @scalar(class: "Nuwave\\Lighthouse\\Schema\\Types\\Scalars\\DateTime")
+
+type Query {
+    "The signed-in user."
+    me: Me! @guard @field(resolver: "App\\GraphQL\\StudentApi@me")
+
+    "The student's team this term, or null if they have none."
+    team: Team @guard @field(resolver: "App\\GraphQL\\StudentApi@team")
+
+    "The five team roles, for pickers."
+    teamRoles: [RoleOption!]! @guard @field(resolver: "App\\GraphQL\\StudentApi@teamRoles")
+
+    "The team's project proposal. Null if the student has no team."
+    project: Project @guard @field(resolver: "App\\GraphQL\\StudentApi@project")
+
+    "Faculty a team can pick as adviser."
+    faculty: [Person!]! @guard @field(resolver: "App\\GraphQL\\StudentApi@faculty")
+
+    "Project categories from the guidelines."
+    projectCategories: [RoleOption!]! @guard @field(resolver: "App\\GraphQL\\StudentApi@projectCategories")
+
+    "The deliverable catalogue D1 to D19 with the team's uploaded versions."
+    deliverables: [Deliverable!]! @guard @field(resolver: "App\\GraphQL\\StudentApi@deliverables")
+
+    "The student's own journal entries and the weeks that can still be written."
+    journal: Journal! @guard @field(resolver: "App\\GraphQL\\StudentApi@journal")
+
+    "Chats the user belongs to: team chats and direct chats."
+    conversations: [Conversation!]! @guard @field(resolver: "App\\GraphQL\\ChatApi@conversations")
+
+    "Messages of a chat, newest 100, or only those after a message id. Reading marks them as read."
+    messages(conversationId: ID!, after: ID): [ChatMessage!]! @guard @field(resolver: "App\\GraphQL\\ChatApi@messages")
+
+    "People the user may start a direct chat with."
+    contacts: [Person!]! @guard @field(resolver: "App\\GraphQL\\ChatApi@contacts")
+
+    "Unread chat messages in total."
+    unreadMessages: Int! @guard @field(resolver: "App\\GraphQL\\ChatApi@unread")
+}
+
+type Mutation {
+    createTeam(alias: String! @rules(apply: ["min:3", "max:60"]), role: String! @rules(apply: ["in:pm,analyst,developer,qa,documenter"])): Team!
+        @guard @field(resolver: "App\\GraphQL\\StudentApi@createTeam")
+    joinTeam(code: String! @rules(apply: ["size:8"]), role: String! @rules(apply: ["in:pm,analyst,developer,qa,documenter"])): Team!
+        @guard @field(resolver: "App\\GraphQL\\StudentApi@joinTeam")
+    changeTeamRole(role: String! @rules(apply: ["in:pm,analyst,developer,qa,documenter"])): Team!
+        @guard @field(resolver: "App\\GraphQL\\StudentApi@changeTeamRole")
+    leaveTeam: Boolean! @guard @field(resolver: "App\\GraphQL\\StudentApi@leaveTeam")
+
+    "Save the proposal draft. Any member can, until it is submitted."
+    saveProposal(input: ProposalInput!): Project! @guard @field(resolver: "App\\GraphQL\\StudentApi@saveProposal")
+    "Only the Project Manager can submit."
+    submitProposal: Project! @guard @field(resolver: "App\\GraphQL\\StudentApi@submitProposal")
+
+    "Upload a file as a new version of a deliverable (multipart request)."
+    uploadDeliverable(code: String!, file: Upload!, note: String @rules(apply: ["max:500"])): DocumentVersion!
+        @guard @field(resolver: "App\\GraphQL\\StudentApi@uploadDeliverable")
+
+    "Write or edit the journal entry for a week. Any date in the week works."
+    saveJournal(weekOf: Date!, body: String! @rules(apply: ["min:10", "max:5000"]), hours: Float! @rules(apply: ["numeric", "min:0", "max:80"])): JournalEntry!
+        @guard @field(resolver: "App\\GraphQL\\StudentApi@saveJournal")
+
+    sendMessage(conversationId: ID!, body: String! @rules(apply: ["max:2000"])): ChatMessage!
+        @guard @field(resolver: "App\\GraphQL\\ChatApi@send")
+    "Find or create the direct chat with a teammate or adviser."
+    startDirectChat(userId: ID!): Conversation! @guard @field(resolver: "App\\GraphQL\\ChatApi@startDirect")
+}
+
+type Me {
+    id: ID!
+    name: String!
+    email: String!
+    role: String!
+}
+
+type Person {
+    id: ID!
+    name: String!
+    role: String!
+}
+
+type RoleOption {
+    value: String!
+    label: String!
+    summary: String
+}
+
+type Team {
+    id: ID!
+    alias: String!
+    "Share it so others can join. Only members can read it."
+    joinCode: String!
+    members: [Member!]!
+    memberCount: Int!
+    maxMembers: Int!
+    minToPropose: Int!
+    "The signed-in student's own membership."
+    me: Member!
+    "Roles already taken in this team."
+    takenRoles: [String!]!
+}
+
+type Member {
+    id: ID!
+    user: Person!
+    role: String!
+    roleLabel: String!
+    roleSummary: String!
+}
+
+input ProposalInput {
+    title: String @rules(apply: ["max:255"])
+    category: String @rules(apply: ["in:information_systems,web,mobile,multimedia,network,it_management"])
+    scope: String @rules(apply: ["max:5000"])
+    limitations: String @rules(apply: ["max:5000"])
+    plan: String @rules(apply: ["max:8000"])
+    adviserId: ID
+}
+
+type Project {
+    id: ID!
+    code: String
+    title: String
+    category: String
+    scope: String
+    limitations: String
+    plan: String
+    status: String!
+    statusLabel: String!
+    "Why the adviser sent the proposal back; empty once it is resubmitted."
+    reviewNote: String
+    adviser: Person
+    isComplete: Boolean!
+    canEdit: Boolean!
+    canSubmit: Boolean!
+    submittedAt: DateTime
+}
+
+type Deliverable {
+    code: String!
+    title: String!
+    stage: String!
+    kind: String!
+    format: String!
+    extensions: [String!]!
+    isUpload: Boolean!
+    versions: [DocumentVersion!]!
+}
+
+type DocumentVersion {
+    id: ID!
+    number: Int!
+    originalName: String!
+    size: Int!
+    humanSize: String!
+    note: String
+    uploadedBy: String!
+    createdAt: DateTime!
+    "Private: needs the student's session. Open it in the browser to download."
+    downloadUrl: String!
+}
+
+type Journal {
+    entries: [JournalEntry!]!
+    "Mondays of the weeks that can be written, newest first."
+    weeks: [Date!]!
+}
+
+type JournalEntry {
+    id: ID!
+    weekOf: Date!
+    body: String!
+    "The body (Markdown from the rich editor) as safe HTML."
+    bodyHtml: String!
+    hours: Float!
+    locked: Boolean!
+}
+
+type Conversation {
+    id: ID!
+    title: String!
+    group: Boolean!
+    preview: String!
+    at: DateTime!
+    unread: Int!
+}
+
+type ChatMessage {
+    id: ID!
+    userId: ID!
+    author: String!
+    body: String!
+    at: DateTime!
+}

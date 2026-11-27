@@ -3,10 +3,9 @@
         ['label' => 'Dashboard', 'icon' => 'dashboard', 'route' => 'student.dashboard', 'match' => 'student.dashboard'],
         ['label' => 'My Team', 'icon' => 'groups', 'route' => 'student.team.show', 'match' => 'student.team.*'],
         ['label' => 'Proposal', 'icon' => 'description', 'route' => 'student.project.show', 'match' => 'student.project.*'],
-    ];
-    $soon = [
-        ['label' => 'Submissions', 'icon' => 'upload_file'],
-        ['label' => 'Progress Journal', 'icon' => 'edit_note'],
+        ['label' => 'Submissions', 'icon' => 'upload_file', 'route' => 'student.submissions.index', 'match' => 'student.submissions.*'],
+        ['label' => 'Progress Journal', 'icon' => 'edit_note', 'route' => 'student.journal.index', 'match' => 'student.journal.*'],
+        ['label' => 'Settings', 'icon' => 'settings', 'route' => 'settings', 'match' => 'settings'],
     ];
 @endphp
 
@@ -36,17 +35,10 @@
                         'text-surface-variant hover:bg-surface-container-high/20 hover:text-surface-container-lowest' => ! $active,
                     ])>
                     <span class="material-symbols-outlined text-[20px]">{{ $item['icon'] }}</span>
-                    <span class="flex-1 font-body-md text-body-md">{{ $item['label'] }}</span>
+                    <span class="flex-1 font-body-md text-body-md font-medium">{{ $item['label'] }}</span>
                 </a>
             @endforeach
 
-            <p class="px-space-sm pb-space-xs pt-space-md font-label-sm text-label-sm uppercase tracking-wider text-outline-variant">Coming soon</p>
-            @foreach ($soon as $item)
-                <span class="flex cursor-not-allowed items-center gap-space-sm rounded-lg px-space-sm py-space-sm text-surface-variant opacity-50" title="Not available yet">
-                    <span class="material-symbols-outlined text-[20px]">{{ $item['icon'] }}</span>
-                    <span class="flex-1 font-body-md text-body-md">{{ $item['label'] }}</span>
-                </span>
-            @endforeach
         </nav>
     </div>
 
