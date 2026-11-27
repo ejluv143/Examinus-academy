@@ -61,6 +61,72 @@
             <aside x-show="! full || showComments" :class="full ? 'min-h-0 overflow-y-auto rounded-xl bg-surface-container-lowest p-space-sm' : 'lg:col-span-4'" class="space-y-space-md" aria-label="Comments">
                 <div class="flex items-baseline justify-between"><h2 class="font-headline-sm text-headline-sm text-on-surface">Comments</h2><span class="font-data-tabular text-data-tabular text-secondary">{{ $openCount }} open · {{ $threads->count() - $openCount }} resolved</span></div>
 
+                @if ($version->isPdf() && auth()->user()->hasRole(\App\Enums\UserRole::Faculty))
+                    <div x-data="{ busy: false, error: null, items: null, info: null, answer: '', prompt: null, chat: false,
+                            csrf: @js(csrf_token()),
+                            fail(d, fallback) { this.error = (d && d.message) || fallback; },
+                            async suggest() { this.busy = true; this.error = null; this.items = null;
+                                try {
+                                    const r = await fetch(@js(route('reviews.suggest', $version)), { method: 'POST', headers: { 'X-CSRF-TOKEN': this.csrf, 'Accept': 'application/json' } });
+                                    const d = await r.json();
+                                    if (! r.ok) { this.fail(d, 'The assistant could not answer.'); } else { this.items = d.suggestions; if (! d.suggestions.length) this.error = 'No suggestions came back.'; }
+                                } catch (e) { this.error = 'The assistant could not be reached.'; }
+                                this.busy = false },
+                            async copyPrompt() { this.busy = true; this.error = null; this.info = null; this.prompt = null;
+                                try {
+                                    const r = await fetch(@js(route('reviews.prompt', $version)), { headers: { 'Accept': 'application/json' } });
+                                    const d = await r.json();
+                                    if (! r.ok) { this.fail(d, 'The prompt could not be made.'); } else {
+                                        this.prompt = d.prompt;
+                                        try { await navigator.clipboard.writeText(d.prompt); this.info = 'Copied. Paste it into your chat, then paste its answer below.'; }
+                                        catch (e) { this.info = 'Copy the text below into your chat, then paste its answer below.'; }
+                                    }
+                                } catch (e) { this.error = 'The prompt could not be made.'; }
+                                this.busy = false },
+                            async turn() { this.busy = true; this.error = null; this.items = null;
+                                try {
+                                    const r = await fetch(@js(route('reviews.parse', $version)), { method: 'POST', headers: { 'X-CSRF-TOKEN': this.csrf, 'Accept': 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify({ answer: this.answer }) });
+                                    const d = await r.json();
+                                    if (! r.ok) { this.fail(d.errors ? { message: Object.values(d.errors)[0][0] } : d, 'That answer could not be read.'); } else { this.items = d.suggestions; if (! d.suggestions.length) this.error = 'No suggestions found in that answer.'; }
+                                } catch (e) { this.error = 'That answer could not be read.'; }
+                                this.busy = false },
+                            use(i) { const b = document.getElementById('body'); b.value = i.comment; b.focus(); if (i.page) goTo(i.page); } }"
+                        class="rounded-xl bg-surface-container-low p-space-md">
+                        <div class="font-label-md text-[13px] font-medium text-on-surface">Draft comments with AI</div>
+                        <div class="font-body-sm text-body-sm text-outline">You read and post each comment yourself.</div>
+
+                        @if (auth()->user()->aiSetting)
+                            <button type="button" @click="suggest()" :disabled="busy" class="mt-space-sm w-full rounded-lg bg-surface-container px-space-md py-space-xs font-label-md text-label-md text-on-surface hover:bg-surface-container-high disabled:opacity-60"><span x-text="busy ? 'Working…' : 'Suggest comments with {{ auth()->user()->aiSetting->providerLabel() }}'"></span></button>
+                        @endif
+
+                        <button type="button" @click="chat = ! chat" class="mt-space-sm font-label-md text-label-md font-semibold text-primary hover:underline" x-text="chat ? 'Hide my own chat option' : '{{ auth()->user()->aiSetting ? 'Or use my own chat' : 'Use my own Claude, ChatGPT or Gemini chat' }}'"></button>
+                        @unless (auth()->user()->aiSetting)
+                            <span class="font-body-sm text-body-sm text-outline"> · or <a href="{{ route('settings') }}" class="font-semibold text-primary hover:underline">add an API key</a></span>
+                        @endunless
+
+                        <div x-show="chat" x-cloak class="mt-space-sm space-y-space-xs">
+                            <p class="font-body-sm text-body-sm text-secondary"><span class="font-semibold text-on-surface">1.</span> Copy the prompt, which includes this manuscript's text. It goes to the chat you paste it into, so only do this for documents you may share.</p>
+                            <button type="button" @click="copyPrompt()" :disabled="busy" class="rounded-lg bg-surface-container px-space-md py-space-xs font-label-md text-label-md text-on-surface hover:bg-surface-container-high disabled:opacity-60">Copy prompt for my chat</button>
+                            <p x-show="info" x-cloak x-text="info" class="font-body-sm text-body-sm text-emerald-700" role="status"></p>
+                            <textarea x-show="prompt" x-cloak x-model="prompt" readonly rows="3" class="w-full rounded-lg border-0 bg-surface-container-lowest px-space-sm py-space-xs font-data-tabular text-data-tabular text-on-surface ring-1 ring-inset ring-outline-variant/50"></textarea>
+                            <p class="font-body-sm text-body-sm text-secondary"><span class="font-semibold text-on-surface">2.</span> Paste your chat's answer here.</p>
+                            <textarea x-model="answer" rows="4" maxlength="30000" placeholder="Paste the answer here" class="w-full rounded-lg border-0 bg-surface-container-lowest px-space-sm py-space-xs font-body-sm text-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"></textarea>
+                            <button type="button" @click="turn()" :disabled="busy || ! answer.trim()" class="rounded-lg bg-primary-container px-space-md py-space-xs font-label-md text-label-md text-on-primary hover:bg-primary disabled:opacity-60">Turn into suggestions</button>
+                        </div>
+
+                        <p x-show="error" x-cloak x-text="error" class="mt-space-sm font-body-sm text-body-sm text-rose-600" role="alert"></p>
+                        <ul x-show="items && items.length" x-cloak class="mt-space-sm space-y-space-xs">
+                            <template x-for="i in items" :key="i.comment">
+                                <li class="rounded-lg bg-surface-container-lowest p-space-sm ring-1 ring-outline-variant/40">
+                                    <div class="font-label-sm text-label-sm text-outline" x-text="i.page ? 'Page ' + i.page : 'General'"></div>
+                                    <p class="mt-0.5 font-body-sm text-body-sm text-on-surface" x-text="i.comment"></p>
+                                    <button type="button" @click="use(i)" class="mt-1 font-label-md text-label-md font-semibold text-primary hover:underline">Use as my comment</button>
+                                </li>
+                            </template>
+                        </ul>
+                    </div>
+                @endif
+
                 <form method="POST" action="{{ route('reviews.comment', $version) }}" class="space-y-space-xs rounded-xl bg-surface-container-low p-space-md">
                     @csrf
                     <label for="body" class="font-label-md text-[13px] font-medium text-on-surface">New comment</label>

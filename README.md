@@ -200,6 +200,8 @@ Students and faculty exchange messages at `/messages`.
 
 Account details and password are at `/profile`. The theme and active sessions are at `/settings`.
 
+Faculty can connect their own AI account under settings to draft revision comments from an uploaded PDF. The assistant only suggests comments. The reviewer reads, edits and posts each one. Keys are stored encrypted, and the PDF text is read with smalot/pdfparser, which `composer install` adds.
+
 ### Running the tests
 
 ```bash

@@ -10,10 +10,12 @@ use App\Http\Controllers\Coordinator\PanelController;
 use App\Http\Controllers\Coordinator\ReportController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DefenseScheduleController;
+use App\Http\Controllers\DiagramBrowserController;
 use App\Http\Controllers\DocumentReviewController;
 use App\Http\Controllers\EvaluationController;
 use App\Http\Controllers\ProjectRegistryController;
 use App\Http\Controllers\Student\DashboardController as StudentDashboardController;
+use App\Http\Controllers\Student\DiagramController;
 use App\Http\Controllers\Student\JournalController;
 use App\Http\Controllers\Student\ProjectController;
 use App\Http\Controllers\Student\SubmissionController;
@@ -43,6 +45,8 @@ Route::middleware(['auth', 'verified', 'role:student'])->prefix('student')->name
 
     Route::get('journal', [JournalController::class, 'index'])->name('journal.index');
 
+    Route::get('diagrams', [DiagramController::class, 'index'])->name('diagrams.index');
+
     Route::get('submissions', [SubmissionController::class, 'index'])->name('submissions.index');
     Route::get('submissions/files/{version}', [SubmissionController::class, 'download'])->name('submissions.download');
 });
@@ -53,6 +57,10 @@ Route::middleware(['auth', 'verified', 'role:faculty,coordinator,admin'])->prefi
     Route::get('{team}', [ProjectRegistryController::class, 'show'])->name('show');
     Route::post('{team}/decision', [ProjectRegistryController::class, 'decide'])->middleware('role:faculty')->name('decide');
 });
+
+Route::get('diagrams', DiagramBrowserController::class.'@index')
+    ->middleware(['auth', 'verified', 'role:faculty,coordinator,admin'])
+    ->name('diagrams.index');
 
 Route::get('defense-schedules', DefenseScheduleController::class)
     ->middleware(['auth', 'verified', 'role:faculty,coordinator,admin'])
@@ -73,6 +81,9 @@ Route::middleware(['auth', 'verified', 'role:faculty,coordinator,admin'])->prefi
     Route::post('comments/{comment}/resolve', [DocumentReviewController::class, 'resolve'])->name('resolve');
     Route::get('{version}/file', [DocumentReviewController::class, 'file'])->name('file');
     Route::post('{version}/comments', [DocumentReviewController::class, 'comment'])->name('comment');
+    Route::post('{version}/suggest', [DocumentReviewController::class, 'suggest'])->middleware(['role:faculty', 'throttle:6,1'])->name('suggest');
+    Route::get('{version}/prompt', [DocumentReviewController::class, 'prompt'])->middleware(['role:faculty', 'throttle:12,1'])->name('prompt');
+    Route::post('{version}/parse', [DocumentReviewController::class, 'parseAnswer'])->middleware(['role:faculty', 'throttle:30,1'])->name('parse');
     Route::get('{version}', [DocumentReviewController::class, 'show'])->name('show');
 });
 
