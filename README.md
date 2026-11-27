@@ -188,6 +188,7 @@ Sign in at http://localhost:8000/login. Staff screens need a staff account, and 
 | Reports | `/reports` | Switch between results, progress, advisers and panels, and compliance; filter results by project category, and export a report |
 | Consultations | `/consultations` | Record consultations with the teams you advise |
 | Journals | `/journals` | Read advisees' journal entries and acknowledge them |
+| Diagrams | `/diagrams` | Pick a project, then view its team's diagrams at full size, with zoom and pan; faculty, coordinators and admins only |
 
 Panelists see the documents and project page of each team whose defense they sit on, and can request revisions on them. They cannot open other teams. Evaluation pages ask for "Request a revision" wording.
 
