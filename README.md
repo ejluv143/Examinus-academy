@@ -183,6 +183,8 @@ Sign in at http://localhost:8000/login. Staff screens need a staff account, and 
 | Evaluations | `/evaluations` | Score each student, switch between final defense and proposal, submit, and reach the verdict gate |
 | Approvals | `/approvals` | Sign the approval sheet, return it for correction or refer it back to the panel, and follow the signature chain |
 | Reports | `/reports` | Switch between results, progress, advisers and panels, and compliance; filter results by project category |
+| Consultations | `/consultations` | Record consultations with the teams you advise |
+| Journals | `/journals` | Read advisees' journal entries and acknowledge them |
 
 These interactions change only what is on the screen. Nothing is saved until phase 1 and later phases land.
 
