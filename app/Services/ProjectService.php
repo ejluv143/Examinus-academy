@@ -82,12 +82,61 @@ class ProjectService
             }
 
             $project->update([
+                'review_note' => null,
                 'status' => ProjectStatus::Proposed,
                 'submitted_at' => now(),
                 'code' => $project->code ?? $this->nextCode(),
             ]);
 
             Event::record('project.submitted', $project, $actor, ['status' => ProjectStatus::Draft->value], ['status' => ProjectStatus::Proposed->value, 'code' => $project->code]);
+
+            return $project;
+        });
+    }
+
+    /** The adviser approves a submitted proposal. */
+    public function approve(Project $project, User $adviser): Project
+    {
+        return $this->decide($project, $adviser, ProjectStatus::ApprovedByAdviser, null, 'project.approved');
+    }
+
+    /** The adviser sends a submitted proposal back with a reason; the team may edit and resubmit. */
+    public function requestRevision(Project $project, User $adviser, string $note): Project
+    {
+        $note = trim($note);
+        if (mb_strlen($note) < 5) {
+            throw new RuleViolation('Tell the team what to change (at least a few words).');
+        }
+
+        return $this->decide($project, $adviser, ProjectStatus::RevisionRequested, $note, 'project.revision_requested');
+    }
+
+    private function decide(Project $project, User $adviser, ProjectStatus $to, ?string $note, string $event): Project
+    {
+        return DB::transaction(function () use ($project, $adviser, $to, $note, $event) {
+            $project = Project::query()->lockForUpdate()->findOrFail($project->id);
+
+            if (! $project->isAdvisedBy($adviser)) {
+                throw new RuleViolation('Only the team\'s adviser can decide on its proposal.');
+            }
+
+            if ($project->status !== ProjectStatus::Proposed) {
+                throw new RuleViolation('There is no submitted proposal waiting for a decision.');
+            }
+
+            $project->update(['status' => $to, 'review_note' => $note]);
+            Event::record($event, $project, $adviser, ['status' => ProjectStatus::Proposed->value], ['status' => $to->value, 'note' => $note]);
+
+            return $project;
+        });
+    }
+
+    /** A coordinator sets or replaces a team's adviser at any stage, even after the proposal is submitted. */
+    public function assignAdviser(Team $team, ?User $adviser, User $actor): Project
+    {
+        return DB::transaction(function () use ($team, $adviser, $actor) {
+            $project = Project::query()->lockForUpdate()->findOrFail($this->forTeam($team)->id);
+            $this->setAdviser($project, $adviser, $actor);
 
             return $project;
         });

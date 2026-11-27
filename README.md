@@ -157,6 +157,8 @@ php artisan academy:term 2026-2027 1
 | My Team | `/student/team` | Create a team (becomes its Project Manager by default) or join with an 8-character code, pick a role, change role, leave |
 | Proposal | `/student/proposal` | Fill in the title, category, scope, limitations and plan, choose an adviser, and submit |
 
+The student pages read their data through a GraphQL API at `/graphql` (schema in `graphql/schema.graphql`).
+
 Rules from the guidelines, enforced by the code and covered by tests:
 
 - A team has at most **5 members**, each with one of the five roles (Project Manager, Systems Analyst, Lead Programmer, QA/Tester, Documenter), and a student is in **one team per term**.

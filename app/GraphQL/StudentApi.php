@@ -1,0 +1,286 @@
+<?php
+
+namespace App\GraphQL;
+
+use App\Enums\Deliverable;
+use App\Enums\ProjectCategory;
+use App\Enums\TeamRole;
+use App\Enums\UserRole;
+use App\Exceptions\RuleViolation;
+use App\Models\DocumentVersion;
+use App\Models\Journal;
+use App\Models\Project;
+use App\Models\Team;
+use App\Models\Term;
+use App\Models\User;
+use App\Services\JournalService;
+use App\Services\ProjectService;
+use App\Services\SubmissionService;
+use App\Services\TeamService;
+use App\Support\Markdown;
+use GraphQL\Error\Error;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Gate;
+
+/** Resolvers for the student screens. Thin: the rules live in the services and policies. */
+class StudentApi
+{
+    public function __construct(
+        private TeamService $teams,
+        private ProjectService $projects,
+        private SubmissionService $submissions,
+        private JournalService $journals,
+    ) {}
+
+    public function me($root, array $args): array
+    {
+        $u = $this->user();
+
+        return ['id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'role' => $u->role->value];
+    }
+
+    public function team($root, array $args): ?array
+    {
+        $team = $this->myTeam($this->student());
+
+        return $team ? $this->presentTeam($team, $this->student()) : null;
+    }
+
+    public function teamRoles(): array
+    {
+        return array_map(fn (TeamRole $r) => ['value' => $r->value, 'label' => $r->label(), 'summary' => $r->summary()], TeamRole::cases());
+    }
+
+    public function projectCategories(): array
+    {
+        return array_map(fn (ProjectCategory $c) => ['value' => $c->value, 'label' => $c->label(), 'summary' => null], ProjectCategory::cases());
+    }
+
+    public function faculty(): array
+    {
+        $this->student();
+
+        return User::query()->where('role', UserRole::Faculty->value)->orderBy('name')->get()->map(fn (User $u) => $this->person($u))->all();
+    }
+
+    public function createTeam($root, array $args): array
+    {
+        $user = $this->student();
+        $team = $this->run(fn () => $this->teams->create($user, $this->term(), $args['alias'], TeamRole::from($args['role'])));
+
+        return $this->presentTeam($team, $user);
+    }
+
+    public function joinTeam($root, array $args): array
+    {
+        $user = $this->student();
+        $team = $this->run(fn () => $this->teams->join($user, $this->term(), $args['code'], TeamRole::from($args['role'])));
+
+        return $this->presentTeam($team, $user);
+    }
+
+    public function changeTeamRole($root, array $args): array
+    {
+        $user = $this->student();
+        $team = $this->myTeam($user) ?? throw new Error('You are not in a team.');
+        $this->run(fn () => $this->teams->changeRole($user, $team, TeamRole::from($args['role'])));
+
+        return $this->presentTeam($team->fresh(), $user);
+    }
+
+    public function leaveTeam(): bool
+    {
+        $user = $this->student();
+        $team = $this->myTeam($user) ?? throw new Error('You are not in a team.');
+        $this->run(fn () => $this->teams->leave($user, $team));
+
+        return true;
+    }
+
+    public function project(): ?array
+    {
+        $user = $this->student();
+        $team = $this->myTeam($user);
+
+        return $team ? $this->presentProject($this->projects->forTeam($team), $user) : null;
+    }
+
+    public function saveProposal($root, array $args): array
+    {
+        $user = $this->student();
+        $project = $this->myProject($user);
+        $this->authorizeOrFail('update', $project);
+
+        $input = $args['input'];
+        $adviser = ! empty($input['adviserId']) ? User::find($input['adviserId']) : null;
+        $this->run(fn () => $this->projects->saveDraft($project, array_intersect_key($input, array_flip(['title', 'category', 'scope', 'limitations', 'plan'])), $adviser, $user));
+
+        return $this->presentProject($project->fresh(), $user);
+    }
+
+    public function submitProposal(): array
+    {
+        $user = $this->student();
+        $project = $this->myProject($user);
+        $this->authorizeOrFail('submit', $project);
+        $this->run(fn () => $this->projects->submit($project, $user));
+
+        return $this->presentProject($project->fresh(), $user);
+    }
+
+    public function deliverables(): array
+    {
+        $user = $this->student();
+        $team = $this->myTeam($user);
+        $documents = $team
+            ? $this->projects->forTeam($team)->documents()->with('versions.uploader')->get()->keyBy(fn ($d) => $d->deliverable->value)
+            : collect();
+
+        return array_map(fn (Deliverable $d) => [
+            'code' => $d->value, 'title' => $d->title(), 'stage' => $d->stage(), 'kind' => $d->kind(), 'format' => $d->format(),
+            'extensions' => $d->isUpload() ? $d->extensions() : [], 'isUpload' => $d->isUpload(),
+            'versions' => ($documents->get($d->value)?->versions ?? collect())->map(fn (DocumentVersion $v) => $this->presentVersion($v))->all(),
+        ], Deliverable::cases());
+    }
+
+    public function uploadDeliverable($root, array $args): array
+    {
+        $user = $this->student();
+        $project = $this->myProject($user);
+        $this->authorizeOrFail('upload', $project);
+
+        $deliverable = Deliverable::tryFrom($args['code']) ?? throw new Error('Unknown deliverable.');
+        /** @var UploadedFile $file */
+        $file = $args['file'];
+        if ($file->getSize() > config('academy.upload_max_kb') * 1024) {
+            throw new Error('The file is larger than '.rtrim(rtrim(number_format(config('academy.upload_max_kb') / 1024, 1), '0'), '.').' MB.');
+        }
+
+        return $this->presentVersion($this->run(fn () => $this->submissions->upload($project, $deliverable, $file, $user, $args['note'] ?? null)));
+    }
+
+    public function journal(): array
+    {
+        $member = $this->member($this->student());
+
+        return [
+            'entries' => $member
+                ? Journal::query()->where('team_member_id', $member->id)->orderByDesc('week_of')->get()->map(fn (Journal $j) => $this->presentEntry($j))->all()
+                : [],
+            'weeks' => array_map(fn ($w) => $w->toDateString(), $this->journals->selectableWeeks()),
+        ];
+    }
+
+    public function saveJournal($root, array $args): array
+    {
+        $user = $this->student();
+        $member = $this->member($user) ?? throw new Error('Create or join a team before you keep a journal.');
+
+        return $this->presentEntry($this->run(fn () => $this->journals->save($member, $args['weekOf'], $args['body'], (float) $args['hours'], $user)));
+    }
+
+    // ---- helpers --------------------------------------------------------------------------------
+
+    private function user(): User
+    {
+        $user = auth()->user() ?? throw new Error('Sign in first.');
+
+        return $user->hasVerifiedEmail() ? $user : throw new Error('Verify your email first.');
+    }
+
+    private function student(): User
+    {
+        $user = $this->user();
+
+        return $user->isStudent() ? $user : throw new Error('This is for students.');
+    }
+
+    private function term(): Term
+    {
+        return Term::current() ?? throw new Error('No term is open yet. Ask your coordinator.');
+    }
+
+    private function myTeam(User $user): ?Team
+    {
+        $term = Term::current();
+
+        return $term ? $user->currentTeam($term) : null;
+    }
+
+    private function member(User $user)
+    {
+        return $this->myTeam($user)?->memberFor($user);
+    }
+
+    private function myProject(User $user): Project
+    {
+        return $this->projects->forTeam($this->myTeam($user) ?? throw new Error('Create or join a team first.'));
+    }
+
+    private function authorizeOrFail(string $ability, Project $project): void
+    {
+        if (! Gate::forUser($this->user())->allows($ability, $project)) {
+            throw new Error('You are not allowed to do that.');
+        }
+    }
+
+    /** Rule violations carry a message safe for the client; anything else stays an internal error. */
+    private function run(callable $action): mixed
+    {
+        try {
+            return $action();
+        } catch (RuleViolation $e) {
+            throw new Error($e->getMessage(), previous: $e);
+        }
+    }
+
+    private function person(User $u): array
+    {
+        return ['id' => $u->id, 'name' => $u->name, 'role' => $u->role->label()];
+    }
+
+    private function presentTeam(Team $team, User $user): array
+    {
+        $team->load('activeMembers.user');
+        $members = $team->activeMembers->map(fn ($m) => [
+            'id' => $m->id, 'user' => $this->person($m->user), 'role' => $m->role->value, 'roleLabel' => $m->role->label(), 'roleSummary' => $m->role->summary(),
+        ])->values();
+
+        return [
+            'id' => $team->id, 'alias' => $team->alias, 'joinCode' => $team->join_code, 'members' => $members->all(),
+            'memberCount' => $members->count(), 'maxMembers' => Team::MAX_MEMBERS, 'minToPropose' => Team::MIN_TO_PROPOSE,
+            'me' => $members->firstWhere('user.id', $user->id),
+            'takenRoles' => $members->pluck('role')->all(),
+        ];
+    }
+
+    private function presentProject(Project $project, User $user): array
+    {
+        $adviser = $project->adviser();
+        $can = fn (string $ability) => Gate::forUser($user)->allows($ability, $project);
+
+        return [
+            'id' => $project->id, 'code' => $project->code, 'title' => $project->title, 'category' => $project->category?->value,
+            'scope' => $project->scope, 'limitations' => $project->limitations, 'plan' => $project->plan,
+            'reviewNote' => $project->review_note, 'status' => $project->status->value, 'statusLabel' => $project->status->label(),
+            'adviser' => $adviser ? $this->person($adviser) : null, 'isComplete' => $project->isComplete(),
+            'canEdit' => $can('update'), 'canSubmit' => $can('submit'), 'submittedAt' => $project->submitted_at,
+        ];
+    }
+
+    private function presentVersion(DocumentVersion $v): array
+    {
+        $v->loadMissing('uploader');
+
+        return [
+            'id' => $v->id, 'number' => $v->number, 'originalName' => $v->original_name, 'size' => $v->size, 'humanSize' => $v->humanSize(),
+            'note' => $v->note, 'uploadedBy' => $v->uploader->name, 'createdAt' => $v->created_at,
+            'downloadUrl' => route('student.submissions.download', $v),
+        ];
+    }
+
+    private function presentEntry(Journal $j): array
+    {
+        return ['id' => $j->id, 'weekOf' => $j->week_of->toDateString(), 'body' => $j->body, 'bodyHtml' => (string) Markdown::html($j->body), 'hours' => $j->hours, 'locked' => $j->isLocked()];
+    }
+}

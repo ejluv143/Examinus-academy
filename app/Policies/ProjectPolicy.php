@@ -35,4 +35,22 @@ class ProjectPolicy
             && $project->status->isEditable()
             && $project->team->memberFor($user)?->role === TeamRole::ProjectManager;
     }
+
+    /** Any team member uploads deliverables. */
+    public function upload(User $user, Project $project): bool
+    {
+        return $user->isStudent() && $project->team->hasMember($user);
+    }
+
+    /** Only the team's adviser decides on a submitted proposal. */
+    public function review(User $user, Project $project): bool
+    {
+        return $user->hasRole(UserRole::Faculty) && $project->isAdvisedBy($user);
+    }
+
+    /** Coordinators and admins assign advisers. */
+    public function assignAdviser(User $user, Project $project): bool
+    {
+        return $user->hasRole(UserRole::Coordinator, UserRole::Admin);
+    }
 }

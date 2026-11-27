@@ -84,6 +84,44 @@
             </div>
         </div>
 
+        @foreach ($defenses as $d)
+            <div class="flex flex-col justify-between gap-space-sm rounded-xl bg-primary-fixed/40 p-space-md ring-1 ring-primary/20 md:flex-row md:items-center">
+                <div class="flex items-start gap-space-sm">
+                    <span class="material-symbols-outlined mt-0.5 text-[22px] text-primary">event</span>
+                    <div>
+                        <div class="font-label-md text-label-md font-semibold text-on-surface">Your {{ strtolower($d->kindLabel()) }}</div>
+                        <div class="font-body-md text-body-md text-on-surface">{{ $d->scheduled_at->format('l, M j, Y · g:i A') }} · {{ $d->venue }}</div>
+                    </div>
+                </div>
+                <div class="font-body-sm text-body-sm text-secondary md:text-right">
+                    @if ($d->panel->isEmpty())Panel to be announced @else Panel: {{ $d->panel->map(fn ($m) => $m->user->name)->implode(', ') }} @endif
+                </div>
+            </div>
+        @endforeach
+
+        @foreach ($approvals as $a)
+            <div class="flex items-start gap-space-sm rounded-xl bg-emerald-50 p-space-md ring-1 ring-emerald-200">
+                <span class="material-symbols-outlined mt-0.5 text-[22px] text-emerald-700">verified</span>
+                <div><div class="font-label-md text-label-md font-semibold text-emerald-900">Research Approval Sheet complete · {{ $a->defense->kindLabel() }}</div><div class="font-body-sm text-body-sm text-emerald-800">All signatures were recorded on {{ $a->completed_at->format('M j, Y') }}.</div></div>
+            </div>
+        @endforeach
+
+        @foreach ($grades as $g)
+            @php
+                $labels = collect(config('grading.kinds.'.$g->kind.'.parts'))->keyBy('key');
+                $tone = in_array($g->verdict, ['Approved', 'Accepted'], true) ? 'bg-emerald-100 text-emerald-800' : (in_array($g->verdict, ['Approved with Revisions', 'Re-defense'], true) ? 'bg-amber-100 text-amber-900' : 'bg-error-container text-on-error-container');
+            @endphp
+            <div class="rounded-xl bg-surface-container-lowest p-space-md shadow-sm">
+                <div class="flex flex-wrap items-center justify-between gap-space-sm">
+                    <div><div class="font-label-sm text-label-sm uppercase tracking-wider text-outline">Your result · {{ $g->defense->kindLabel() }}</div><div class="font-heading text-[28px] font-semibold leading-tight text-on-surface">{{ rtrim(rtrim(number_format($g->total, 2), '0'), '.') }}<span class="font-body-md text-body-md font-normal text-secondary"> / 100</span></div></div>
+                    <span class="rounded-full px-3 py-1 font-label-md text-label-md font-semibold {{ $tone }}">{{ $g->verdict }}</span>
+                </div>
+                <dl class="mt-space-sm grid grid-cols-1 gap-x-space-lg gap-y-1 sm:grid-cols-3">
+                    @foreach ($g->components as $key => $value)<div class="flex justify-between gap-space-sm font-body-sm text-body-sm"><dt class="text-secondary">{{ $labels[$key]['label'] ?? $key }}</dt><dd class="font-data-tabular text-data-tabular text-on-surface">{{ rtrim(rtrim(number_format($value, 2), '0'), '.') }} / {{ $labels[$key]['max'] ?? '' }}</dd></div>@endforeach
+                </dl>
+            </div>
+        @endforeach
+
         <div class="grid grid-cols-1 items-start gap-space-lg lg:grid-cols-12">
 
             {{-- Next steps --}}

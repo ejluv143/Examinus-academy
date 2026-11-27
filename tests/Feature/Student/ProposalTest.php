@@ -198,67 +198,86 @@ test('project policy: members edit a draft, only the PM submits, nobody edits a 
         ->and(User::factory()->coordinator()->create()->can('view', $project))->toBeTrue();
 });
 
-test('the proposal page shows the form, the checklist and the team', function () {
+function proposalInput(array $fields, ?int $adviserId = null): string
+{
+    $parts = collect($fields)->map(fn ($v, $k) => $k.': '.json_encode($v));
+    if ($adviserId) {
+        $parts->push('adviserId: '.$adviserId);
+    }
+
+    return '{ '.$parts->implode(', ').' }';
+}
+
+function saveProposalQuery(array $fields, ?int $adviserId = null): string
+{
+    return 'mutation { saveProposal(input: '.proposalInput($fields, $adviserId).') { title status isComplete canEdit canSubmit adviser { name } } }';
+}
+
+test('the proposal page loads its form through the api', function () {
     $team = teamWith($this->term, 3);
+
     $this->actingAs(pmOf($team))->get(route('student.project.show'))
-        ->assertOk()
-        ->assertSee('Project Proposal')->assertSee('Before you submit')->assertSee('Save draft')
-        ->assertSee('Submit proposal')->assertSee('Choose an adviser');
+        ->assertOk()->assertSee('Project Proposal')->assertSee('proposalApp()', false)->assertSee($team->alias);
 });
 
-test('saving a draft through the page stores it and shows it again', function () {
+test('saving a draft through the api stores it and reads it back', function () {
     $team = teamWith($this->term, 3);
-    $pm = pmOf($team);
+    $this->actingAs(pmOf($team));
 
-    $this->actingAs($pm)->put(route('student.project.update'), $this->full + ['adviser_id' => $this->adviser->id])
-        ->assertRedirect(route('student.project.show'));
+    gql(saveProposalQuery($this->full, $this->adviser->id))
+        ->assertJsonPath('data.saveProposal.title', 'Federated Learning for Diagnostics')->assertJsonPath('data.saveProposal.adviser.name', 'Dr. Adviser')
+        ->assertJsonPath('data.saveProposal.isComplete', true)->assertJsonPath('data.saveProposal.canSubmit', true);
 
-    $this->actingAs($pm)->get(route('student.project.show'))
-        ->assertSee('Federated Learning for Diagnostics')->assertSee('Dr. Adviser')->assertSee('Draft saved.');
+    gql('{ project { title status statusLabel } faculty { name } projectCategories { value } }')
+        ->assertJsonPath('data.project.title', 'Federated Learning for Diagnostics')->assertJsonPath('data.project.statusLabel', 'Draft')
+        ->assertJsonPath('data.faculty.0.name', 'Dr. Adviser')->assertJsonCount(6, 'data.projectCategories');
 });
 
-test('the page refuses a non-faculty adviser id and a bad category', function () {
+test('the api refuses a non-faculty adviser id and a bad category', function () {
     $team = teamWith($this->term, 3);
+    $this->actingAs(pmOf($team));
 
-    $this->actingAs(pmOf($team))->put(route('student.project.update'), ['adviser_id' => User::factory()->create()->id])
-        ->assertSessionHasErrors('adviser_id');
-    $this->actingAs(pmOf($team))->put(route('student.project.update'), ['category' => 'astrology'])
-        ->assertSessionHasErrors('category');
+    gql(saveProposalQuery(['title' => 'x'], User::factory()->create()->id))->assertJsonPath('errors.0.message', 'The adviser must be a faculty member.');
+    expect(gql(saveProposalQuery(['category' => 'astrology']))->json('errors.0.message'))->toContain('Validation failed');
 });
 
-test('submitting through the page works for the PM and is forbidden for others', function () {
+test('submitting through the api works for the PM and is refused for others', function () {
     $team = teamWith($this->term, 3);
     $pm = pmOf($team);
     $other = $team->activeMembers()->where('role', TeamRole::SystemsAnalyst->value)->first()->user;
-    $this->actingAs($pm)->put(route('student.project.update'), $this->full + ['adviser_id' => $this->adviser->id]);
+    $this->actingAs($pm);
+    gql(saveProposalQuery($this->full, $this->adviser->id));
 
-    $this->actingAs($other)->post(route('student.project.submit'))->assertForbidden();
+    $this->actingAs($other);
+    gql('mutation { submitProposal { status } }')->assertJsonPath('errors.0.message', 'You are not allowed to do that.');
     expect(Project::first()->status)->toBe(ProjectStatus::Draft);
 
-    $this->actingAs($pm)->post(route('student.project.submit'))->assertRedirect(route('student.project.show'));
+    $this->actingAs($pm);
+    gql('mutation { submitProposal { status code } }')->assertJsonPath('data.submitProposal.status', 'proposed');
     expect(Project::first()->status)->toBe(ProjectStatus::Proposed);
-
-    $this->actingAs($pm)->get(route('student.project.show'))->assertSee('read-only')->assertDontSee('Save draft');
 });
 
 test('a submit with missing parts shows the reason', function () {
     $team = teamWith($this->term, 3);
+    $this->actingAs(pmOf($team));
 
-    $this->actingAs(pmOf($team))->post(route('student.project.submit'))
-        ->assertSessionHasErrors('project');
+    gql('mutation { submitProposal { status } }')->assertJsonPath('errors.0.message', 'Fill in the title, category, scope, limitations and plan before submitting.');
 });
 
 test('a student with no team is sent to create one first', function () {
     $this->actingAs(User::factory()->create())->get(route('student.project.show'))
         ->assertRedirect(route('student.team.show'));
+    gql('{ project { id } }')->assertJsonPath('data.project', null);
 });
 
-test('a locked proposal ignores a forged save request', function () {
+test('a locked proposal cannot be changed through the api', function () {
     $team = teamWith($this->term, 3);
     $pm = pmOf($team);
-    $this->actingAs($pm)->put(route('student.project.update'), $this->full + ['adviser_id' => $this->adviser->id]);
-    $this->actingAs($pm)->post(route('student.project.submit'));
+    $this->actingAs($pm);
+    gql(saveProposalQuery($this->full, $this->adviser->id));
+    gql('mutation { submitProposal { status } }');
 
-    $this->actingAs($pm)->put(route('student.project.update'), ['title' => 'Hacked'])->assertForbidden();
-    expect(Project::first()->title)->toBe($this->full['title']);
+    gql(saveProposalQuery(['title' => 'Changed by force']))->assertJsonPath('errors.0.message', 'You are not allowed to do that.');
+    expect(Project::first()->title)->toBe('Federated Learning for Diagnostics');
+    gql('{ project { canEdit canSubmit statusLabel } }')->assertJsonPath('data.project.canEdit', false)->assertJsonPath('data.project.statusLabel', 'Proposed');
 });

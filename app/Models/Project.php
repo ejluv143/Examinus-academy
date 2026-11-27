@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Project extends Model
 {
-    protected $fillable = ['team_id', 'term_id', 'code', 'title', 'category', 'scope', 'limitations', 'plan', 'status', 'submitted_at'];
+    protected $fillable = ['team_id', 'term_id', 'code', 'title', 'category', 'scope', 'limitations', 'plan', 'review_note', 'status', 'submitted_at'];
 
     protected function casts(): array
     {
@@ -34,6 +34,22 @@ class Project extends Model
     public function staff(): HasMany
     {
         return $this->hasMany(ProjectStaff::class);
+    }
+
+    public function consultations(): HasMany
+    {
+        return $this->hasMany(Consultation::class)->orderByDesc('held_on')->orderByDesc('id');
+    }
+
+    /** Is this user the adviser of the project? */
+    public function isAdvisedBy(User $user): bool
+    {
+        return $this->staff()->where('user_id', $user->id)->where('type', 'adviser')->exists();
+    }
+
+    public function documents(): HasMany
+    {
+        return $this->hasMany(Document::class);
     }
 
     /** The adviser the team chose, if any. */

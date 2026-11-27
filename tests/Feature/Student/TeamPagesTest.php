@@ -14,92 +14,107 @@ test('a student with no team sees the create and join forms', function () {
         ->assertOk()->assertSee('Create a team')->assertSee('Join with a code');
 });
 
-test('without an open term the team page says so', function () {
-    $this->term->update(['is_current' => false]);
+const TEAM = '{ team { alias joinCode memberCount maxMembers minToPropose takenRoles me { role } members { roleLabel user { name } } } }';
 
-    $this->actingAs($this->student)->get(route('student.team.show'))
-        ->assertOk()->assertSee('No term is open yet');
-});
-
-test('creating a team through the form shows the join code', function () {
-    $this->actingAs($this->student)
-        ->post(route('student.team.store'), ['alias' => 'Synapse Core', 'role' => 'pm'])
-        ->assertRedirect(route('student.team.show'));
+test('creating a team through the api returns it with its join code', function () {
+    $this->actingAs($this->student);
+    gql('mutation { createTeam(alias: "Synapse Core", role: "pm") { alias } }')->assertJsonPath('data.createTeam.alias', 'Synapse Core');
 
     $team = Team::first();
-    $this->actingAs($this->student)->get(route('student.team.show'))
-        ->assertOk()->assertSee('Synapse Core')->assertSee($team->join_code)->assertSee('1 of 5 members');
+    gql(TEAM)->assertJsonPath('data.team.alias', 'Synapse Core')->assertJsonPath('data.team.joinCode', $team->join_code)
+        ->assertJsonPath('data.team.memberCount', 1)->assertJsonPath('data.team.maxMembers', 5);
 });
 
-test('the team form validates its input', function () {
-    $this->actingAs($this->student)->post(route('student.team.store'), ['alias' => 'ab', 'role' => 'king'])
-        ->assertSessionHasErrors(['alias', 'role']);
+test('the team input is validated', function () {
+    $this->actingAs($this->student);
 
+    expect(gql('mutation { createTeam(alias: "ab", role: "pm") { id } }')->json('errors.0.message'))->toContain('Validation failed');
+    expect(gql('mutation { createTeam(alias: "Fine name", role: "king") { id } }')->json('errors.0.message'))->toContain('Validation failed');
     expect(Team::count())->toBe(0);
 });
 
-test('joining through the form needs a valid code and role', function () {
+test('joining needs a valid code and role', function () {
     $team = teamWith($this->term, 1);
 
-    $this->actingAs($this->student)->post(route('student.team.join'), ['code' => $team->join_code, 'role' => 'developer'])
-        ->assertRedirect(route('student.team.show'));
+    $this->actingAs($this->student);
+    gql('mutation($c: String!) { joinTeam(code: $c, role: "developer") { memberCount } }', ['c' => $team->join_code])->assertJsonPath('data.joinTeam.memberCount', 2);
     expect($team->fresh()->hasMember($this->student))->toBeTrue();
 
-    $other = User::factory()->create();
-    $this->actingAs($other)->post(route('student.team.join'), ['code' => 'ZZZZZZZZ', 'role' => 'qa'])
-        ->assertSessionHasErrors('team');
-    $this->actingAs($other)->post(route('student.team.join'), ['code' => 'short', 'role' => 'qa'])
-        ->assertSessionHasErrors('code');
+    $this->actingAs(User::factory()->create());
+    gql('mutation { joinTeam(code: "ZZZZZZZZ", role: "qa") { id } }')->assertJsonPath('errors.0.message', 'That join code does not match a team this term.');
+    expect(gql('mutation { joinTeam(code: "short", role: "qa") { id } }')->json('errors.0.message'))->toContain('Validation failed');
 });
 
 test('a taken role shows a message and adds nobody', function () {
     $team = teamWith($this->term, 1);
 
-    $this->actingAs($this->student)->post(route('student.team.join'), ['code' => $team->join_code, 'role' => 'pm'])
-        ->assertSessionHasErrors('team');
+    $this->actingAs($this->student);
+    gql('mutation($c: String!) { joinTeam(code: $c, role: "pm") { id } }', ['c' => $team->join_code])
+        ->assertJsonPath('errors.0.message', 'The role "Project Manager" is already taken in this team. Pick another role.');
 
     expect($team->fresh()->activeMembers()->count())->toBe(1);
 });
 
-test('a student changes their role and leaves from the team page', function () {
+test('a student changes their role and leaves', function () {
     $team = teamWith($this->term, 2);
     $member = $team->activeMembers()->where('role', TeamRole::SystemsAnalyst->value)->first()->user;
 
-    $this->actingAs($member)->patch(route('student.team.role'), ['role' => 'documenter'])->assertRedirect();
+    $this->actingAs($member);
+    gql('mutation { changeTeamRole(role: "documenter") { me { role } } }')->assertJsonPath('data.changeTeamRole.me.role', 'documenter');
     expect($team->fresh()->memberFor($member)->role)->toBe(TeamRole::Documenter);
 
-    $this->actingAs($member)->delete(route('student.team.leave'))->assertRedirect(route('student.team.show'));
+    gql('mutation { leaveTeam }')->assertJsonPath('data.leaveTeam', true);
     expect($team->fresh()->hasMember($member))->toBeFalse();
 });
 
 test('role and leave need a team', function () {
-    $this->actingAs($this->student)->patch(route('student.team.role'), ['role' => 'qa'])->assertNotFound();
-    $this->actingAs($this->student)->delete(route('student.team.leave'))->assertNotFound();
+    $this->actingAs($this->student);
+
+    gql('mutation { changeTeamRole(role: "qa") { id } }')->assertJsonPath('errors.0.message', 'You are not in a team.');
+    gql('mutation { leaveTeam }')->assertJsonPath('errors.0.message', 'You are not in a team.');
 });
 
-test('the team page shows members, their roles and open seats', function () {
+test('the team shows members, their roles and the seat counts', function () {
     $team = teamWith($this->term, 3);
-    $me = $team->activeMembers->first()->user;
 
-    $this->actingAs($me)->get(route('student.team.show'))
-        ->assertOk()
-        ->assertSee('Project Manager')->assertSee('Systems Analyst')->assertSee('Lead Programmer')
-        ->assertSee('3 of 5 members')->assertSee('Ready to propose')->assertSee('Open seat');
+    $this->actingAs($team->activeMembers->first()->user);
+    $data = gql(TEAM)->json('data.team');
+
+    expect(collect($data['members'])->pluck('roleLabel')->all())->toContain('Project Manager', 'Systems Analyst', 'Lead Programmer / Developer')
+        ->and($data['memberCount'])->toBe(3)->and($data['minToPropose'])->toBe(3)->and($data['takenRoles'])->toHaveCount(3);
 });
 
-test('a team with fewer than three members says how many more it needs', function () {
+test('a team below the minimum reports the gap', function () {
     $team = teamWith($this->term, 2);
 
-    $this->actingAs($team->activeMembers->first()->user)->get(route('student.team.show'))
-        ->assertSee('Needs 1 more');
+    $this->actingAs($team->activeMembers->first()->user);
+    $data = gql(TEAM)->json('data.team');
+
+    expect($data['minToPropose'] - $data['memberCount'])->toBe(1);
 });
 
 test('a student cannot see another team', function () {
     $other = teamWith($this->term, 2);
     $mine = teamWith($this->term, 1);
 
-    $this->actingAs($mine->activeMembers->first()->user)->get(route('student.team.show'))
-        ->assertOk()->assertDontSee($other->alias)->assertDontSee($other->join_code);
+    $this->actingAs($mine->activeMembers->first()->user);
+    $json = gql(TEAM)->assertOk()->getContent();
+
+    expect($json)->not->toContain($other->alias)->not->toContain($other->join_code);
+});
+
+test('the team page loads through the api and prefills a code from an invite link', function () {
+    $this->actingAs($this->student)->get(route('student.team.show'))->assertOk()->assertSee('teamApp(', false);
+
+    $team = teamWith($this->term, 1);
+    $this->actingAs($this->student)->get(route('student.team.show', ['code' => strtolower($team->join_code)]))
+        ->assertOk()->assertSee($team->join_code);
+});
+
+test('without an open term the team page says so', function () {
+    $this->term->update(['is_current' => false]);
+
+    $this->actingAs($this->student)->get(route('student.team.show'))->assertOk()->assertSee('No term is open yet');
 });
 
 test('team policy: members only for students, coordinators see all, faculty only advised teams', function () {
