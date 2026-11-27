@@ -1,26 +1,115 @@
 <?php
 
+use App\Enums\ProjectStatus;
+use App\Models\DocumentVersion;
+use App\Models\ProjectStaff;
 use App\Models\User;
+use App\Services\ProjectService;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+
+beforeEach(function () {
+    Storage::fake('local');
+    $this->term = openTerm();
+    $this->team = teamWith($this->term, 3);
+    $this->project = app(ProjectService::class)->forTeam($this->team);
+    $this->coordinator = User::factory()->coordinator()->create();
+    $this->adviser = User::factory()->faculty()->create(['name' => 'Dr. Ada Adviser']);
+});
 
 test('guests are sent to login', function () {
     $this->get('/projects')->assertRedirect('/login');
+    $this->get(route('projects.show', $this->team))->assertRedirect('/login');
 });
 
-test('signed-in users see the projects registry', function () {
-    $user = User::factory()->coordinator()->create();
+test('the coordinator sees every real team in the registry', function () {
+    $other = teamWith($this->term, 2);
+    $this->project->update(['title' => 'Crop Doctor', 'status' => ProjectStatus::Proposed, 'code' => 'CP-2026-001']);
 
-    $this->actingAs($user)
-        ->get('/projects')
-        ->assertOk()
-        ->assertSee('Capstone Projects')
-        ->assertSee('CP-2026-014')
-        ->assertSee('Sample data');
+    $this->actingAs($this->coordinator)->get('/projects')
+        ->assertOk()->assertSeeText('Capstone Projects')->assertSee('Crop Doctor')->assertSee('CP-2026-001')
+        ->assertSee($this->team->alias)->assertSee($other->alias)->assertSee('No adviser')->assertDontSee('Sample data');
+});
+
+test('the registry links each team to its detail page', function () {
+    $this->actingAs($this->coordinator)->get('/projects')->assertSee(route('projects.show', $this->team), false);
+});
+
+test('an adviser sees only the teams they advise', function () {
+    $other = teamWith($this->term, 2);
+    ProjectStaff::create(['project_id' => $this->project->id, 'user_id' => $this->adviser->id, 'type' => 'adviser']);
+
+    $this->actingAs($this->adviser)->get('/projects')->assertOk()->assertSee($this->team->alias)->assertDontSee($other->alias);
+    $this->actingAs($this->adviser)->get(route('projects.show', $this->team))->assertOk();
+    $this->actingAs($this->adviser)->get(route('projects.show', $other))->assertForbidden();
+});
+
+test('students cannot open the registry or a project page', function () {
+    $member = $this->team->activeMembers()->first()->user;
+
+    $this->actingAs($member)->get('/projects')->assertForbidden();
+    $this->actingAs($member)->get(route('projects.show', $this->team))->assertForbidden();
+});
+
+test('the detail page shows the proposal, team, adviser and deliverables', function () {
+    $this->project->update(['title' => 'Crop Doctor', 'category' => 'web', 'scope' => 'Covers the farm.', 'limitations' => 'No drones.', 'plan' => 'Laravel and a camera.', 'status' => ProjectStatus::Proposed]);
+    ProjectStaff::create(['project_id' => $this->project->id, 'user_id' => $this->adviser->id, 'type' => 'adviser']);
+
+    $this->actingAs($this->coordinator)->get(route('projects.show', $this->team))
+        ->assertOk()->assertSee('Crop Doctor')->assertSee('Covers the farm.')->assertSee('Dr. Ada Adviser')->assertSee('Change adviser')
+        ->assertSee('Project Manager')->assertSee('Complete Proposal Manuscript')->assertSee('0 of 12 files started')->assertSee('Not submitted');
+});
+
+test('uploaded files and activity show up and the coordinator can download them', function () {
+    $member = $this->team->activeMembers()->first()->user;
+    $this->actingAs($member);
+    gqlUpload('mutation($f: Upload!) { uploadDeliverable(code: "D4", file: $f) { number } }', UploadedFile::fake()->createWithContent('thesis.pdf', '%PDF-1.4 hi'));
+    $version = DocumentVersion::sole();
+
+    $this->actingAs($this->coordinator)->get(route('projects.show', $this->team))
+        ->assertSee('thesis.pdf')->assertSee('1 of 12 files started')->assertSee('uploaded a file')->assertSee('D4, version 1')->assertSee('created the team');
+    $this->get(route('projects.download', $version))->assertOk();
+});
+
+test('outsiders cannot download a project file', function () {
+    $member = $this->team->activeMembers()->first()->user;
+    $this->actingAs($member);
+    gqlUpload('mutation($f: Upload!) { uploadDeliverable(code: "D4", file: $f) { number } }', UploadedFile::fake()->createWithContent('thesis.pdf', '%PDF-1.4 hi'));
+    $version = DocumentVersion::sole();
+
+    $this->actingAs(User::factory()->faculty()->create())->get(route('projects.download', $version))->assertForbidden();
+});
+
+test('without an open term the registry says so', function () {
+    $this->term->update(['is_current' => false]);
+
+    $this->actingAs($this->coordinator)->get('/projects')->assertOk()->assertSee('No term is open yet');
 });
 
 test('the sidebar marks Projects as the current page', function () {
-    $user = User::factory()->coordinator()->create();
+    $this->actingAs($this->coordinator)->get('/projects')->assertSee('aria-current="page"', false);
+});
 
-    $this->actingAs($user)
-        ->get('/projects')
-        ->assertSee('aria-current="page"', false);
+test('the detail page shows milestone progress from the uploaded files', function () {
+    $member = $this->team->activeMembers()->first()->user;
+    $this->actingAs($member);
+    gqlUpload('mutation($f: Upload!) { uploadDeliverable(code: "D4", file: $f) { number } }', UploadedFile::fake()->createWithContent('a.pdf', '%PDF-1.4 a'));
+    gqlUpload('mutation($f: Upload!) { uploadDeliverable(code: "D11", file: $f) { number } }', UploadedFile::fake()->createWithContent('proto.pdf', '%PDF-1.4 b'));
+
+    $this->actingAs($this->coordinator)->get(route('projects.show', $this->team))
+        ->assertSee('Step 2 · D4–D8')->assertSee('1 of 4 files')->assertSee('Prototype 1')->assertSee('Done')
+        ->assertSee('Latest upload')->assertSee('proto.pdf')->assertSee('SHA-256');
+});
+
+test('a submitted proposal completes the first milestone and a fresh team has none done', function () {
+    $this->actingAs($this->coordinator)->get(route('projects.show', $this->team))->assertDontSee('Latest upload')->assertDontSee('>Done<', false);
+
+    $this->project->update(['status' => ProjectStatus::Proposed]);
+    $this->actingAs($this->coordinator)->get(route('projects.show', $this->team))->assertSee('Done');
+});
+
+test('My Capstone and the staff Submissions page are gone from the staff menu', function () {
+    $this->actingAs($this->coordinator)->get('/projects')->assertDontSee('My Capstone')->assertDontSee('upload_file')->assertSee('Assign Advisers');
+    $this->actingAs($this->coordinator)->get('/submissions')->assertNotFound();
+    $this->actingAs($this->coordinator)->get('/my-capstone')->assertNotFound();
 });

@@ -177,6 +177,7 @@ Sign in at http://localhost:8000/login. Staff screens need a staff account, and 
 |---|---|---|
 | Overview | `/dashboard` | Read the coordinator metrics, items needing attention, stage distribution and deadlines |
 | Projects | `/projects` | Search, filter by stage tab and status |
+| Advisers | `/advisers` | Assign each team's adviser and see the adviser rule |
 | Document Reviews | `/document-reviews` | Read comment threads, filter All, Mine, Open and Resolved, resolve and reopen |
 | Panel Assignments | `/panel-assignments` | Seat a candidate, add a content expert, see why the adviser cannot be chosen |
 | Defense Schedules | `/defense-schedules` | Pick a session, filter by kind, resolve a room or panelist conflict |

@@ -1,0 +1,125 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Enums\Deliverable;
+use App\Exceptions\RuleViolation;
+use App\Models\Comment;
+use App\Models\Document;
+use App\Models\DocumentVersion;
+use App\Models\Team;
+use App\Models\Term;
+use App\Services\ReviewService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+/**
+ * Document review for staff. A coordinator or admin sees the documents of every team; an adviser only their own.
+ * The list shows each team's latest file per deliverable; the workspace shows a file next to its comment threads.
+ */
+class DocumentReviewController extends Controller
+{
+    public function __construct(private ReviewService $reviews) {}
+
+    public function index(Request $request)
+    {
+        $term = Term::current();
+        $user = $request->user();
+
+        $teams = $term
+            ? Team::query()->where('term_id', $term->id)->with('project.documents.versions.uploader')->orderBy('alias')->get()
+                ->filter(fn (Team $t) => $user->can('view', $t))->values()
+            : collect();
+
+        $rows = $teams->flatMap(fn (Team $t) => ($t->project?->documents ?? collect())->filter(fn (Document $d) => $d->versions->isNotEmpty())
+            ->map(fn (Document $d) => ['team' => $t, 'document' => $d, 'latest' => $d->versions->first()]))
+            ->sortByDesc(fn ($r) => $r['latest']->id)->values();
+
+        $versionIds = $rows->flatMap(fn ($r) => $r['document']->versions->pluck('id'));
+        $open = Comment::query()->whereIn('document_version_id', $versionIds)->whereNull('parent_id')->where('status', 'open')
+            ->join('document_versions', 'document_versions.id', '=', 'comments.document_version_id')
+            ->selectRaw('document_versions.document_id as document_id, count(*) as n')->groupBy('document_versions.document_id')->pluck('n', 'document_id');
+
+        return view('reviews.index', [
+            'term' => $term,
+            'rows' => $rows,
+            'openComments' => $open,
+            'deliverables' => collect(Deliverable::uploads()),
+            'teamCount' => $teams->count(),
+        ]);
+    }
+
+    public function show(Request $request, DocumentVersion $version)
+    {
+        $this->authorize('view', $version);
+
+        $version->load(['document.project.team', 'document.versions.uploader', 'uploader']);
+        $threads = $version->comments()->whereNull('parent_id')->with(['author', 'replies.author', 'resolver:id,name'])->orderByRaw('status = "resolved"')->orderBy('page')->orderBy('id')->get();
+
+        return view('reviews.show', [
+            'version' => $version,
+            'document' => $version->document,
+            'team' => $version->document->project->team,
+            'threads' => $threads,
+            'openCount' => $threads->where('status', 'open')->count(),
+            'page' => max(1, $request->integer('p', 1)),
+        ]);
+    }
+
+    /** The PDF itself, shown inside the workspace. Only PDFs, only after the policy check. */
+    public function file(DocumentVersion $version): StreamedResponse
+    {
+        $this->authorize('view', $version);
+        abort_unless($version->isPdf() && Storage::disk('local')->exists($version->path), 404);
+
+        return Storage::disk('local')->response($version->path, $version->original_name, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="'.addslashes($version->original_name).'"',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    public function comment(Request $request, DocumentVersion $version): RedirectResponse
+    {
+        $this->authorize('view', $version);
+        $data = $request->validate(['body' => ['required', 'string', 'max:3000'], 'page' => ['nullable', 'integer', 'min:1', 'max:9999']]);
+
+        try {
+            $this->reviews->comment($version, $request->user(), $data['body'], $data['page'] ?? null);
+        } catch (RuleViolation $e) {
+            return back()->withInput()->withErrors(['review' => $e->getMessage()]);
+        }
+
+        return redirect()->route('reviews.show', ['version' => $version, 'p' => $data['page'] ?? 1])->with('status', 'Comment added.');
+    }
+
+    public function reply(Request $request, Comment $comment): RedirectResponse
+    {
+        $this->authorize('view', $comment->version);
+        $data = $request->validate(['body' => ['required', 'string', 'max:3000']]);
+
+        try {
+            $this->reviews->reply($comment, $request->user(), $data['body']);
+        } catch (RuleViolation $e) {
+            return back()->withErrors(['review' => $e->getMessage()]);
+        }
+
+        return redirect()->route('reviews.show', ['version' => $comment->version, 'p' => $comment->page ?? 1])->with('status', 'Reply added.');
+    }
+
+    public function resolve(Request $request, Comment $comment): RedirectResponse
+    {
+        $this->authorize('view', $comment->version);
+
+        try {
+            $comment = $this->reviews->toggle($comment, $request->user());
+        } catch (RuleViolation $e) {
+            return back()->withErrors(['review' => $e->getMessage()]);
+        }
+
+        return redirect()->route('reviews.show', ['version' => $comment->version, 'p' => $comment->page ?? 1])
+            ->with('status', $comment->isResolved() ? 'Thread resolved.' : 'Thread reopened.');
+    }
+}
