@@ -269,7 +269,7 @@ test('the coordinator and admin only view evaluations: they cannot score, record
     foreach ([$this->coordinator, User::factory()->admin()->create()] as $viewer) {
         $this->actingAs($viewer)->get(route('evaluations.show', $this->final))
             ->assertOk()->assertSee('View only')->assertSee('Something to fix')->assertDontSee('Your scores')->assertDontSee('Save my scores')
-            ->assertDontSee('Record a finding')->assertDontSee('Mark as verified')->assertDontSee('Issue verdict');
+            ->assertDontSee('Request a revision')->assertDontSee('Mark as verified')->assertDontSee('Issue verdict');
         $this->actingAs($viewer)->post(route('evaluations.save', $this->final), ['scores' => ['output' => 50]])->assertSessionHasErrors('evaluation');
         $this->actingAs($viewer)->post(route('evaluations.findings.add', $this->final), ['finding' => 'x', 'severity' => 'minor', 'corrective_action' => 'y'])->assertForbidden();
         $this->actingAs($viewer)->post(route('evaluations.findings.verify', $finding))->assertForbidden();

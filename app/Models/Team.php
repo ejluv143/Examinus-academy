@@ -30,6 +30,11 @@ class Team extends Model
         return $this->belongsTo(User::class, 'created_by');
     }
 
+    public function diagrams(): HasMany
+    {
+        return $this->hasMany(Diagram::class)->orderBy('title');
+    }
+
     public function members(): HasMany
     {
         return $this->hasMany(TeamMember::class);

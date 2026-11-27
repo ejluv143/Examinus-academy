@@ -79,6 +79,7 @@ class ProjectRegistryController extends Controller
             'adviser' => $project?->staff->firstWhere('type', 'adviser')?->user,
             'uploads' => collect(Deliverable::uploads())->map(fn (Deliverable $d) => [$d, $documents->get($d->value)?->versions->first(), $documents->get($d->value)?->versions->count() ?? 0]),
             'journals' => $journals,
+            'diagrams' => $team->diagrams()->with('editor')->get(),
             'events' => $events,
             'canAssign' => $request->user()->hasRole(UserRole::Coordinator, UserRole::Admin),
             'canDecide' => $project && $request->user()->can('review', $project) && $project->status === ProjectStatus::Proposed,

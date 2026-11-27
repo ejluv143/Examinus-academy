@@ -1,10 +1,12 @@
 <?php
 
 use App\Models\Comment;
+use App\Models\Defense;
 use App\Models\DocumentVersion;
 use App\Models\Event;
 use App\Models\ProjectStaff;
 use App\Models\User;
+use App\Services\PanelService;
 use App\Services\ProjectService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -160,4 +162,26 @@ test('a pdf can be opened in full view or in a new tab, a non-pdf has neither', 
 
     $this->actingAs($this->coordinator)->get(route('reviews.show', $pdf))->assertSee('Full view')->assertSee('New tab')->assertSee('Exit')->assertSee('Hide comments');
     $this->actingAs($this->coordinator)->get(route('reviews.show', $docx))->assertDontSee('Full view')->assertDontSee('New tab');
+});
+
+test('a panelist reads and requests revisions on the teams they sit on the panel of, and no others', function () {
+    $version = uploadFor($this->member, 'D4', 'mine.pdf');
+    $otherTeam = teamWith($this->term, 2);
+    uploadFor($otherTeam->activeMembers()->first()->user, 'D4', 'theirs.pdf');
+
+    $panelist = User::factory()->faculty()->create(['name' => 'Panelist P']);
+    $this->actingAs($panelist)->get('/document-reviews')->assertOk()->assertDontSee('mine.pdf');
+    $this->actingAs($panelist)->get(route('reviews.show', $version))->assertForbidden();
+
+    $defense = Defense::create(['team_id' => $this->team->id, 'kind' => 'proposal', 'scheduled_at' => now()->addDays(3), 'venue' => 'Hall A']);
+    app(PanelService::class)->assign($defense, $panelist, 'member', $this->coordinator);
+
+    $this->actingAs($panelist)->get('/document-reviews')->assertOk()->assertSee('mine.pdf')->assertDontSee('theirs.pdf');
+    $this->actingAs($panelist)->get(route('reviews.show', $version))->assertOk();
+    $this->actingAs($panelist)->get(route('reviews.file', $version))->assertOk();
+    $this->actingAs($panelist)->post(route('reviews.comment', $version), ['body' => 'Revise the scope.', 'page' => 2])->assertRedirect();
+    expect(Comment::where('author_id', $panelist->id)->count())->toBe(1);
+
+    $this->actingAs($panelist)->get(route('projects.show', $this->team))->assertOk();
+    $this->actingAs($panelist)->get(route('projects.show', $otherTeam))->assertForbidden();
 });

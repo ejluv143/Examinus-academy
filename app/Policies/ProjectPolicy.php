@@ -4,6 +4,7 @@ namespace App\Policies;
 
 use App\Enums\TeamRole;
 use App\Enums\UserRole;
+use App\Models\Defense;
 use App\Models\Project;
 use App\Models\User;
 
@@ -16,7 +17,8 @@ class ProjectPolicy
         }
 
         if ($user->hasRole(UserRole::Faculty)) {
-            return $project->staff()->where('user_id', $user->id)->where('type', 'adviser')->exists();
+            return $project->staff()->where('user_id', $user->id)->where('type', 'adviser')->exists()
+                || $this->onPanel($user, $project);
         }
 
         return $project->team->hasMember($user);
@@ -52,5 +54,11 @@ class ProjectPolicy
     public function assignAdviser(User $user, Project $project): bool
     {
         return $user->hasRole(UserRole::Coordinator, UserRole::Admin);
+    }
+
+    /** A panelist reads and comments on the work of every team whose defense they sit on. */
+    private function onPanel(User $user, Project $project): bool
+    {
+        return Defense::query()->where('team_id', $project->team_id)->whereHas('panel', fn ($q) => $q->where('user_id', $user->id))->exists();
     }
 }

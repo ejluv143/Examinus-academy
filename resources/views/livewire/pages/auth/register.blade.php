@@ -46,60 +46,46 @@ new #[Layout('layouts.guest')] class extends Component
 }; ?>
 
 <div>
-    <form wire:submit="register">
-        <!-- Name -->
+    <div class="font-label-sm text-label-sm uppercase tracking-[0.14em] text-outline">New student</div>
+    <h1 class="mt-space-xs font-heading text-[28px] font-semibold leading-[1.2] tracking-tight text-on-surface">Create your <span class="text-primary">account</span></h1>
+    <p class="mt-space-xs font-body-md text-body-md text-secondary">Use your school email. You can make or join a team after you sign in.</p>
+
+    <form wire:submit="register" class="mt-space-lg space-y-space-md">
         <div>
             <x-input-label for="name" :value="__('Name')" />
-            <x-text-input wire:model="name" id="name" class="block mt-1 w-full" type="text" name="name" required autofocus autocomplete="name" />
-            <x-input-error :messages="$errors->get('name')" class="mt-2" />
+            <x-text-input wire:model="name" id="name" class="mt-1" type="text" name="name" required autofocus autocomplete="name" />
+            <x-input-error :messages="$errors->get('name')" class="mt-1" />
         </div>
 
-        <!-- Student number -->
-        <div class="mt-4">
+        <div>
             <x-input-label for="student_no" :value="__('Student number')" />
-            <x-text-input wire:model="student_no" id="student_no" class="block mt-1 w-full" type="text" name="student_no" required autocomplete="off" />
-            <x-input-error :messages="$errors->get('student_no')" class="mt-2" />
+            <x-text-input wire:model="student_no" id="student_no" class="mt-1" type="text" name="student_no" required autocomplete="off" />
+            <x-input-error :messages="$errors->get('student_no')" class="mt-1" />
         </div>
 
-        <!-- Email Address -->
-        <div class="mt-4">
+        <div>
             <x-input-label for="email" :value="__('School email')" />
-            <x-text-input wire:model="email" id="email" class="block mt-1 w-full" type="email" name="email" required autocomplete="username" />
-            <p class="mt-1 text-xs text-gray-500">Use your school address, the one that ends with {{ config('academy.school_email_domain') }}.</p>
-            <x-input-error :messages="$errors->get('email')" class="mt-2" />
+            <x-text-input wire:model="email" id="email" class="mt-1" type="email" name="email" required autocomplete="username" />
+            <p class="mt-1 font-body-sm text-body-sm text-outline">Use your school address, the one that ends with {{ config('academy.school_email_domain') }}.</p>
+            <x-input-error :messages="$errors->get('email')" class="mt-1" />
         </div>
 
-        <!-- Password -->
-        <div class="mt-4">
+        <div>
             <x-input-label for="password" :value="__('Password')" />
-
-            <x-text-input wire:model="password" id="password" class="block mt-1 w-full"
-                            type="password"
-                            name="password"
-                            required autocomplete="new-password" />
-
-            <x-input-error :messages="$errors->get('password')" class="mt-2" />
+            <x-text-input wire:model="password" id="password" class="mt-1" type="password" name="password" required autocomplete="new-password" />
+            <x-input-error :messages="$errors->get('password')" class="mt-1" />
         </div>
 
-        <!-- Confirm Password -->
-        <div class="mt-4">
-            <x-input-label for="password_confirmation" :value="__('Confirm Password')" />
-
-            <x-text-input wire:model="password_confirmation" id="password_confirmation" class="block mt-1 w-full"
-                            type="password"
-                            name="password_confirmation" required autocomplete="new-password" />
-
-            <x-input-error :messages="$errors->get('password_confirmation')" class="mt-2" />
+        <div>
+            <x-input-label for="password_confirmation" :value="__('Confirm password')" />
+            <x-text-input wire:model="password_confirmation" id="password_confirmation" class="mt-1" type="password" name="password_confirmation" required autocomplete="new-password" />
+            <x-input-error :messages="$errors->get('password_confirmation')" class="mt-1" />
         </div>
 
-        <div class="flex items-center justify-end mt-4">
-            <a class="underline text-sm text-gray-600 hover:text-gray-900 rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500" href="{{ route('login') }}" wire:navigate>
-                {{ __('Already registered?') }}
-            </a>
-
-            <x-primary-button class="ms-4">
-                {{ __('Register') }}
-            </x-primary-button>
-        </div>
+        <x-primary-button class="w-full">{{ __('Create account') }}</x-primary-button>
     </form>
+
+    <p class="mt-space-lg border-t border-outline-variant/40 pt-space-md font-body-md text-body-md text-secondary">
+        Already registered? <a href="{{ route('login') }}" wire:navigate class="font-semibold text-primary hover:underline">Log in</a>
+    </p>
 </div>

@@ -155,10 +155,10 @@
 
         {{-- Findings and corrective actions --}}
         <section class="mt-space-xl" aria-label="Findings">
-            <div class="flex flex-wrap items-baseline justify-between gap-space-sm"><h2 class="font-headline-sm text-headline-sm text-on-surface">Findings and corrective actions</h2><span class="font-label-sm text-label-sm text-outline">A critical finding must be verified before the verdict.</span></div>
+            <div class="flex flex-wrap items-baseline justify-between gap-space-sm"><h2 class="font-headline-sm text-headline-sm text-on-surface">Revisions requested</h2><span class="font-label-sm text-label-sm text-outline">A critical finding must be verified before the verdict.</span></div>
 
             @if ($findings->isEmpty())
-                <p class="mt-space-sm font-body-md text-body-md text-secondary">No findings recorded.</p>
+                <p class="mt-space-sm font-body-md text-body-md text-secondary">No revisions requested.</p>
             @else
                 <ul class="mt-space-sm divide-y divide-outline-variant/40 border-y border-outline-variant/40">
                     @foreach ($findings as $f)
@@ -187,7 +187,7 @@
 
             @if ($canScore)
             <details class="mt-space-md rounded-xl bg-surface-container-low p-space-md" @if ($errors->has('finding')) open @endif>
-                <summary class="cursor-pointer font-label-md text-label-md font-semibold text-primary">Record a finding</summary>
+                <summary class="cursor-pointer font-label-md text-label-md font-semibold text-primary">Request a revision</summary>
                 <form method="POST" action="{{ route('evaluations.findings.add', $defense) }}" class="mt-space-sm grid grid-cols-1 gap-space-md md:grid-cols-12">
                     @csrf
                     <div class="md:col-span-5"><label for="f-char" class="font-label-md text-[13px] font-medium text-on-surface">Characteristic (optional)</label>
@@ -199,7 +199,7 @@
                         <textarea id="f-text" name="finding" rows="2" required maxlength="2000" class="mt-1 w-full rounded-lg border-0 bg-surface-container-lowest px-space-sm py-space-sm font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary">{{ old('finding') }}</textarea></div>
                     <div class="md:col-span-12"><label for="f-action" class="font-label-md text-[13px] font-medium text-on-surface">Required corrective action</label>
                         <textarea id="f-action" name="corrective_action" rows="2" required maxlength="2000" class="mt-1 w-full rounded-lg border-0 bg-surface-container-lowest px-space-sm py-space-sm font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary">{{ old('corrective_action') }}</textarea></div>
-                    <div class="md:col-span-12"><button class="rounded-lg bg-primary-container px-space-md py-space-sm font-label-md text-label-md font-medium text-on-primary transition-colors hover:bg-primary">Record finding</button></div>
+                    <div class="md:col-span-12"><button class="rounded-lg bg-primary-container px-space-md py-space-sm font-label-md text-label-md font-medium text-on-primary transition-colors hover:bg-primary">Request revision</button></div>
                 </form>
             </details>
             @endif

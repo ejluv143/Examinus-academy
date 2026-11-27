@@ -128,7 +128,7 @@ Then open:
 ### Notes
 
 - **`.env` database host:** keep `DB_HOST=db` (the Docker service name). `php artisan serve` ignores container environment variables that `.env` also defines, so `.env` is the single source of truth. From your own terminal use `127.0.0.1` and port `3307`.
-- **exFAT drives:** exFAT has no symlinks. Install frontend packages with `npm install --no-bin-links` and call tools through `node node_modules/<pkg>/...`, for example `node node_modules/vite/bin/vite.js build`. Set `git config core.fileMode false` there.
+- **exFAT drives:** exFAT has no symlinks. Install frontend packages with `npm install --no-bin-links` and call tools through `node node_modules/<pkg>/...`, for example `node node_modules/vite/bin/vite.js build`. Set `git config core.fileMode false` there. Mermaid and @xyflow/react are installed this way too, so run `npm install --no-bin-links` on exFAT before the build.
 - **Icons:** Material Symbols load from Google Fonts, so the pages need internet access for icons. Self-hosting is tracked as an issue.
 
 ## Usage
@@ -158,6 +158,7 @@ php artisan academy:term 2026-2027 1
 | My Team | `/student/team` | Create a team (becomes its Project Manager by default) or join with an 8-character code, pick a role, change role, leave |
 | Proposal | `/student/proposal` | Fill in the title, category, scope, limitations and plan, choose an adviser, and submit |
 | Submissions | `/student/submissions` | Upload deliverables D1 to D19 and open the version history |
+| Diagrams | `/student/diagrams` | Write a Mermaid diagram or draw a flow on the visual canvas; the team's diagrams show on the project page and in the GraphQL API |
 | Journal | `/student/journal` | Write journal entries for the team |
 
 The student pages read their data through a GraphQL API at `/graphql` (schema in `graphql/schema.graphql`).
@@ -168,6 +169,8 @@ Rules from the guidelines, enforced by the code and covered by tests:
 - A team needs **3 members** before it can submit. Only the **Project Manager** submits.
 - A proposal needs every field and a **faculty** adviser. After it is submitted it is **read-only**, and nobody can leave the team.
 - Every change is written to an append-only audit log (`events`).
+
+The student screens share one layout. The dashboard also loads before a team has submitted anything.
 
 ### Staff screens
 
@@ -187,6 +190,9 @@ Sign in at http://localhost:8000/login. Staff screens need a staff account, and 
 | Reports | `/reports` | Switch between results, progress, advisers and panels, and compliance; filter results by project category, and export a report |
 | Consultations | `/consultations` | Record consultations with the teams you advise |
 | Journals | `/journals` | Read advisees' journal entries and acknowledge them |
+| Diagrams | `/diagrams` | Pick a project, then view its team's diagrams at full size, with zoom and pan; faculty, coordinators and admins only |
+
+Panelists see the documents and project page of each team whose defense they sit on, and can request revisions on them. They cannot open other teams. Evaluation pages ask for "Request a revision" wording.
 
 These interactions change only what is on the screen. Nothing is saved until phase 1 and later phases land.
 
@@ -196,7 +202,13 @@ Students and faculty exchange messages at `/messages`.
 
 ### Profile and settings
 
-Account details and password are at `/profile`. The theme and active sessions are at `/settings`.
+Account details and password are at `/profile`. The theme and active sessions are at `/settings`. The page has two columns with a section list. Each theme option shows a preview. Faculty also see the AI assistant and connector sections there.
+
+Sign-in and register pages use the same form fields and buttons as the rest of the app.
+
+Faculty can connect their own AI account under settings to draft revision comments from an uploaded PDF. The assistant only suggests comments. The reviewer reads, edits and posts each one. Keys are stored encrypted, and the PDF text is read with smalot/pdfparser, which `composer install` adds.
+
+Faculty can also create a personal connector token under settings and use it from Claude, Gemini CLI or Codex. The connector is a local stdio server (`routes/ai.php`). It shows only what that user can already see. Tokens are shown once and stored hashed. Revoke a token there when a device is no longer used.
 
 ### Running the tests
 
@@ -205,6 +217,8 @@ docker compose exec app php artisan test
 ```
 
 Tests run on a separate MySQL database, `academy_test`. `tests/TestCase.php` refuses to run on any other database, so the suite can never wipe development data.
+
+Test helpers give every generated team alias a fixed-width numeric suffix, so name-based assertions never match another team by accident.
 
 ### AI-assisted development (Laravel Boost)
 

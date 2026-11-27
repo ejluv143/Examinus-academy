@@ -13,7 +13,7 @@
         <div class="mt-space-sm flex flex-col justify-between gap-space-md md:flex-row md:items-end">
             <div>
                 <h1 class="font-heading text-[28px] font-semibold leading-[1.2] tracking-tight text-on-surface">Document <span class="text-primary">Reviews</span></h1>
-                <p class="mt-space-xs font-body-md text-body-md text-secondary">{{ auth()->user()->hasRole(\App\Enums\UserRole::Faculty) ? 'The latest file of each deliverable from the teams you advise.' : 'The latest file of each deliverable from every team.' }} Open one to read it and comment.</p>
+                <p class="mt-space-xs font-body-md text-body-md text-secondary">{{ auth()->user()->hasRole(\App\Enums\UserRole::Faculty) ? 'The latest file of each deliverable from the teams you advise or sit on the panel of.' : 'The latest file of each deliverable from every team.' }} Open one to read it and comment.</p>
             </div>
             <dl class="flex gap-space-lg">
                 <div><dt class="font-label-sm text-label-sm text-outline">Documents</dt><dd class="font-heading text-[28px] font-light leading-none text-on-surface">{{ $rows->count() }}</dd></div>

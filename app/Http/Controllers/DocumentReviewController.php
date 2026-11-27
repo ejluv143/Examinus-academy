@@ -9,6 +9,7 @@ use App\Models\Document;
 use App\Models\DocumentVersion;
 use App\Models\Team;
 use App\Models\Term;
+use App\Services\AiService;
 use App\Services\ReviewService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -79,6 +80,44 @@ class DocumentReviewController extends Controller
             'Content-Disposition' => 'inline; filename="'.addslashes($version->original_name).'"',
             'X-Content-Type-Options' => 'nosniff',
         ]);
+    }
+
+    /** Draft revision comments with the teacher's own AI. Returns suggestions only; nothing is posted. */
+    public function suggest(Request $request, DocumentVersion $version, AiService $ai)
+    {
+        $this->authorize('view', $version);
+
+        try {
+            return response()->json(['suggestions' => $ai->suggestComments($request->user(), $version)]);
+        } catch (RuleViolation $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+    }
+
+    /** The prompt to paste into the teacher's own chat. */
+    public function prompt(DocumentVersion $version, AiService $ai)
+    {
+        $this->authorize('view', $version);
+        abort_unless($version->isPdf(), 404);
+
+        try {
+            return response()->json(['prompt' => $ai->chatPrompt($version)]);
+        } catch (RuleViolation $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+    }
+
+    /** Turn the answer the teacher pasted back from their chat into suggestions. Nothing is posted. */
+    public function parseAnswer(Request $request, DocumentVersion $version, AiService $ai)
+    {
+        $this->authorize('view', $version);
+        $data = $request->validate(['answer' => ['required', 'string', 'max:30000']]);
+
+        try {
+            return response()->json(['suggestions' => $ai->parse($data['answer'])]);
+        } catch (RuleViolation $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
     }
 
     public function comment(Request $request, DocumentVersion $version): RedirectResponse

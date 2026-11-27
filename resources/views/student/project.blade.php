@@ -1,86 +1,147 @@
 <x-app-layout>
     <x-slot name="title">Proposal</x-slot>
 
-    <div class="mx-auto w-full max-w-6xl space-y-space-lg p-space-lg" x-data="proposalApp()" x-init="load()">
-        <div class="flex flex-col justify-between gap-space-sm md:flex-row md:items-end">
+    <div class="mx-auto w-full max-w-6xl px-space-lg py-space-xl" x-data="proposalApp()" x-init="load()">
+        <div class="flex flex-wrap items-center gap-x-space-sm gap-y-space-xs font-label-sm text-label-sm uppercase tracking-[0.14em] text-outline"><span>Team {{ $team->alias }}</span><span class="h-px w-6 bg-outline-variant"></span><span>Proposal</span><template x-if="project?.code"><span class="font-data-tabular normal-case tracking-normal text-primary" x-text="project.code"></span></template></div>
+
+        <div class="mt-space-sm flex flex-col justify-between gap-space-md md:flex-row md:items-end">
             <div>
-                <div class="mb-1 flex items-center gap-space-xs font-label-sm text-label-sm text-outline">
-                    <a href="{{ route('student.dashboard') }}" class="hover:text-primary">Dashboard</a>
-                    <span class="material-symbols-outlined text-[14px]">chevron_right</span>
-                    <span class="font-semibold text-on-surface">Proposal</span>
-                </div>
-                <h1 class="font-headline-lg text-headline-lg tracking-tight text-on-surface">Project Proposal</h1>
-                <p class="mt-0.5 font-body-md text-body-md text-secondary">Team <strong class="text-on-surface">{{ $team->alias }}</strong><template x-if="project?.code"><span> · <span class="font-data-tabular text-data-tabular font-bold text-primary" x-text="project.code"></span></span></template></p>
+                <h1 class="font-heading text-[28px] font-semibold leading-[1.2] tracking-tight text-on-surface">Project Proposal</h1>
+                <p class="mt-space-xs max-w-2xl font-body-md text-body-md text-secondary">What your team will build, for whom, and how. Save as often as you like; the Project Manager submits when it is ready.</p>
             </div>
-            <span x-show="project" x-cloak class="self-start rounded-full px-3 py-1 font-label-md text-label-md font-semibold" :class="project?.status === 'draft' ? 'bg-secondary-container text-on-secondary-container' : 'bg-primary-fixed text-on-primary-fixed'" x-text="project?.statusLabel"></span>
+            <ol x-show="project" x-cloak class="flex items-center gap-space-sm font-label-md text-label-md" aria-label="Proposal stage">
+                <template x-for="(label, i) in ['Draft', 'Submitted', 'Approved']" :key="label">
+                    <li class="flex items-center gap-space-xs"><span class="h-2 w-2 rounded-full" :class="i < stage() ? 'bg-primary' : (i === stage() ? (project?.status === 'revision_requested' ? 'bg-amber-500' : 'bg-primary ring-4 ring-primary/20') : 'bg-outline-variant')"></span><span :class="i === stage() ? 'font-semibold text-on-surface' : 'text-outline'" x-text="i === 1 && project?.status === 'revision_requested' ? 'Sent back' : label"></span><span x-show="i < 2" class="mx-1 h-px w-6 bg-outline-variant"></span></li>
+                </template>
+            </ol>
         </div>
 
-        <div x-show="status" x-cloak class="rounded-lg bg-secondary-container px-space-md py-space-sm font-body-md text-body-md text-on-secondary-container" x-text="status"></div>
-        <div x-show="error" x-cloak role="alert" class="rounded-lg bg-error-container px-space-md py-space-sm font-body-md text-body-md text-on-error-container" x-text="error"></div>
-        @if ($errors->any())<div role="alert" class="rounded-lg bg-error-container px-space-md py-space-sm font-body-md text-body-md text-on-error-container">@foreach ($errors->all() as $e)<p>{{ $e }}</p>@endforeach</div>@endif
+        <div x-show="status" x-cloak class="mt-space-lg rounded-lg bg-secondary-container px-space-md py-space-sm font-body-md text-body-md text-on-secondary-container" x-text="status"></div>
+        <div x-show="error" x-cloak role="alert" class="mt-space-lg rounded-lg bg-error-container px-space-md py-space-sm font-body-md text-body-md text-on-error-container" x-text="error"></div>
+        @if ($errors->any())<div role="alert" class="mt-space-lg rounded-lg bg-error-container px-space-md py-space-sm font-body-md text-body-md text-on-error-container">@foreach ($errors->all() as $e)<p>{{ $e }}</p>@endforeach</div>@endif
 
-        <div x-show="project?.status === 'revision_requested' && project?.reviewNote" x-cloak class="rounded-xl bg-rose-50 p-space-md ring-1 ring-rose-200">
-            <h2 class="font-label-md text-label-md font-semibold text-rose-900">Your adviser asked for revisions</h2>
-            <p class="mt-1 whitespace-pre-line font-body-md text-body-md text-rose-900" x-text="project.reviewNote"></p>
-            <p class="mt-1 font-body-sm text-body-sm text-rose-800">Edit the proposal, save it and submit it again.</p>
+        <div x-show="project?.status === 'revision_requested' && project?.reviewNote" x-cloak class="mt-space-lg rounded-xl bg-amber-50 p-space-md ring-1 ring-amber-200 dark:bg-amber-950/30 dark:ring-amber-800">
+            <div class="flex items-start gap-space-sm"><span class="material-symbols-outlined mt-0.5 text-[20px] text-amber-700">rate_review</span>
+                <div><h2 class="font-label-md text-label-md font-semibold text-amber-900">Your adviser asked for revisions</h2>
+                    <p class="mt-1 whitespace-pre-line font-body-md text-body-md text-amber-900/90" x-text="project.reviewNote"></p>
+                    <p class="mt-1 font-body-sm text-body-sm text-amber-800">Edit the proposal, save it and submit it again.</p></div></div>
         </div>
-        <div x-show="project?.status === 'approved_by_adviser'" x-cloak class="flex items-start gap-space-sm rounded-lg bg-emerald-50 px-space-md py-space-sm font-body-md text-body-md text-emerald-900 ring-1 ring-emerald-200"><span class="material-symbols-outlined text-[20px]">check_circle</span><span>Your adviser approved this proposal.</span></div>
+        <div x-show="project?.status === 'approved_by_adviser'" x-cloak class="mt-space-lg flex items-start gap-space-sm rounded-xl bg-emerald-50 p-space-md font-body-md text-body-md text-emerald-900 ring-1 ring-emerald-200"><span class="material-symbols-outlined mt-0.5 text-[20px] text-emerald-700">verified</span><span>Your adviser approved this proposal. It is locked now.</span></div>
+        <div x-show="project && ! editable && project?.status === 'proposed'" x-cloak class="mt-space-lg flex items-start gap-space-sm rounded-xl bg-surface-container p-space-md font-body-md text-body-md text-on-surface-variant"><span class="material-symbols-outlined mt-0.5 text-[20px]">hourglass_top</span><span>Submitted <span x-text="submittedOn()"></span>. Your adviser is reviewing it, so it can't be edited right now.</span></div>
 
-        <div x-show="project && ! editable && project?.status === 'proposed'" x-cloak class="flex items-start gap-space-sm rounded-lg bg-surface-container px-space-md py-space-sm font-body-md text-body-md text-on-surface-variant"><span class="material-symbols-outlined text-[20px] text-primary">lock</span><span x-text="'This proposal was submitted on ' + submittedOn() + ' and is read-only while your adviser reviews it.'"></span></div>
-
-        <div x-show="project" x-cloak class="grid grid-cols-1 items-start gap-space-lg lg:grid-cols-12">
-            <form @submit.prevent="save()" class="space-y-space-md rounded-xl bg-surface-container-lowest p-space-lg shadow-sm lg:col-span-8">
-                <fieldset :disabled="! editable" class="space-y-space-md">
-                    <div>
-                        <label for="title" class="font-label-md text-[13px] font-medium text-on-surface">Project title</label>
-                        <input id="title" x-model="form.title" maxlength="255" class="mt-1 w-full rounded-lg border-0 bg-surface-container-low px-space-sm py-space-sm font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-70">
+        <div x-show="project" x-cloak class="mt-space-lg grid grid-cols-1 items-start gap-x-space-xl lg:grid-cols-12">
+            <form @submit.prevent="save()" class="lg:col-span-9">
+                <fieldset :disabled="! editable">
+                <section class="grid grid-cols-1 gap-space-md border-t border-outline-variant/40 py-space-lg md:grid-cols-12">
+                    <div class="md:col-span-4">
+                        <div class="font-data-tabular text-data-tabular text-outline">01</div>
+                        <h2 class="font-heading text-[18px] font-semibold text-on-surface">Title and category</h2>
+                        <p class="mt-1 font-body-sm text-body-sm text-secondary">A short, specific name and the kind of system it is.</p>
                     </div>
-                    <div>
-                        <label for="category" class="font-label-md text-[13px] font-medium text-on-surface">Category</label>
-                        <select id="category" x-model="form.category" class="mt-1 w-full rounded-lg border-0 bg-surface-container-low px-space-sm py-space-sm font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-70">
-                            <option value="">Choose a category</option>
-                            <template x-for="c in categories" :key="c.value"><option :value="c.value" :selected="c.value === form.category" x-text="c.label"></option></template>
-                        </select>
-                    </div>
-                    <template x-for="f in [['scope', 'Scope of the study', 4, 'What the project covers.'], ['limitations', 'Limitations of the study', 4, 'What it does not cover.'], ['plan', 'Design and development plan', 6, 'Program, software and hardware specifications, and how you will build it.']]" :key="f[0]">
+                    <div class="space-y-space-md md:col-span-8">
                         <div>
-                            <label :for="f[0]" class="font-label-md text-[13px] font-medium text-on-surface" x-text="f[1]"></label>
-                            <div class="rich-field mt-1" :id="f[0]" x-init="rich($el, f[0], f[3])" wire:ignore></div>
-                            <p class="mt-1 font-body-sm text-body-sm text-outline" x-text="f[3]"></p>
+                            <label for="title" class="font-label-md text-[13px] font-medium text-on-surface">Project title</label>
+                            <input id="title" x-model="form.title" maxlength="255" class="mt-1 w-full rounded-lg border-0 bg-surface-container-low px-space-sm py-space-sm font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-70">
                         </div>
-                    </template>
-                    <div>
-                        <label for="adviser_id" class="font-label-md text-[13px] font-medium text-on-surface">Adviser</label>
-                        <select id="adviser_id" x-model="form.adviserId" class="mt-1 w-full rounded-lg border-0 bg-surface-container-low px-space-sm py-space-sm font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-70">
-                            <option value="">Choose an adviser</option>
-                            <template x-for="f in faculty" :key="f.id"><option :value="f.id" :selected="f.id === form.adviserId" x-text="f.name"></option></template>
-                        </select>
-                        <p x-show="faculty.length === 0" class="mt-1 font-body-sm text-body-sm text-amber-700">No faculty accounts exist yet. Ask your coordinator.</p>
+                        <div>
+                            <label for="category" class="font-label-md text-[13px] font-medium text-on-surface">Category</label>
+                            <select id="category" x-model="form.category" class="mt-1 w-full rounded-lg border-0 bg-surface-container-low px-space-sm py-space-sm font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-70">
+                                <option value="">Choose a category</option>
+                                <template x-for="c in categories" :key="c.value"><option :value="c.value" :selected="c.value === form.category" x-text="c.label"></option></template>
+                            </select>
+                        </div>
                     </div>
+                </section>
+
+                <section class="grid grid-cols-1 gap-space-md border-t border-outline-variant/40 py-space-lg md:grid-cols-12">
+                    <div class="md:col-span-4">
+                        <div class="font-data-tabular text-data-tabular text-outline">02</div>
+                        <h2 class="font-heading text-[18px] font-semibold text-on-surface">Scope of the study</h2>
+                        <p class="mt-1 font-body-sm text-body-sm text-secondary">What the project covers: users, features and the place it is used.</p>
+                    </div>
+                    <div class="space-y-space-md md:col-span-8">
+                        <div>
+                            <label for="scope" class="font-label-md text-[13px] font-medium text-on-surface">Scope</label>
+                            <div class="rich-field mt-1" id="scope" x-init="rich($el, 'scope', 'What the project covers.')" wire:ignore></div>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="grid grid-cols-1 gap-space-md border-t border-outline-variant/40 py-space-lg md:grid-cols-12">
+                    <div class="md:col-span-4">
+                        <div class="font-data-tabular text-data-tabular text-outline">03</div>
+                        <h2 class="font-heading text-[18px] font-semibold text-on-surface">Limitations</h2>
+                        <p class="mt-1 font-body-sm text-body-sm text-secondary">What it does not cover, so nobody expects it.</p>
+                    </div>
+                    <div class="space-y-space-md md:col-span-8">
+                        <div>
+                            <label for="limitations" class="font-label-md text-[13px] font-medium text-on-surface">Limitations</label>
+                            <div class="rich-field mt-1" id="limitations" x-init="rich($el, 'limitations', 'What it does not cover.')" wire:ignore></div>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="grid grid-cols-1 gap-space-md border-t border-outline-variant/40 py-space-lg md:grid-cols-12">
+                    <div class="md:col-span-4">
+                        <div class="font-data-tabular text-data-tabular text-outline">04</div>
+                        <h2 class="font-heading text-[18px] font-semibold text-on-surface">Design and development plan</h2>
+                        <p class="mt-1 font-body-sm text-body-sm text-secondary">Program, software and hardware requirements, and how the team will build it.</p>
+                    </div>
+                    <div class="space-y-space-md md:col-span-8">
+                        <div>
+                            <label for="plan" class="font-label-md text-[13px] font-medium text-on-surface">Plan</label>
+                            <div class="rich-field mt-1" id="plan" x-init="rich($el, 'plan', 'Program, software and hardware requirements, and how the team will build it.')" wire:ignore></div>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="grid grid-cols-1 gap-space-md border-t border-outline-variant/40 py-space-lg md:grid-cols-12">
+                    <div class="md:col-span-4">
+                        <div class="font-data-tabular text-data-tabular text-outline">05</div>
+                        <h2 class="font-heading text-[18px] font-semibold text-on-surface">Adviser</h2>
+                        <p class="mt-1 font-body-sm text-body-sm text-secondary">The faculty member who guides the team and reviews this proposal.</p>
+                    </div>
+                    <div class="space-y-space-md md:col-span-8">
+                        <div>
+                            <label for="adviser_id" class="font-label-md text-[13px] font-medium text-on-surface">Adviser</label>
+                            <select id="adviser_id" x-model="form.adviserId" class="mt-1 w-full rounded-lg border-0 bg-surface-container-low px-space-sm py-space-sm font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-70">
+                                <option value="">Choose an adviser</option>
+                                <template x-for="f in faculty" :key="f.id"><option :value="f.id" :selected="f.id === form.adviserId" x-text="f.name"></option></template>
+                            </select>
+                            <p x-show="faculty.length === 0" class="mt-1 font-body-sm text-body-sm text-amber-700">No faculty accounts exist yet. Ask your coordinator.</p>
+                        </div>
+                    </div>
+                </section>
+
                 </fieldset>
-                <div x-show="editable" class="flex justify-end"><button :disabled="busy" class="rounded-lg bg-surface-container px-space-lg py-space-sm font-label-md text-label-md font-medium text-on-surface transition-colors hover:bg-surface-container-high disabled:opacity-60">Save draft</button></div>
+                <div x-show="editable" class="border-t border-outline-variant/40 pt-space-lg lg:hidden"><button :disabled="busy" class="rounded-lg bg-surface-container px-space-lg py-space-sm font-label-md text-label-md font-medium text-on-surface hover:bg-surface-container-high disabled:opacity-60">Save draft</button></div>
             </form>
 
-            <div class="space-y-space-lg lg:col-span-4">
-                <div class="space-y-space-sm rounded-xl bg-surface-container-lowest p-space-lg shadow-sm">
-                    <h2 class="font-title-md text-title-md text-on-surface">Before you submit</h2>
-                    <ul class="space-y-space-xs">
+            {{-- Sticky rail: how complete it is, and the two actions --}}
+            <aside class="lg:sticky lg:top-24 lg:col-span-3 lg:self-start">
+                <div class="border-t border-outline-variant/40 pt-space-lg lg:border-t-0 lg:pt-0">
+                    <div class="flex items-baseline justify-between"><h2 class="font-heading text-[15px] font-semibold text-on-surface">Progress</h2><span class="font-data-tabular text-data-tabular text-secondary" x-text="filled() + ' / 6'"></span></div>
+                    <div class="mt-space-xs flex gap-[3px]" aria-hidden="true"><template x-for="i in 6" :key="i"><span class="h-1.5 flex-1 rounded-full" :class="i <= filled() ? 'bg-primary' : 'bg-surface-container-high'"></span></template></div>
+                    <p class="mt-1 font-body-sm text-body-sm text-outline">Sections filled in as you type.</p>
+
+                    <h2 class="mt-space-lg font-heading text-[15px] font-semibold text-on-surface">Before you submit</h2>
+                    <ul class="mt-space-xs space-y-space-xs">
                         <template x-for="c in checks()" :key="c.label">
-                            <li class="flex items-center gap-space-sm font-body-md text-body-md"><span class="material-symbols-outlined text-[20px]" :class="c.ok ? 'text-primary' : 'text-outline'" x-text="c.ok ? 'check_circle' : 'radio_button_unchecked'"></span><span :class="c.ok ? 'text-on-surface' : 'text-secondary'" x-text="c.label"></span></li>
+                            <li class="flex items-start gap-space-sm font-body-sm text-body-sm"><span class="material-symbols-outlined mt-px text-[18px]" :class="c.ok ? 'text-primary' : 'text-outline'" x-text="c.ok ? 'check_circle' : 'radio_button_unchecked'"></span><span :class="c.ok ? 'text-on-surface' : 'text-secondary'" x-text="c.label"></span></li>
                         </template>
                     </ul>
-                    <p class="font-body-sm text-body-sm text-outline">Save your draft first: the checks read what is saved.</p>
-                    <div x-show="project?.canSubmit" class="pt-space-xs"><button type="button" @click="submit()" :disabled="busy || ! checks().every(c => c.ok)" class="w-full rounded-lg bg-primary-container px-space-md py-space-sm font-label-md text-label-md font-semibold text-on-primary shadow-sm transition-colors hover:bg-primary disabled:cursor-not-allowed disabled:opacity-50">Submit proposal</button></div>
-                    <p x-show="editable && ! project?.canSubmit" class="rounded-lg bg-surface-container-low px-space-sm py-space-xs font-body-sm text-body-sm text-on-surface-variant">Only your team's Project Manager can submit.</p>
-                </div>
+                    <p class="mt-space-xs font-body-sm text-body-sm text-outline">Save your draft first: the checks read what is saved.</p>
 
-                <div class="space-y-space-sm rounded-xl bg-surface-container-lowest p-space-lg shadow-sm">
-                    <h2 class="font-title-md text-title-md text-on-surface">Team</h2>
-                    <ul class="space-y-1.5">
-                        <template x-for="m in team?.members ?? []" :key="m.id"><li class="flex items-center justify-between font-body-sm text-body-sm"><span class="text-on-surface" x-text="m.user.name"></span><span class="text-secondary" x-text="m.roleLabel"></span></li></template>
+                    <div x-show="editable" class="mt-space-md hidden lg:block"><button type="button" @click="save()" :disabled="busy" class="w-full rounded-lg bg-surface-container px-space-md py-space-sm font-label-md text-label-md font-medium text-on-surface transition-colors hover:bg-surface-container-high disabled:opacity-60">Save draft</button></div>
+                    <div x-show="project?.canSubmit" class="mt-space-xs"><button type="button" @click="submit()" :disabled="busy || ! checks().every(c => c.ok)" class="w-full rounded-lg bg-on-surface px-space-md py-space-sm font-label-md text-label-md font-medium text-surface transition-opacity hover:opacity-90 disabled:opacity-50" x-text="project?.status === 'revision_requested' ? 'Submit again' : 'Submit proposal'"></button></div>
+                    <p x-show="editable && ! project?.canSubmit" class="mt-space-xs font-body-sm text-body-sm text-on-surface-variant">Only your team's Project Manager can submit.</p>
+
+                    <h2 class="mt-space-lg font-heading text-[15px] font-semibold text-on-surface">Team</h2>
+                    <ul class="mt-space-xs space-y-1.5">
+                        <template x-for="m in team?.members ?? []" :key="m.id"><li class="flex items-center justify-between gap-space-sm font-body-sm text-body-sm"><span class="truncate text-on-surface" x-text="m.user.name"></span><span class="shrink-0 text-secondary" x-text="m.roleLabel"></span></li></template>
                     </ul>
                 </div>
-            </div>
+            </aside>
         </div>
     </div>
 
@@ -91,6 +152,8 @@
             return {
                 project: null, team: null, faculty: [], categories: [], busy: false, status: '', error: '', editors: {},
                 form: { title: '', category: '', scope: '', limitations: '', plan: '', adviserId: '' },
+                stage() { return { draft: 0, proposed: 1, revision_requested: 1, approved_by_adviser: 2 }[this.project?.status] ?? 0; },
+                filled() { const f = this.form; return [f.title, f.category, f.scope, f.limitations, f.plan, f.adviserId].filter((v) => String(v ?? '').trim() !== '').length; },
                 get editable() { return !! this.project?.canEdit; },
                 async load() {
                     try {
@@ -105,7 +168,10 @@
                 },
                 // The rich editor (BlockNote) keeps its text as Markdown in this.form.
                 async rich(el, field, placeholder) {
-                    this.editors[field] = await academyEditor(el, { value: this.form[field], editable: this.editable, placeholder, onChange: (v) => this.form[field] = v });
+                    const editor = await academyEditor(el, { value: this.form[field], editable: this.editable, placeholder, onChange: (v) => this.form[field] = v });
+                    this.editors[field] = editor;
+                    // The saved text may have arrived while the editor was still loading: give it the current value now.
+                    editor.update({ value: this.form[field], editable: this.editable });
                 },
                 syncEditors() {
                     for (const [field, editor] of Object.entries(this.editors)) editor.update({ value: this.form[field], editable: this.editable });

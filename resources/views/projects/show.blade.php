@@ -166,5 +166,19 @@
                 </section>
             </aside>
         </div>
+
+        @if ($diagrams->isNotEmpty())
+            <section class="mt-space-xl" aria-label="Diagrams">
+                <div class="flex items-baseline justify-between"><h2 class="font-headline-sm text-headline-sm text-on-surface">Diagrams</h2><a href="{{ route('diagrams.index', ['team' => $team->id]) }}" class="font-label-md text-label-md font-semibold text-primary hover:underline">Open full size</a></div>
+                <div class="mt-space-sm grid grid-cols-1 gap-space-md lg:grid-cols-2">
+                    @foreach ($diagrams as $d)
+                        <figure x-data="{ svg: '', problem: '' }" x-init="academyDiagram(@js($d->source)).then(s => svg = s).catch(e => problem = e.message)" class="rounded-xl bg-surface-container-lowest p-space-md ring-1 ring-outline-variant/40">
+                            <figcaption class="font-label-md text-label-md font-semibold text-on-surface">{{ $d->title }} <span class="font-body-sm text-body-sm font-normal text-outline">· edited by {{ $d->editor->name }}, {{ $d->updated_at->diffForHumans() }}</span></figcaption>
+                            <div class="mt-space-sm overflow-auto [&_svg]:mx-auto [&_svg]:h-auto [&_svg]:max-w-full"><div x-show="svg" x-html="svg"></div><p x-show="problem" x-cloak x-text="problem" class="font-body-sm text-body-sm text-rose-600"></p></div>
+                        </figure>
+                    @endforeach
+                </div>
+            </section>
+        @endif
     </div>
 </x-app-layout>

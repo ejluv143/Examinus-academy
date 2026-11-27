@@ -32,6 +32,9 @@ type Query {
     "The deliverable catalogue D1 to D19 with the team's uploaded versions."
     deliverables: [Deliverable!]! @guard @field(resolver: "App\\GraphQL\\StudentApi@deliverables")
 
+    "The team's diagrams (Mermaid text), newest edit first within title order."
+    diagrams: [Diagram!]! @guard @field(resolver: "App\\GraphQL\\StudentApi@diagrams")
+
     "The student's own journal entries and the weeks that can still be written."
     journal: Journal! @guard @field(resolver: "App\\GraphQL\\StudentApi@journal")
 
@@ -69,6 +72,11 @@ type Mutation {
     "Write or edit the journal entry for a week. Any date in the week works."
     saveJournal(weekOf: Date!, body: String! @rules(apply: ["min:10", "max:5000"]), hours: Float! @rules(apply: ["numeric", "min:0", "max:80"])): JournalEntry!
         @guard @field(resolver: "App\\GraphQL\\StudentApi@saveJournal")
+
+    "Create (no id) or change a team diagram. Any team member can. Send `source` (Mermaid text) for a text diagram, or `graph` (JSON of boxes and arrows) for a visual one."
+    saveDiagram(id: ID, title: String! @rules(apply: ["max:80"]), source: String @rules(apply: ["max:20000"]), graph: String @rules(apply: ["max:200000"])): Diagram!
+        @guard @field(resolver: "App\\GraphQL\\StudentApi@saveDiagram")
+    deleteDiagram(id: ID!): Boolean! @guard @field(resolver: "App\\GraphQL\\StudentApi@deleteDiagram")
 
     sendMessage(conversationId: ID!, body: String! @rules(apply: ["max:2000"])): ChatMessage!
         @guard @field(resolver: "App\\GraphQL\\ChatApi@send")
@@ -174,6 +182,18 @@ type Journal {
     entries: [JournalEntry!]!
     "Mondays of the weeks that can be written, newest first."
     weeks: [Date!]!
+}
+
+type Diagram {
+    id: ID!
+    title: String!
+    "Mermaid text. It is drawn in the browser, never run on the server."
+    source: String!
+    "JSON of boxes and arrows for a visual diagram; null for a text diagram."
+    graph: String
+    updatedBy: String!
+    "ISO 8601 with timezone."
+    updatedAt: String!
 }
 
 type JournalEntry {

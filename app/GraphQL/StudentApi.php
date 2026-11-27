@@ -7,12 +7,14 @@ use App\Enums\ProjectCategory;
 use App\Enums\TeamRole;
 use App\Enums\UserRole;
 use App\Exceptions\RuleViolation;
+use App\Models\Diagram;
 use App\Models\DocumentVersion;
 use App\Models\Journal;
 use App\Models\Project;
 use App\Models\Team;
 use App\Models\Term;
 use App\Models\User;
+use App\Services\DiagramService;
 use App\Services\JournalService;
 use App\Services\ProjectService;
 use App\Services\SubmissionService;
@@ -30,6 +32,7 @@ class StudentApi
         private ProjectService $projects,
         private SubmissionService $submissions,
         private JournalService $journals,
+        private DiagramService $diagrams,
     ) {}
 
     public function me($root, array $args): array
@@ -179,6 +182,40 @@ class StudentApi
         return $this->presentEntry($this->run(fn () => $this->journals->save($member, $args['weekOf'], $args['body'], (float) $args['hours'], $user)));
     }
 
+    public function diagrams(): array
+    {
+        $team = $this->myTeam($this->student());
+
+        return $team ? $team->diagrams()->with('editor')->get()->map(fn (Diagram $d) => $this->presentDiagram($d))->all() : [];
+    }
+
+    public function saveDiagram($root, array $args): array
+    {
+        $user = $this->student();
+        $team = $this->myTeam($user) ?? throw new Error('Create or join a team first.');
+
+        return $this->presentDiagram($this->run(fn () => $this->diagrams->save($team, $user, isset($args['id']) ? (int) $args['id'] : null, $args['title'], $args['source'] ?? null, $this->graphArg($args['graph'] ?? null))));
+    }
+
+    private function graphArg(?string $json): ?array
+    {
+        if ($json === null || trim($json) === '') {
+            return null;
+        }
+        $graph = json_decode($json, true);
+
+        return is_array($graph) ? $graph : throw new Error('The drawing could not be read.');
+    }
+
+    public function deleteDiagram($root, array $args): bool
+    {
+        $user = $this->student();
+        $team = $this->myTeam($user) ?? throw new Error('Create or join a team first.');
+        $this->run(fn () => $this->diagrams->delete($team, $user, (int) $args['id']));
+
+        return true;
+    }
+
     // ---- helpers --------------------------------------------------------------------------------
 
     private function user(): User
@@ -277,6 +314,13 @@ class StudentApi
             'note' => $v->note, 'uploadedBy' => $v->uploader->name, 'createdAt' => $v->created_at,
             'downloadUrl' => route('student.submissions.download', $v),
         ];
+    }
+
+    private function presentDiagram(Diagram $d): array
+    {
+        $d->loadMissing('editor');
+
+        return ['id' => $d->id, 'title' => $d->title, 'source' => $d->source, 'graph' => $d->graph ? json_encode($d->graph) : null, 'updatedBy' => $d->editor->name, 'updatedAt' => $d->updated_at->toIso8601String()];
     }
 
     private function presentEntry(Journal $j): array
