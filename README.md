@@ -142,6 +142,14 @@ Then open:
 
 Students are sent to their own dashboard after sign-in. Staff screens answer a student with 403, and the student area answers staff with 403.
 
+On a new server, create the first staff account with the `academy:user` command. The role is `coordinator`, `admin` or `faculty`. The password is asked for at a prompt by default, so it stays out of shell history:
+
+```bash
+php artisan academy:user coordinator@school.edu.ph "Head Coordinator" coordinator
+```
+
+Pass `--password=` only in scripts that already keep the secret safe.
+
 The local seeder (`php artisan db:seed`) creates a current term and five accounts: a coordinator (`dev@example.test`), a demo student (`student@example.test`) and three faculty (`faculty1@example.test` to `faculty3@example.test`). They share one password, set by `DEV_ACCOUNT_PASSWORD` in `.env` and defaulting to the value in `database/seeders/DatabaseSeeder.php`. The seeder does nothing outside the `local` and `testing` environments.
 
 In production create the first term by hand. New teams are created in the **current** term:
@@ -368,6 +376,8 @@ Production is the school's cPanel server. The plan, in short:
 2. Upload `examinus-academy/` one level above `public_html`, and `public_html/` into it.
 3. Create `.env` for the cPanel database and mail account, run `php artisan migrate --force`, and cache config and routes.
 4. Add the one-minute cron: `* * * * * php /path/to/artisan schedule:run`.
+
+The repository also ships a container build for Render, with a `render.yaml` blueprint, `Dockerfile.render`, and `docker/render/` (Apache, entrypoint and PHP settings). It runs against a managed MariaDB or MySQL database such as Aiven. The steps are in [`docs/deploy-render.md`](docs/deploy-render.md). `TRUSTED_PROXIES` is set so HTTPS and redirects work behind Render's load balancer. `ACADEMY_MCP_ENABLED` turns the AI connector section on or off in settings.
 
 A step-by-step runbook is tracked as [#10](https://github.com/ejluv143/Examinus-academy/issues/10). Nothing is deployed yet, and the cPanel details are provisional until school IT answers.
 
