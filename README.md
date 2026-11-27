@@ -204,6 +204,8 @@ Students and faculty exchange messages at `/messages`.
 
 Account details and password are at `/profile`. The theme and active sessions are at `/settings`. The page has two columns with a section list. Each theme option shows a preview. Faculty also see the AI assistant and connector sections there.
 
+Sign-in and register pages use the same form fields and buttons as the rest of the app.
+
 Faculty can connect their own AI account under settings to draft revision comments from an uploaded PDF. The assistant only suggests comments. The reviewer reads, edits and posts each one. Keys are stored encrypted, and the PDF text is read with smalot/pdfparser, which `composer install` adds.
 
 Faculty can also create a personal connector token under settings and use it from Claude, Gemini CLI or Codex. The connector is a local stdio server (`routes/ai.php`). It shows only what that user can already see. Tokens are shown once and stored hashed. Revoke a token there when a device is no longer used.
