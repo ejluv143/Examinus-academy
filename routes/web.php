@@ -1,8 +1,22 @@
 <?php
 
+use App\Http\Controllers\AccountController;
+use App\Http\Controllers\Adviser;
+use App\Http\Controllers\ChatController;
+use App\Http\Controllers\Coordinator\AdviserController;
+use App\Http\Controllers\Coordinator\ApprovalController;
+use App\Http\Controllers\Coordinator\CriteriaController;
+use App\Http\Controllers\Coordinator\PanelController;
+use App\Http\Controllers\Coordinator\ReportController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DefenseScheduleController;
+use App\Http\Controllers\DocumentReviewController;
+use App\Http\Controllers\EvaluationController;
+use App\Http\Controllers\ProjectRegistryController;
 use App\Http\Controllers\Student\DashboardController as StudentDashboardController;
+use App\Http\Controllers\Student\JournalController;
 use App\Http\Controllers\Student\ProjectController;
+use App\Http\Controllers\Student\SubmissionController;
 use App\Http\Controllers\Student\TeamController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -14,60 +28,94 @@ Route::get('dashboard', DashboardController::class)
     ->middleware(['auth', 'verified'])
     ->name('dashboard');
 
+// Chat: students and advisers
+Route::middleware(['auth', 'verified', 'role:student,faculty'])->prefix('messages')->name('chat.')->group(function () {
+    Route::get('/', [ChatController::class, 'index'])->name('index');
+});
+
 // Student area
 Route::middleware(['auth', 'verified', 'role:student'])->prefix('student')->name('student.')->group(function () {
     Route::get('/', StudentDashboardController::class)->name('dashboard');
 
     Route::get('team', [TeamController::class, 'show'])->name('team.show');
-    Route::post('team', [TeamController::class, 'store'])->name('team.store');
-    Route::post('team/join', [TeamController::class, 'join'])->name('team.join');
-    Route::patch('team/role', [TeamController::class, 'role'])->name('team.role');
-    Route::delete('team/membership', [TeamController::class, 'leave'])->name('team.leave');
 
     Route::get('proposal', [ProjectController::class, 'show'])->name('project.show');
-    Route::put('proposal', [ProjectController::class, 'update'])->name('project.update');
-    Route::post('proposal/submit', [ProjectController::class, 'submit'])->name('project.submit');
+
+    Route::get('journal', [JournalController::class, 'index'])->name('journal.index');
+
+    Route::get('submissions', [SubmissionController::class, 'index'])->name('submissions.index');
+    Route::get('submissions/files/{version}', [SubmissionController::class, 'download'])->name('submissions.download');
 });
 
-Route::view('projects', 'projects.index')
-    ->middleware(['auth', 'verified', 'role:faculty,coordinator,admin'])
-    ->name('projects.index');
+Route::middleware(['auth', 'verified', 'role:faculty,coordinator,admin'])->prefix('projects')->name('projects.')->group(function () {
+    Route::get('/', [ProjectRegistryController::class, 'index'])->name('index');
+    Route::get('files/{version}', [ProjectRegistryController::class, 'download'])->name('download');
+    Route::get('{team}', [ProjectRegistryController::class, 'show'])->name('show');
+    Route::post('{team}/decision', [ProjectRegistryController::class, 'decide'])->middleware('role:faculty')->name('decide');
+});
 
-Route::view('my-capstone', 'capstone.show')
-    ->middleware(['auth', 'verified', 'role:faculty,coordinator,admin'])
-    ->name('capstone.show');
-
-Route::view('submissions', 'submissions.index')
-    ->middleware(['auth', 'verified', 'role:faculty,coordinator,admin'])
-    ->name('submissions.index');
-
-Route::view('panel-assignments', 'panels.index')
-    ->middleware(['auth', 'verified', 'role:faculty,coordinator,admin'])
-    ->name('panels.index');
-
-Route::view('defense-schedules', 'schedule.index')
+Route::get('defense-schedules', DefenseScheduleController::class)
     ->middleware(['auth', 'verified', 'role:faculty,coordinator,admin'])
     ->name('schedule.index');
 
-Route::view('evaluations', 'evaluations.index')
-    ->middleware(['auth', 'verified', 'role:faculty,coordinator,admin'])
-    ->name('evaluations.index');
+Route::middleware(['auth', 'verified', 'role:faculty,coordinator,admin'])->prefix('evaluations')->name('evaluations.')->group(function () {
+    Route::get('/', [EvaluationController::class, 'index'])->name('index');
+    Route::get('{defense}', [EvaluationController::class, 'show'])->name('show');
+    Route::post('{defense}/scores', [EvaluationController::class, 'save'])->name('save');
+    Route::post('{defense}/verdict', [EvaluationController::class, 'issue'])->name('issue');
+    Route::post('{defense}/findings', [EvaluationController::class, 'addFinding'])->name('findings.add');
+    Route::post('findings/{finding}/verify', [EvaluationController::class, 'verifyFinding'])->name('findings.verify');
+});
 
-Route::view('approvals', 'approvals.index')
-    ->middleware(['auth', 'verified', 'role:faculty,coordinator,admin'])
-    ->name('approvals.index');
+Route::middleware(['auth', 'verified', 'role:faculty,coordinator,admin'])->prefix('document-reviews')->name('reviews.')->group(function () {
+    Route::get('/', [DocumentReviewController::class, 'index'])->name('index');
+    Route::post('comments/{comment}/reply', [DocumentReviewController::class, 'reply'])->name('reply');
+    Route::post('comments/{comment}/resolve', [DocumentReviewController::class, 'resolve'])->name('resolve');
+    Route::get('{version}/file', [DocumentReviewController::class, 'file'])->name('file');
+    Route::post('{version}/comments', [DocumentReviewController::class, 'comment'])->name('comment');
+    Route::get('{version}', [DocumentReviewController::class, 'show'])->name('show');
+});
 
-Route::view('document-reviews', 'reviews.show')
-    ->middleware(['auth', 'verified', 'role:faculty,coordinator,admin'])
-    ->name('reviews.show');
+// The adviser's own pages
+Route::middleware(['auth', 'verified', 'role:faculty'])->group(function () {
+    Route::get('consultations', [Adviser\ConsultationController::class, 'index'])->name('consultations.index');
+    Route::post('consultations/{team}', [Adviser\ConsultationController::class, 'store'])->name('consultations.store');
+    Route::get('journals', [Adviser\JournalController::class, 'index'])->name('journals.index');
+    Route::post('journals/{journal}/acknowledge', [Adviser\JournalController::class, 'acknowledge'])->name('journals.acknowledge');
+});
 
-Route::view('reports', 'reports.index')
-    ->middleware(['auth', 'verified', 'role:faculty,coordinator,admin'])
-    ->name('reports.index');
+Route::middleware(['auth', 'verified', 'role:coordinator,admin'])->group(function () {
+    Route::get('advisers', [AdviserController::class, 'index'])->name('advisers.index');
+    Route::post('advisers/{team}', [AdviserController::class, 'update'])->name('advisers.update');
 
-Route::view('profile', 'profile')
-    ->middleware(['auth'])
-    ->name('profile');
+    Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
+    Route::get('reports/export/{type}', [ReportController::class, 'export'])->name('reports.export');
+
+    Route::get('approvals', [ApprovalController::class, 'index'])->name('approvals.index');
+    Route::get('approvals/{defense}', [ApprovalController::class, 'show'])->name('approvals.show');
+    Route::post('approvals/{defense}/sign', [ApprovalController::class, 'sign'])->name('approvals.sign');
+    Route::post('approvals/{defense}/unsign', [ApprovalController::class, 'unsign'])->name('approvals.unsign');
+    Route::post('approvals/{defense}/complete', [ApprovalController::class, 'complete'])->name('approvals.complete');
+
+    Route::get('evaluation-criteria', [CriteriaController::class, 'index'])->name('criteria.index');
+    Route::post('evaluation-criteria', [CriteriaController::class, 'store'])->name('criteria.store');
+    Route::post('evaluation-criteria/defaults', [CriteriaController::class, 'defaults'])->name('criteria.defaults');
+    Route::put('evaluation-criteria/{criterion}', [CriteriaController::class, 'update'])->name('criteria.update');
+    Route::delete('evaluation-criteria/{criterion}', [CriteriaController::class, 'destroy'])->name('criteria.destroy');
+    Route::post('evaluation-criteria/{criterion}/move', [CriteriaController::class, 'move'])->name('criteria.move');
+
+    Route::get('panel-assignments', [PanelController::class, 'index'])->name('panels.index');
+    Route::post('panel-assignments', [PanelController::class, 'store'])->name('panels.store');
+    Route::delete('panel-assignments/seats/{seat}', [PanelController::class, 'remove'])->name('panels.remove');
+    Route::get('panel-assignments/{defense}', [PanelController::class, 'show'])->name('panels.show');
+    Route::put('panel-assignments/{defense}', [PanelController::class, 'update'])->name('panels.update');
+    Route::post('panel-assignments/{defense}/assign', [PanelController::class, 'assign'])->name('panels.assign');
+});
+
+Route::middleware(['auth'])->group(function () {
+    Route::get('profile', [AccountController::class, 'profile'])->name('profile');
+    Route::get('settings', [AccountController::class, 'settings'])->name('settings');
+});
 
 require __DIR__.'/auth.php';
 

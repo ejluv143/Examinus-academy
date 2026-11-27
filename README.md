@@ -221,6 +221,7 @@ Tests run on a separate MySQL database, `academy_test`. `tests/TestCase.php` ref
 ```
 app/
   Support/          Markdown rendering and shared helpers
+  GraphQL/          GraphQL resolvers for the student and chat APIs
 app/Enums/          Roles, team roles, project status and categories
 app/Services/       Team and proposal rules
 app/Policies/       Who can see and change a team or a project
@@ -233,7 +234,8 @@ resources/
   views/
     layouts/        App shell
     components/     Sidebar and top bar
-    projects/ reviews/ panels/ schedule/ evaluations/ approvals/ reports/
+    adviser/ chat/ coordinator/ student/ projects/ reviews/ panels/ schedule/ evaluations/ approvals/ reports/
+    settings.blade.php
 routes/web.php
 tests/Feature/      One test file per screen, plus auth
 ```
