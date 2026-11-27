@@ -3,3 +3,12 @@ node_modules
 .git
 storage/logs/*
 .env
+public/build
+public/hot
+storage/framework/cache/*
+storage/framework/sessions/*
+storage/framework/views/*
+tests
+docs
+.github
+bootstrap/cache/*.php

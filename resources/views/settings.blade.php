@@ -5,7 +5,7 @@
     $sections = array_values(array_filter([
         ['key' => 'appearance', 'title' => 'Appearance', 'text' => 'Pick how Examinus Academy looks. It is saved in this browser and applied on every page.'],
         $faculty ? ['key' => 'ai', 'title' => 'AI assistant', 'text' => 'Connect your own AI account to draft revision comments from a manuscript. You always read and post them yourself.'] : null,
-        $faculty ? ['key' => 'connector', 'title' => 'Claude connector', 'text' => 'Let Claude, Gemini CLI or Codex read your teams\' manuscripts and post comments you ask for.'] : null,
+        ($faculty && config('academy.mcp_enabled')) ? ['key' => 'connector', 'title' => 'Claude connector', 'text' => 'Let Claude, Gemini CLI or Codex read your teams\' manuscripts and post comments you ask for.'] : null,
         ['key' => 'password', 'title' => 'Password', 'text' => 'Use a long, unique password that you do not use anywhere else.'],
         ['key' => 'sessions', 'title' => 'Sessions', 'text' => 'Where you are signed in. Log out the other devices if you lost one.'],
         ['key' => 'delete', 'title' => 'Delete account', 'text' => 'Removes your account for good.', 'danger' => true],

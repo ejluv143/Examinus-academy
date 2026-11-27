@@ -1,0 +1,65 @@
+# Render Blueprint: https://render.com/docs/blueprint-spec
+# Needs a MySQL 8 database from outside Render (Render's own databases are Postgres). See docs/deploy-render.md.
+services:
+  - type: web
+    name: examinus-academy
+    runtime: docker
+    dockerfilePath: ./Dockerfile.render
+    # "starter" is needed for the persistent disk below. On "free" the app works but uploaded files are lost on every deploy.
+    plan: starter
+    healthCheckPath: /up
+    disk:
+      name: uploads
+      mountPath: /var/www/html/storage/app
+      sizeGB: 5
+    envVars:
+      - key: APP_NAME
+        value: Examinus Academy
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: "false"
+      - key: APP_KEY            # php artisan key:generate --show   (keep it; changing it logs everyone out and breaks saved AI keys)
+        sync: false
+      - key: APP_URL            # https://<your-service>.onrender.com or your own domain
+        sync: false
+      - key: TRUSTED_PROXIES
+        value: "*"
+      - key: LOG_CHANNEL
+        value: stderr
+      - key: DB_CONNECTION
+        value: mysql
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        value: "3306"
+      - key: DB_DATABASE
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: MYSQL_ATTR_SSL_CA  # hosted MySQL usually requires TLS. With Aiven, delete this line and set DB_SSL_CA_PEM instead.
+        value: /etc/ssl/certs/ca-certificates.crt
+      - key: SESSION_DRIVER
+        value: database
+      - key: CACHE_STORE
+        value: database
+      - key: QUEUE_CONNECTION
+        value: sync
+      - key: ACADEMY_MCP_ENABLED
+        value: "false"
+      - key: ACADEMY_SCHOOL_EMAIL_DOMAIN
+        value: sic.edu.ph
+      - key: MAIL_MAILER
+        value: smtp
+      - key: MAIL_HOST
+        sync: false
+      - key: MAIL_PORT
+        value: "587"
+      - key: MAIL_USERNAME
+        sync: false
+      - key: MAIL_PASSWORD
+        sync: false
+      - key: MAIL_FROM_ADDRESS
+        sync: false

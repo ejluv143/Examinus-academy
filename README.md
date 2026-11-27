@@ -369,6 +369,8 @@ Production is the school's cPanel server. The plan, in short:
 3. Create `.env` for the cPanel database and mail account, run `php artisan migrate --force`, and cache config and routes.
 4. Add the one-minute cron: `* * * * * php /path/to/artisan schedule:run`.
 
+The repository also ships a container build for Render, with a `render.yaml` blueprint, `Dockerfile.render`, and `docker/render/` (Apache, entrypoint and PHP settings). It runs against a managed MariaDB or MySQL database such as Aiven. The steps are in [`docs/deploy-render.md`](docs/deploy-render.md). `TRUSTED_PROXIES` is set so HTTPS and redirects work behind Render's load balancer. `ACADEMY_MCP_ENABLED` turns the AI connector section on or off in settings.
+
 A step-by-step runbook is tracked as [#10](https://github.com/ejluv143/Examinus-academy/issues/10). Nothing is deployed yet, and the cPanel details are provisional until school IT answers.
 
 ## Security and privacy

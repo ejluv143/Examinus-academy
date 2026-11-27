@@ -1,0 +1,41 @@
+# Production image for Render (or any Docker host). Development uses ./Dockerfile instead.
+#   docker build -f Dockerfile.render -t examinus .
+
+# 1) Build the frontend once. public/build is not in git.
+FROM node:22-alpine AS assets
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+RUN npm run build
+
+# 2) The app: Apache + PHP 8.3, code, production packages and the built assets.
+FROM php:8.3-apache
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        git unzip libzip-dev libicu-dev libpng-dev libjpeg-dev libfreetype6-dev libonig-dev \
+    && docker-php-ext-configure gd --with-freetype --with-jpeg \
+    && docker-php-ext-install pdo_mysql mbstring zip intl gd bcmath pcntl opcache \
+    && a2enmod rewrite headers \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY docker/render/php.ini /usr/local/etc/php/conf.d/zz-examinus.ini
+COPY docker/render/apache.conf /etc/apache2/sites-available/000-default.conf
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+
+WORKDIR /var/www/html
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --no-scripts --no-autoloader --prefer-dist --no-interaction
+
+COPY . .
+COPY --from=assets /app/public/build public/build
+RUN composer dump-autoload --optimize --no-dev --no-scripts \
+    && php artisan package:discover --ansi \
+    && mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views storage/logs storage/app/private bootstrap/cache \
+    && chown -R www-data:www-data storage bootstrap/cache
+
+COPY docker/render/entrypoint.sh /usr/local/bin/entrypoint
+RUN chmod +x /usr/local/bin/entrypoint
+
+ENV APP_ENV=production APP_DEBUG=false LOG_CHANNEL=stderr
+EXPOSE 10000
+ENTRYPOINT ["entrypoint"]
