@@ -85,6 +85,7 @@ Registration with a school email, then the student's own dashboard, team and pro
 | Queue and schedule | Database queue and `schedule:run`, driven by a one-minute cron (no daemon, so it fits shared hosting) |
 | Packages | Composer (`composer.lock`) and npm (`package-lock.json`) are committed; install both before running the app |
 | Theme | Light, dark and default themes on one type scale, defined in `resources/css/app.css`. The choice is saved per user |
+| Rich text | BlockNote editor for journals and project documents. Markdown is escaped before it is shown (`app/Support/Markdown.php`) |
 | Local environment | Docker Compose: app, scheduler, MySQL, Mailpit |
 
 The target host is the school's **cPanel** server (PHP and MySQL only). That is why the app is a single Laravel monolith with no separate API, WebSockets or containers in production. The hosting answers are tracked in [docs/IT-REQUEST.md](docs/IT-REQUEST.md).
@@ -207,6 +208,7 @@ Tests run on a separate MySQL database, `academy_test`. `tests/TestCase.php` ref
 
 ```
 app/
+  Support/          Markdown rendering and shared helpers
 app/Enums/          Roles, team roles, project status and categories
 app/Services/       Team and proposal rules
 app/Policies/       Who can see and change a team or a project
