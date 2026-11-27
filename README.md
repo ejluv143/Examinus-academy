@@ -142,6 +142,14 @@ Then open:
 
 Students are sent to their own dashboard after sign-in. Staff screens answer a student with 403, and the student area answers staff with 403.
 
+On a new server, create the first staff account with the `academy:user` command. The role is `coordinator`, `admin` or `faculty`. The password is asked for at a prompt by default, so it stays out of shell history:
+
+```bash
+php artisan academy:user coordinator@school.edu.ph "Head Coordinator" coordinator
+```
+
+Pass `--password=` only in scripts that already keep the secret safe.
+
 The local seeder (`php artisan db:seed`) creates a current term and five accounts: a coordinator (`dev@example.test`), a demo student (`student@example.test`) and three faculty (`faculty1@example.test` to `faculty3@example.test`). They share one password, set by `DEV_ACCOUNT_PASSWORD` in `.env` and defaulting to the value in `database/seeders/DatabaseSeeder.php`. The seeder does nothing outside the `local` and `testing` environments.
 
 In production create the first term by hand. New teams are created in the **current** term:
