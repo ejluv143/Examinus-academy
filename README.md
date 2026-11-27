@@ -156,6 +156,8 @@ php artisan academy:term 2026-2027 1
 | Dashboard | `/student` | See their team, proposal status, adviser, and the next step |
 | My Team | `/student/team` | Create a team (becomes its Project Manager by default) or join with an 8-character code, pick a role, change role, leave |
 | Proposal | `/student/proposal` | Fill in the title, category, scope, limitations and plan, choose an adviser, and submit |
+| Submissions | `/student/submissions` | Upload deliverables D1 to D19 and open the version history |
+| Journal | `/student/journal` | Write journal entries for the team |
 
 The student pages read their data through a GraphQL API at `/graphql` (schema in `graphql/schema.graphql`).
 
