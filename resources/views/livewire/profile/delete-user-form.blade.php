@@ -13,6 +13,12 @@ new class extends Component
      */
     public function deleteUser(Logout $logout): void
     {
+        if ($reason = Auth::user()->deletionBlocker()) {
+            $this->addError('password', $reason);
+
+            return;
+        }
+
         $this->validate([
             'password' => ['required', 'string', 'current_password'],
         ]);
@@ -23,57 +29,25 @@ new class extends Component
     }
 }; ?>
 
-<section class="space-y-6">
-    <header>
-        <h2 class="text-lg font-medium text-gray-900">
-            {{ __('Delete Account') }}
-        </h2>
+<section x-data="{ confirming: false }">
+    @if ($blocker = auth()->user()->deletionBlocker())
+        <p class="font-body-md text-body-md text-secondary">{{ $blocker }}</p>
+    @else
+        <p class="font-body-sm text-body-sm text-secondary">Your account and everything attached to it is removed permanently. This cannot be undone.</p>
 
-        <p class="mt-1 text-sm text-gray-600">
-            {{ __('Once your account is deleted, all of its resources and data will be permanently deleted. Before deleting your account, please download any data or information that you wish to retain.') }}
-        </p>
-    </header>
+        <button type="button" x-show="! confirming" @click="confirming = true" class="mt-space-md rounded-lg px-4 py-2 font-label-md text-label-md text-rose-700 ring-1 ring-inset ring-rose-300 hover:bg-rose-50">Delete my account</button>
 
-    <x-danger-button
-        x-data=""
-        x-on:click.prevent="$dispatch('open-modal', 'confirm-user-deletion')"
-    >{{ __('Delete Account') }}</x-danger-button>
+        <form x-show="confirming" x-cloak wire:submit="deleteUser" class="mt-space-md space-y-space-md">
+        <div>
+            <label for="delete_password" class="font-label-md text-label-md text-on-surface">Enter your password to confirm</label>
+            <input wire:model="password" id="delete_password" type="password" class="mt-1 block w-full rounded-lg border-0 bg-surface-container-lowest px-3 py-2 font-body-md text-body-md text-on-surface ring-1 ring-inset ring-outline-variant focus:ring-2 focus:ring-primary" autocomplete="current-password" >
+            @error('password')<p class="mt-1 font-body-sm text-body-sm text-rose-600">{{ $message }}</p>@enderror
+        </div>
 
-    <x-modal name="confirm-user-deletion" :show="$errors->isNotEmpty()" focusable>
-        <form wire:submit="deleteUser" class="p-6">
-
-            <h2 class="text-lg font-medium text-gray-900">
-                {{ __('Are you sure you want to delete your account?') }}
-            </h2>
-
-            <p class="mt-1 text-sm text-gray-600">
-                {{ __('Once your account is deleted, all of its resources and data will be permanently deleted. Please enter your password to confirm you would like to permanently delete your account.') }}
-            </p>
-
-            <div class="mt-6">
-                <x-input-label for="password" value="{{ __('Password') }}" class="sr-only" />
-
-                <x-text-input
-                    wire:model="password"
-                    id="password"
-                    name="password"
-                    type="password"
-                    class="mt-1 block w-3/4"
-                    placeholder="{{ __('Password') }}"
-                />
-
-                <x-input-error :messages="$errors->get('password')" class="mt-2" />
-            </div>
-
-            <div class="mt-6 flex justify-end">
-                <x-secondary-button x-on:click="$dispatch('close')">
-                    {{ __('Cancel') }}
-                </x-secondary-button>
-
-                <x-danger-button class="ms-3">
-                    {{ __('Delete Account') }}
-                </x-danger-button>
+            <div class="flex items-center gap-space-sm">
+                <button type="submit" class="rounded-lg bg-rose-600 px-4 py-2 font-label-md text-label-md text-white hover:bg-rose-700">Delete permanently</button>
+                <button type="button" @click="confirming = false" class="rounded-lg px-4 py-2 font-label-md text-label-md text-secondary hover:bg-surface-container">Cancel</button>
             </div>
         </form>
-    </x-modal>
+    @endif
 </section>

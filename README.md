@@ -194,6 +194,10 @@ These interactions change only what is on the screen. Nothing is saved until pha
 
 Students and faculty exchange messages at `/messages`.
 
+### Profile and settings
+
+Account details and password are at `/profile`. The theme and active sessions are at `/settings`.
+
 ### Running the tests
 
 ```bash
