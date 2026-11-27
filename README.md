@@ -180,7 +180,7 @@ Sign in at http://localhost:8000/login. Staff screens need a staff account, and 
 | Advisers | `/advisers` | Assign each team's adviser and see the adviser rule |
 | Document Reviews | `/document-reviews` | Read comment threads, filter All, Mine, Open and Resolved, resolve and reopen |
 | Panel Assignments | `/panel-assignments` | Seat a candidate, add a content expert, see why the adviser cannot be chosen |
-| Defense Schedules | `/defense-schedules` | Pick a session, filter by kind, resolve a room or panelist conflict |
+| Defense Schedules | `/defense-schedules` | Pick a session in the weekly calendar, filter by kind, resolve a room or panelist conflict |
 | Evaluations | `/evaluations` | Score each student, switch between final defense and proposal, submit, and reach the verdict gate |
 | Approvals | `/approvals` | Sign the approval sheet, return it for correction or refer it back to the panel, and follow the signature chain |
 | Reports | `/reports` | Switch between results, progress, advisers and panels, and compliance; filter results by project category |

@@ -1,0 +1,226 @@
+<?php
+
+use App\Exceptions\RuleViolation;
+use App\Models\Defense;
+use App\Models\Event;
+use App\Models\PanelMember;
+use App\Models\ProjectStaff;
+use App\Models\User;
+use App\Services\PanelService;
+use App\Services\ProjectService;
+
+function faculty(string $name): User
+{
+    return User::factory()->faculty()->create(['name' => $name]);
+}
+
+function defenseOf($team, string $kind = 'proposal', ?string $at = null): Defense
+{
+    return Defense::create(['team_id' => $team->id, 'kind' => $kind, 'scheduled_at' => $at ?? now()->addDays(10)->setTime(14, 0), 'venue' => 'Hall A']);
+}
+
+beforeEach(function () {
+    $this->term = openTerm();
+    $this->team = teamWith($this->term, 3);
+    $this->coordinator = User::factory()->coordinator()->create();
+    $this->adviser = faculty('Dr. Adviser');
+    ProjectStaff::create(['project_id' => app(ProjectService::class)->forTeam($this->team)->id, 'user_id' => $this->adviser->id, 'type' => 'adviser']);
+    $this->defense = defenseOf($this->team);
+    $this->service = app(PanelService::class);
+});
+
+// ---- the page -----------------------------------------------------------------------------------------
+
+test('guests are sent to login and only the coordinator and admin can use the pages', function () {
+    $this->get('/panel-assignments')->assertRedirect('/login');
+
+    foreach ([$this->adviser, $this->team->activeMembers()->first()->user] as $user) {
+        $this->actingAs($user)->get('/panel-assignments')->assertForbidden();
+        $this->actingAs($user)->get(route('panels.show', $this->defense))->assertForbidden();
+        $this->actingAs($user)->post(route('panels.assign', $this->defense), ['user_id' => $this->adviser->id, 'role' => 'chair'])->assertForbidden();
+    }
+    $this->actingAs(User::factory()->admin()->create())->get('/panel-assignments')->assertOk();
+});
+
+test('the list shows real defenses and which still need a panel', function () {
+    $this->actingAs($this->coordinator)->get('/panel-assignments')
+        ->assertOk()->assertSeeText('Panel assignments')->assertSee('Team '.$this->team->alias)->assertSee('Proposal hearing')->assertSee('Hall A')
+        ->assertSee('Needs panel')->assertSee('No chair yet')->assertDontSee('Sample data')->assertDontSee('CP-2026-063');
+});
+
+test('an empty term says what to do', function () {
+    Defense::query()->delete();
+
+    $this->actingAs($this->coordinator)->get('/panel-assignments')->assertSee('No defenses scheduled yet');
+});
+
+test('the sidebar shows Panel Assignments to the coordinator and not to advisers', function () {
+    $this->actingAs($this->coordinator)->get('/dashboard')->assertSee('Panel Assignments');
+    $this->actingAs($this->adviser)->get('/dashboard')->assertDontSee('Panel Assignments');
+});
+
+// ---- scheduling ---------------------------------------------------------------------------------------
+
+test('the coordinator schedules a defense and is taken to its panel', function () {
+    $other = teamWith($this->term, 3);
+    $at = now()->addDays(5)->setTime(9, 30)->format('Y-m-d\TH:i');
+
+    $this->actingAs($this->coordinator)->post(route('panels.store'), ['team_id' => $other->id, 'kind' => 'final', 'scheduled_at' => $at, 'venue' => 'Lab 402'])
+        ->assertRedirect()->assertSessionHas('status');
+
+    $d = Defense::where('team_id', $other->id)->sole();
+    expect($d->kind)->toBe('final')->and($d->venue)->toBe('Lab 402')->and($d->scheduled_at->format('Y-m-d\TH:i'))->toBe($at);
+    expect(Event::where('type', 'defense.scheduled')->count())->toBe(1);
+});
+
+test('a team has one defense of each kind and dates must be in the future', function () {
+    $at = now()->addDays(5)->format('Y-m-d\TH:i');
+
+    $this->actingAs($this->coordinator)->post(route('panels.store'), ['team_id' => $this->team->id, 'kind' => 'proposal', 'scheduled_at' => $at, 'venue' => 'X'])
+        ->assertSessionHasErrors('panel');
+    $this->actingAs($this->coordinator)->post(route('panels.store'), ['team_id' => $this->team->id, 'kind' => 'final', 'scheduled_at' => now()->subDay()->format('Y-m-d\TH:i'), 'venue' => 'X'])
+        ->assertSessionHasErrors('scheduled_at');
+    $this->actingAs($this->coordinator)->post(route('panels.store'), ['team_id' => $this->team->id, 'kind' => 'final', 'scheduled_at' => $at, 'venue' => ''])
+        ->assertSessionHasErrors('venue');
+    $this->actingAs($this->coordinator)->post(route('panels.store'), ['team_id' => $this->team->id, 'kind' => 'oral', 'scheduled_at' => $at, 'venue' => 'X'])
+        ->assertSessionHasErrors('kind');
+
+    expect(Defense::count())->toBe(1);
+});
+
+test('only teams of the current term can be scheduled', function () {
+    $oldTerm = openTerm();
+    $old = teamWith($oldTerm, 3);
+    $oldTerm->update(['is_current' => false]);
+    $this->term->update(['is_current' => true]);
+
+    $this->actingAs($this->coordinator)->post(route('panels.store'), ['team_id' => $old->id, 'kind' => 'final', 'scheduled_at' => now()->addDays(3)->format('Y-m-d\TH:i'), 'venue' => 'X'])
+        ->assertSessionHasErrors('team_id');
+});
+
+test('the date and venue can be changed', function () {
+    $at = now()->addDays(20)->setTime(10, 0)->format('Y-m-d\TH:i');
+
+    $this->actingAs($this->coordinator)->put(route('panels.update', $this->defense), ['scheduled_at' => $at, 'venue' => 'Studio'])->assertRedirect();
+
+    expect($this->defense->fresh()->venue)->toBe('Studio')->and($this->defense->fresh()->scheduled_at->format('Y-m-d\TH:i'))->toBe($at);
+    expect(Event::where('type', 'defense.updated')->count())->toBe(1);
+});
+
+// ---- the panel and its rules --------------------------------------------------------------------------
+
+test('a full panel is built: chair, two members and an expert', function () {
+    [$chair, $m1, $m2, $expert] = [faculty('Chair C'), faculty('Member A'), faculty('Member B'), faculty('Expert E')];
+
+    foreach ([[$chair, 'chair'], [$m1, 'member'], [$m2, 'member'], [$expert, 'expert']] as [$user, $role]) {
+        $this->actingAs($this->coordinator)->post(route('panels.assign', $this->defense), ['user_id' => $user->id, 'role' => $role])->assertSessionHasNoErrors();
+    }
+
+    $defense = $this->defense->fresh();
+    expect($defense->panel()->count())->toBe(4)->and($defense->isPanelComplete())->toBeTrue();
+    $this->actingAs($this->coordinator)->get(route('panels.show', $defense))->assertSee('Panel complete')->assertSee('Chair C')->assertSee('Expert E');
+    $this->actingAs($this->coordinator)->get('/panel-assignments')->assertSee('Chair: Chair C')->assertSee('Member A, Member B');
+    expect(Event::where('type', 'panel.assigned')->count())->toBe(4);
+});
+
+test('a panel with a chair and one member is not complete', function () {
+    $this->service->assign($this->defense, faculty('A'), 'chair', $this->coordinator);
+    $this->service->assign($this->defense, faculty('B'), 'member', $this->coordinator);
+
+    expect($this->defense->fresh()->isPanelComplete())->toBeFalse();
+});
+
+test('the teams adviser can never sit on its panel', function () {
+    $this->actingAs($this->coordinator)->post(route('panels.assign', $this->defense), ['user_id' => $this->adviser->id, 'role' => 'chair'])
+        ->assertSessionHasErrors('panel');
+
+    expect(PanelMember::count())->toBe(0);
+    $this->actingAs($this->coordinator)->get(route('panels.show', $this->defense))->assertSee('An adviser cannot sit on the panel of their own team.');
+});
+
+test('the adviser of one team may sit on another teams panel', function () {
+    $other = teamWith($this->term, 3);
+    $otherDefense = defenseOf($other, 'proposal', now()->addDays(12)->setTime(9, 0));
+
+    $this->service->assign($otherDefense, $this->adviser, 'member', $this->coordinator);
+
+    expect(PanelMember::count())->toBe(1);
+});
+
+test('only faculty and only once per panel', function () {
+    $faculty = faculty('Solo');
+
+    $this->actingAs($this->coordinator)->post(route('panels.assign', $this->defense), ['user_id' => $this->team->activeMembers()->first()->user_id, 'role' => 'member'])->assertSessionHasErrors('panel');
+    $this->actingAs($this->coordinator)->post(route('panels.assign', $this->defense), ['user_id' => $this->coordinator->id, 'role' => 'member'])->assertSessionHasErrors('panel');
+    $this->service->assign($this->defense, $faculty, 'member', $this->coordinator);
+    $this->actingAs($this->coordinator)->post(route('panels.assign', $this->defense), ['user_id' => $faculty->id, 'role' => 'chair'])->assertSessionHasErrors('panel');
+
+    expect(PanelMember::count())->toBe(1);
+});
+
+test('seats are limited: one chair, two members, one expert', function () {
+    $this->service->assign($this->defense, faculty('C1'), 'chair', $this->coordinator);
+    $this->service->assign($this->defense, faculty('M1'), 'member', $this->coordinator);
+    $this->service->assign($this->defense, faculty('M2'), 'member', $this->coordinator);
+    $this->service->assign($this->defense, faculty('X1'), 'expert', $this->coordinator);
+
+    expect(fn () => $this->service->assign($this->defense, faculty('C2'), 'chair', $this->coordinator))->toThrow(RuleViolation::class, 'seat is already taken');
+    expect(fn () => $this->service->assign($this->defense, faculty('M3'), 'member', $this->coordinator))->toThrow(RuleViolation::class);
+    expect(fn () => $this->service->assign($this->defense, faculty('X2'), 'expert', $this->coordinator))->toThrow(RuleViolation::class);
+    $this->actingAs($this->coordinator)->post(route('panels.assign', $this->defense), ['user_id' => faculty('Z')->id, 'role' => 'boss'])->assertSessionHasErrors('role');
+});
+
+test('removing a panelist frees the seat', function () {
+    $seat = $this->service->assign($this->defense, faculty('Leaving'), 'chair', $this->coordinator);
+
+    $this->actingAs($this->coordinator)->delete(route('panels.remove', $seat))->assertRedirect()->assertSessionHas('status');
+
+    expect(PanelMember::count())->toBe(0);
+    $this->service->assign($this->defense, faculty('Replacement'), 'chair', $this->coordinator);
+    expect(PanelMember::sole()->user->name)->toBe('Replacement');
+    expect(Event::where('type', 'panel.removed')->count())->toBe(1);
+});
+
+test('a panelist cannot be booked on two defenses at overlapping times', function () {
+    $busy = faculty('Busy');
+    $other = teamWith($this->term, 3);
+    $clash = defenseOf($other, 'proposal', $this->defense->scheduled_at->copy()->addMinutes(60));
+    $later = defenseOf(teamWith($this->term, 3), 'proposal', $this->defense->scheduled_at->copy()->addMinutes(120));
+
+    $this->service->assign($this->defense, $busy, 'member', $this->coordinator);
+
+    expect(fn () => $this->service->assign($clash, $busy, 'member', $this->coordinator))->toThrow(RuleViolation::class, 'another panel at that time');
+    $this->service->assign($later, $busy, 'member', $this->coordinator);
+    expect(PanelMember::where('user_id', $busy->id)->count())->toBe(2);
+});
+
+test('moving a defense onto a panelists other booking is refused', function () {
+    $busy = faculty('Busy');
+    $other = defenseOf(teamWith($this->term, 3), 'proposal', now()->addDays(20)->setTime(14, 0));
+    $this->service->assign($other, $busy, 'member', $this->coordinator);
+    $this->service->assign($this->defense, $busy, 'member', $this->coordinator);
+
+    $this->actingAs($this->coordinator)->put(route('panels.update', $this->defense), ['scheduled_at' => now()->addDays(20)->setTime(14, 30)->format('Y-m-d\TH:i'), 'venue' => 'Hall A'])
+        ->assertSessionHasErrors('panel');
+
+    expect($this->defense->fresh()->scheduled_at->isSameDay(now()->addDays(10)))->toBeTrue();
+});
+
+test('the load limit caps how many panels one person sits on in a term', function () {
+    config(['academy.panel_max_load' => 2]);
+    $overloaded = faculty('Overloaded');
+    foreach ([30, 31] as $days) {
+        $this->service->assign(defenseOf(teamWith($this->term, 3), 'proposal', now()->addDays($days)->setTime(9, 0)), $overloaded, 'member', $this->coordinator);
+    }
+
+    expect(fn () => $this->service->assign($this->defense, $overloaded, 'member', $this->coordinator))->toThrow(RuleViolation::class, 'maximum of 2 panels');
+    $this->actingAs($this->coordinator)->get(route('panels.show', $this->defense))->assertSee('Overloaded — Already on the maximum of 2 panels this term.');
+});
+
+test('the candidate list shows real load and reasons', function () {
+    $helper = faculty('Helper');
+    $this->service->assign(defenseOf(teamWith($this->term, 3), 'proposal', now()->addDays(40)->setTime(9, 0)), $helper, 'member', $this->coordinator);
+
+    $this->actingAs($this->coordinator)->get(route('panels.show', $this->defense))
+        ->assertOk()->assertSee('Helper — 1 of 5 panels')->assertSee('Dr. Adviser — An adviser cannot sit on the panel of their own team.')->assertSee('Required · empty')->assertSee('Optional');
+});

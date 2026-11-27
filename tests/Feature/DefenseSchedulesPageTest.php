@@ -1,40 +1,119 @@
 <?php
 
+use App\Exceptions\RuleViolation;
+use App\Models\Defense;
+use App\Models\ProjectStaff;
 use App\Models\User;
-use App\Support\SampleSchedule;
+use App\Services\PanelService;
+use App\Services\ProjectService;
 
-test('guests are sent to login', function () {
+function scheduleDefense($team, ?string $at = null, string $venue = 'Hall A', string $kind = 'proposal'): Defense
+{
+    return Defense::create(['team_id' => $team->id, 'kind' => $kind, 'scheduled_at' => $at ?? now()->addDays(10)->setTime(14, 0), 'venue' => $venue]);
+}
+
+beforeEach(function () {
+    $this->term = openTerm();
+    $this->team = teamWith($this->term, 3);
+    $this->coordinator = User::factory()->coordinator()->create();
+    $this->adviser = User::factory()->faculty()->create(['name' => 'Dr. Adviser']);
+    ProjectStaff::create(['project_id' => app(ProjectService::class)->forTeam($this->team)->id, 'user_id' => $this->adviser->id, 'type' => 'adviser']);
+});
+
+test('guests are sent to login and students are refused', function () {
     $this->get('/defense-schedules')->assertRedirect('/login');
+    $this->actingAs($this->team->activeMembers()->first()->user)->get('/defense-schedules')->assertForbidden();
 });
 
-test('signed-in users see the timetable, inspector and conflicts', function () {
-    $user = User::factory()->coordinator()->create();
-
-    $this->actingAs($user)
-        ->get('/defense-schedules')
-        ->assertOk()
-        ->assertSee('Defense details')
-        ->assertSee('Conflicts to Resolve')
-        ->assertSee('CP-2026-063')
-        ->assertSee('Approved with Revisions')
-        ->assertSee('Re-defense')
-        ->assertSee('Sample data')
-        ->assertDontSee('Zoom')
-        ->assertDontSee('ABET')
-        ->assertDontSee('plagiarism');
+test('an empty term says so and the coordinator is pointed to scheduling', function () {
+    $this->actingAs($this->coordinator)->get('/defense-schedules')->assertOk()->assertSee('No defenses are scheduled yet')->assertSee('Panel assignments');
 });
 
-test('a defense with an open panel seat is shown as waiting, not scheduled', function () {
-    $user = User::factory()->coordinator()->create();
+test('the coordinator sees every defense of the term on the calendar and in the list', function () {
+    $other = teamWith($this->term, 3);
+    $mine = scheduleDefense($this->team);
+    scheduleDefense($other, now()->addDays(12)->setTime(9, 30), 'Lab 402', 'final');
 
-    $this->actingAs($user)
-        ->get('/defense-schedules')
-        ->assertSee('Needs a panel member');
+    $response = $this->actingAs($this->coordinator)->get('/defense-schedules')
+        ->assertOk()->assertSeeText('Defense schedule')->assertSee('Coming up')->assertSee('Team '.$this->team->alias)->assertSee('Team '.$other->alias)
+        ->assertSee('Lab 402')->assertSee('Final defense')->assertSee('Panels and scheduling')->assertDontSee('Sample data');
+
+    $events = $response->viewData('events');
+    expect($events)->toHaveCount(2)->and($events[0]['id'])->toBe((string) $mine->id)
+        ->and($events[0]['end'])->toBe($mine->scheduled_at->copy()->addMinutes(90)->format('Y-m-d\TH:i:s'))
+        ->and($events[0]['extendedProps']['url'])->toBe(route('panels.show', $mine));
 });
 
-test('the adviser is never listed on the panel', function () {
-    foreach (SampleSchedule::sessions() as $s) {
-        $panel = array_filter(array_merge([$s['chair']], array_map(fn ($m) => $m[0], $s['members']), [$s['expert']]));
-        expect($panel)->not->toContain($s['adviser']);
+test('calendar colors show whether the panel is complete or the defense is past', function () {
+    $service = app(PanelService::class);
+    $done = scheduleDefense($this->team, now()->addDays(3)->setTime(9, 0), 'Hall B');
+    foreach ([['A', 'chair'], ['B', 'member'], ['C', 'member']] as [$n, $role]) {
+        $service->assign($done, User::factory()->faculty()->create(['name' => $n]), $role, $this->coordinator);
     }
+    $open = scheduleDefense(teamWith($this->term, 3), now()->addDays(4)->setTime(9, 0), 'Hall C');
+    $past = scheduleDefense(teamWith($this->term, 3), now()->subDays(2)->setTime(9, 0), 'Hall D');
+
+    $events = collect($this->actingAs($this->coordinator)->get('/defense-schedules')->viewData('events'))->keyBy('id');
+
+    expect($events[(string) $done->id]['color'])->toBe('#2563eb')->and($events[(string) $done->id]['extendedProps']['complete'])->toBeTrue()
+        ->and($events[(string) $open->id]['color'])->toBe('#b45309')
+        ->and($events[(string) $past->id]['color'])->toBe('#737686')->and($events[(string) $past->id]['extendedProps']['past'])->toBeTrue();
+});
+
+test('an incomplete panel within two weeks is flagged for attention', function () {
+    scheduleDefense($this->team, now()->addDays(5)->setTime(10, 0));
+    scheduleDefense(teamWith($this->term, 3), now()->addDays(30)->setTime(10, 0), 'Far away');
+
+    $this->actingAs($this->coordinator)->get('/defense-schedules')->assertSee('Panel still incomplete within two weeks')->assertSee('Complete the panel');
+    $attention = $this->actingAs($this->coordinator)->get('/defense-schedules')->viewData('attention');
+    expect($attention)->toHaveCount(1);
+});
+
+test('an adviser sees only the defenses of their teams and panels they sit on', function () {
+    $mine = scheduleDefense($this->team);
+    $theirs = teamWith($this->term, 3);
+    scheduleDefense($theirs, now()->addDays(11)->setTime(9, 0), 'Hidden Room');
+    $paneled = teamWith($this->term, 3);
+    $onPanel = scheduleDefense($paneled, now()->addDays(13)->setTime(9, 0), 'Panel Room');
+    app(PanelService::class)->assign($onPanel, $this->adviser, 'member', $this->coordinator);
+
+    $response = $this->actingAs($this->adviser)->get('/defense-schedules')
+        ->assertOk()->assertSee('Team '.$this->team->alias)->assertSee('Panel Room')->assertDontSee('Hidden Room')->assertDontSee('Panels and scheduling');
+
+    $events = collect($response->viewData('events'));
+    expect($events)->toHaveCount(2)->and($events->pluck('extendedProps.url')->filter()->all())->toBe([])
+        ->and($events->firstWhere('id', (string) $onPanel->id)['extendedProps']['panel'][0]['me'])->toBeTrue();
+});
+
+test('the adviser menu has a Defense Schedule entry', function () {
+    $this->actingAs($this->adviser)->get('/dashboard')->assertSee('Defense Schedule');
+});
+
+test('a venue cannot be booked twice at overlapping times', function () {
+    scheduleDefense($this->team, now()->addDays(10)->setTime(14, 0), 'Hall A');
+    $other = teamWith($this->term, 3);
+    $service = app(PanelService::class);
+
+    expect(fn () => $service->schedule($other, 'proposal', now()->addDays(10)->setTime(15, 0), 'hall a ', $this->coordinator))->toThrow(RuleViolation::class, 'already booked');
+    $service->schedule($other, 'proposal', now()->addDays(10)->setTime(15, 30), 'Hall A', $this->coordinator);
+    $service->schedule(teamWith($this->term, 3), 'proposal', now()->addDays(10)->setTime(14, 0), 'Hall B', $this->coordinator);
+
+    expect(Defense::count())->toBe(3);
+});
+
+test('moving a defense into a booked venue slot is refused', function () {
+    $a = scheduleDefense($this->team, now()->addDays(10)->setTime(14, 0), 'Hall A');
+    $b = scheduleDefense(teamWith($this->term, 3), now()->addDays(10)->setTime(9, 0), 'Hall A');
+
+    $this->actingAs($this->coordinator)->put(route('panels.update', $b), ['scheduled_at' => now()->addDays(10)->setTime(14, 30)->format('Y-m-d\TH:i'), 'venue' => 'Hall A'])->assertSessionHasErrors('panel');
+    expect($b->fresh()->scheduled_at->format('H:i'))->toBe('09:00');
+});
+
+test('a student sees their own defense and panel on the dashboard', function () {
+    $d = scheduleDefense($this->team, now()->addDays(10)->setTime(14, 0), 'Hall A', 'final');
+    app(PanelService::class)->assign($d, User::factory()->faculty()->create(['name' => 'Dr. Chair']), 'chair', $this->coordinator);
+    $stranger = teamWith($this->term, 1)->activeMembers()->first()->user;
+
+    $this->actingAs($this->team->activeMembers()->first()->user)->get(route('student.dashboard'))->assertSee('Your final defense')->assertSee('Hall A')->assertSee('Dr. Chair');
+    $this->actingAs($stranger)->get(route('student.dashboard'))->assertDontSee('Your final defense');
 });
