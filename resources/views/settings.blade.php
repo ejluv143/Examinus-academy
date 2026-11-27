@@ -1,32 +1,73 @@
+@php
+    $faculty = auth()->user()->hasRole(\App\Enums\UserRole::Faculty);
+
+    // Each section: a short heading and guidance on the left, the controls on the right.
+    $sections = array_values(array_filter([
+        ['key' => 'appearance', 'title' => 'Appearance', 'text' => 'Pick how Examinus Academy looks. It is saved in this browser and applied on every page.'],
+        $faculty ? ['key' => 'ai', 'title' => 'AI assistant', 'text' => 'Connect your own AI account to draft revision comments from a manuscript. You always read and post them yourself.'] : null,
+        $faculty ? ['key' => 'connector', 'title' => 'Claude connector', 'text' => 'Let Claude, Gemini CLI or Codex read your teams\' manuscripts and post comments you ask for.'] : null,
+        ['key' => 'password', 'title' => 'Password', 'text' => 'Use a long, unique password that you do not use anywhere else.'],
+        ['key' => 'sessions', 'title' => 'Sessions', 'text' => 'Where you are signed in. Log out the other devices if you lost one.'],
+        ['key' => 'delete', 'title' => 'Delete account', 'text' => 'Removes your account for good.', 'danger' => true],
+    ]));
+@endphp
+
 <x-app-layout>
     <x-slot name="title">Settings</x-slot>
 
-    <div class="mx-auto w-full max-w-3xl px-space-lg py-space-xl">
-        <div class="font-label-sm text-label-sm uppercase tracking-[0.14em] text-outline">Your account</div>
-        <h1 class="mt-space-sm font-heading text-[28px] font-semibold leading-[1.2] tracking-tight text-on-surface">Settings</h1>
-        <p class="mt-space-xs font-body-md text-body-md text-secondary">How Examinus Academy looks and how your account is protected. Your name and email are in <a href="{{ route('profile') }}" class="font-semibold text-primary hover:underline">Profile</a>.</p>
+    <div class="mx-auto w-full max-w-6xl px-space-lg py-space-xl">
+        <div class="flex flex-wrap items-center gap-x-space-sm gap-y-space-xs font-label-sm text-label-sm uppercase tracking-[0.14em] text-outline"><span>Your account</span><span class="h-px w-6 bg-outline-variant"></span><span>{{ auth()->user()->role->label() }}</span></div>
 
-        <section class="mt-space-xl border-t border-outline-variant/40 pt-space-lg">
-            <h2 class="font-heading text-[18px] font-semibold text-on-surface">Appearance</h2>
-            <p class="mt-1 font-body-sm text-body-sm text-secondary">Saved in this browser and applied on every page.</p>
-            <div class="mt-space-md inline-block rounded-lg bg-surface-container-low p-0.5 text-on-surface-variant"><x-dimmer::controls /></div>
-            <p class="mt-space-xs font-body-sm text-body-sm text-outline">Default · Light · Dark</p>
-        </section>
+        <div class="mt-space-sm">
+            <h1 class="font-heading text-[28px] font-semibold leading-[1.2] tracking-tight text-on-surface">Settings</h1>
+            <p class="mt-space-xs max-w-2xl font-body-md text-body-md text-secondary">How the app looks and how your account is protected. Your name and email are in <a href="{{ route('profile') }}" class="font-semibold text-primary hover:underline">Profile</a>.</p>
+        </div>
 
-        <section class="mt-space-xl border-t border-outline-variant/40 pt-space-lg">
-            <h2 class="font-heading text-[18px] font-semibold text-on-surface">Password</h2>
-            <p class="mt-1 font-body-sm text-body-sm text-secondary">Use a long, unique password.</p>
-            <div class="mt-space-md max-w-xl"><livewire:profile.update-password-form /></div>
-        </section>
+        <div class="mt-space-xl">
+            @foreach ($sections as $i => $sec)
+                <section id="{{ $sec['key'] }}" class="grid grid-cols-1 gap-x-space-xl gap-y-space-md border-t border-outline-variant/40 py-space-lg md:grid-cols-12">
+                    <div class="md:col-span-4">
+                        <div class="font-data-tabular text-data-tabular text-outline">{{ str_pad((string) ($i + 1), 2, '0', STR_PAD_LEFT) }}</div>
+                        <h2 class="font-heading text-[18px] font-semibold {{ ($sec['danger'] ?? false) ? 'text-rose-700' : 'text-on-surface' }}">{{ $sec['title'] }}</h2>
+                        <p class="mt-1 max-w-xs font-body-sm text-body-sm text-secondary">{{ $sec['text'] }}</p>
+                    </div>
 
-        <section class="mt-space-xl border-t border-outline-variant/40 pt-space-lg">
-            <h2 class="font-heading text-[18px] font-semibold text-on-surface">Sessions</h2>
-            <div class="mt-space-md max-w-xl"><livewire:profile.sessions-form /></div>
-        </section>
-
-        <section class="mt-space-xl border-t border-outline-variant/40 pt-space-lg">
-            <h2 class="font-heading text-[18px] font-semibold text-rose-700">Delete account</h2>
-            <div class="mt-space-md max-w-xl"><livewire:profile.delete-user-form /></div>
-        </section>
+                    <div class="md:col-span-8">
+                        @switch($sec['key'])
+                            @case('appearance')
+                                {{-- Three previews. They write the same setting the top bar switcher does. --}}
+                                <div x-data="{ t: localStorage.getItem('dimmer-theme') || 'default',
+                                        set(v) { this.t = v; localStorage.setItem('dimmer-theme', v); document.documentElement.dataset.theme = v; document.documentElement.classList.toggle('dark', v === 'dark'); $dispatch('dimmer-theme-changed', v); } }"
+                                    @dimmer-theme-changed.window="t = $event.detail" class="grid max-w-xl grid-cols-3 gap-space-md" role="radiogroup" aria-label="Theme">
+                                    @foreach ([
+                                        'default' => ['Default', 'Navy sidebar, light pages', '#213145', '#f8fafc', '#ffffff', '#cbd5e1'],
+                                        'light' => ['Light', 'Everything light', '#ffffff', '#f4f6fa', '#ffffff', '#cbd5e1'],
+                                        'dark' => ['Dark', 'Easy on the eyes at night', '#0b1220', '#0f172a', '#1e293b', '#475569'],
+                                    ] as $value => [$label, $hint, $side, $page, $card, $line])
+                                        <button type="button" role="radio" :aria-checked="t === '{{ $value }}'" aria-label="{{ $label }} theme" title="{{ $label }} theme" @click="set('{{ $value }}')"
+                                            class="group rounded-xl p-space-xs text-left transition-all" :class="t === '{{ $value }}' ? 'ring-2 ring-primary' : 'ring-1 ring-outline-variant/60 hover:ring-outline'">
+                                            <span class="flex h-24 overflow-hidden rounded-lg ring-1 ring-black/10" style="background: {{ $page }}" aria-hidden="true">
+                                                <span class="w-1/4" style="background: {{ $side }}; {{ $value === 'light' ? 'border-right: 1px solid #e2e8f0' : '' }}"></span>
+                                                <span class="flex flex-1 flex-col gap-1.5 p-2">
+                                                    <span class="h-2 w-1/2 rounded" style="background: {{ $line }}"></span>
+                                                    <span class="flex-1 rounded" style="background: {{ $card }}; box-shadow: 0 0 0 1px {{ $line }}55"></span>
+                                                </span>
+                                            </span>
+                                            <span class="mt-space-xs flex items-center justify-between px-1 pb-1"><span><span class="block font-label-md text-label-md font-semibold text-on-surface">{{ $label }}</span><span class="block font-body-sm text-[12px] text-secondary">{{ $hint }}</span></span>
+                                                <span class="material-symbols-outlined text-[18px] text-primary" x-show="t === '{{ $value }}'" x-cloak>check_circle</span></span>
+                                        </button>
+                                    @endforeach
+                                </div>
+                                @break
+                            @case('ai')<div class="max-w-xl"><livewire:profile.ai-assistant-form /></div>@break
+                            @case('connector')<div class="max-w-xl"><livewire:profile.mcp-access-form /></div>@break
+                            @case('password')<div class="max-w-xl"><livewire:profile.update-password-form /></div>@break
+                            @case('sessions')<div class="max-w-xl"><livewire:profile.sessions-form /></div>@break
+                            @case('delete')<div class="max-w-xl"><livewire:profile.delete-user-form /></div>@break
+                        @endswitch
+                    </div>
+                </section>
+            @endforeach
+        </div>
     </div>
 </x-app-layout>
