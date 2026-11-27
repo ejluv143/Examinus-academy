@@ -1,0 +1,208 @@
+@php
+    $issued = $summary['issued'];
+    $verdictTone = fn ($v) => match ($v) {
+        'Approved', 'Accepted' => 'bg-emerald-100 text-emerald-800',
+        'Approved with Revisions', 'Re-defense' => 'bg-amber-100 text-amber-900',
+        default => 'bg-error-container text-on-error-container',
+    };
+    $fmt = fn ($n) => $n === null ? '—' : rtrim(rtrim(number_format($n, 2), '0'), '.');
+@endphp
+
+<x-app-layout>
+    <x-slot name="title">Evaluation · {{ $team->alias }}</x-slot>
+
+    <div class="mx-auto w-full max-w-5xl px-space-lg py-space-xl">
+        <a href="{{ route('evaluations.index') }}" class="inline-flex items-center gap-1 font-label-md text-label-md text-secondary hover:text-primary"><span class="material-symbols-outlined text-[18px]">arrow_back</span>All evaluations</a>
+
+        <div class="mt-space-md flex flex-col justify-between gap-space-sm md:flex-row md:items-end">
+            <div>
+                <div class="font-label-sm text-label-sm uppercase tracking-[0.14em] text-outline">{{ $profile['form'] }}</div>
+                <h1 class="mt-0.5 font-heading text-[28px] font-semibold leading-tight tracking-tight text-on-surface">Team {{ $team->alias }}</h1>
+                <p class="font-body-md text-body-md text-secondary">{{ $defense->kindLabel() }} · {{ $defense->scheduled_at->format('M j, Y · g:i A') }} · {{ $defense->venue }}</p>
+            </div>
+            <span class="inline-flex items-center gap-2 self-start rounded-full px-3 py-1 font-label-md text-label-md font-semibold ring-1 ring-outline-variant/60 md:self-end"><span class="h-2 w-2 rounded-full {{ $issued ? 'bg-emerald-500' : ($summary['ready'] ? 'bg-blue-500' : 'bg-amber-500') }}"></span>{{ $issued ? 'Verdict issued' : ($summary['ready'] ? 'Ready to issue' : 'In progress') }}</span>
+        </div>
+
+        @if (session('status'))<div class="mt-space-lg rounded-lg bg-secondary-container px-space-md py-space-sm font-body-md text-body-md text-on-secondary-container">{{ session('status') }}</div>@endif
+        @if ($errors->any())<div role="alert" class="mt-space-lg rounded-lg bg-error-container px-space-md py-space-sm font-body-md text-body-md text-on-error-container">@foreach ($errors->all() as $e)<p>{{ $e }}</p>@endforeach</div>@endif
+
+        {{-- My scores --}}
+        @if ($myParts->isNotEmpty() && ! $issued)
+            <form method="POST" action="{{ route('evaluations.save', $defense) }}" class="mt-space-xl space-y-space-lg">
+                @csrf
+                <div class="flex flex-wrap items-baseline justify-between gap-space-sm">
+                    <h2 class="font-headline-sm text-headline-sm text-on-surface">Your scores</h2>
+                    @if (collect($rubric)->isNotEmpty())
+                        <details class="font-body-sm text-body-sm text-secondary"><summary class="cursor-pointer font-label-md text-label-md text-primary">Rating scale</summary>
+                            <ul class="mt-1 space-y-0.5">@foreach ($scale as $n => [$name, $std])<li><span class="font-semibold text-on-surface">{{ $n }} · {{ $name }}</span> — {{ $std }}</li>@endforeach</ul>
+                        </details>
+                    @endif
+                </div>
+
+                @foreach ($myParts as $part)
+                    @php $criteria = $rubric[$part['key']] ?? []; @endphp
+                    <fieldset class="rounded-xl bg-surface-container-low p-space-md">
+                        <legend class="sr-only">{{ $part['label'] }}</legend>
+                        <div class="flex items-baseline justify-between gap-space-sm"><div class="font-label-md text-label-md font-semibold text-on-surface">{{ $part['label'] }}</div><div class="font-data-tabular text-data-tabular text-secondary">{{ $criteria ? 'worth '.$part['max'].' points · rate each criterion 1 to 5' : 'out of '.$part['max'] }}{{ $part['shared'] ? ' · one score for the whole team' : ' · one per student' }}</div></div>
+
+                        @if ($criteria)
+                            <div class="mt-space-sm space-y-space-sm">
+                                @foreach ($criteria as $c)
+                                    <div class="rounded-lg bg-surface-container-lowest p-space-sm">
+                                        <div class="flex items-baseline justify-between gap-space-sm"><div class="font-label-md text-label-md font-semibold text-on-surface">{{ $c['label'] }}</div><div class="font-data-tabular text-data-tabular text-outline">{{ rtrim(rtrim(number_format($c['weight'], 2), '0'), '.') }}%</div></div>
+                                        @if ($c['description'])<p class="font-body-sm text-body-sm text-secondary">{{ $c['description'] }}</p>@endif
+                                        @if (! empty($c['checklist']) || $c['evidence'])
+                                            <details class="mt-1"><summary class="cursor-pointer font-label-md text-label-md text-primary">Checklist and evidence</summary>
+                                                @if (! empty($c['checklist']))<ul class="mt-1 list-disc space-y-0.5 pl-5 font-body-sm text-body-sm text-on-surface">@foreach ($c['checklist'] as $item)<li>{{ $item }}</li>@endforeach</ul>@endif
+                                                @if ($c['evidence'])<p class="mt-1 font-body-sm text-body-sm text-secondary"><span class="font-semibold">Suggested evidence:</span> {{ $c['evidence'] }}</p>@endif
+                                            </details>
+                                        @endif
+                                        @if ($part['shared'])
+                                            <div class="mt-space-xs flex flex-wrap gap-x-space-md gap-y-1" role="radiogroup" aria-label="Rating for {{ $c['label'] }}">
+                                                @foreach ([5, 4, 3, 2, 1] as $n)
+                                                    <label class="flex cursor-pointer items-center gap-1.5 font-body-md text-body-md text-on-surface"><input type="radio" name="scores[{{ $part['key'] }}][{{ $c['key'] }}]" value="{{ $n }}" @checked((int) old('scores.'.$part['key'].'.'.$c['key'], $values[$part['key'].'|'.$c['key'].'|0'] ?? 0) === $n) class="h-4 w-4 border-outline-variant text-primary focus:ring-0">{{ $n }} <span class="text-secondary">{{ $scale[$n][0] }}</span></label>
+                                                @endforeach
+                                            </div>
+                                        @else
+                                            <ul class="mt-space-xs divide-y divide-outline-variant/40">
+                                                @foreach ($team->activeMembers as $m)
+                                                    <li class="flex items-center justify-between gap-space-sm py-1">
+                                                        <label for="r-{{ $part['key'] }}-{{ $c['key'] }}-{{ $m->id }}" class="font-body-md text-body-md text-on-surface">{{ $m->user->name }}</label>
+                                                        <select id="r-{{ $part['key'] }}-{{ $c['key'] }}-{{ $m->id }}" name="scores[{{ $part['key'] }}][{{ $c['key'] }}][{{ $m->id }}]" class="rounded-lg border-0 bg-surface-container-low px-space-sm py-1 font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary">
+                                                            <option value="">Not rated</option>@foreach ([5, 4, 3, 2, 1] as $n)<option value="{{ $n }}" @selected((int) old('scores.'.$part['key'].'.'.$c['key'].'.'.$m->id, $values[$part['key'].'|'.$c['key'].'|'.$m->id] ?? 0) === $n)>{{ $n }} · {{ $scale[$n][0] }}</option>@endforeach
+                                                        </select>
+                                                    </li>
+                                                @endforeach
+                                            </ul>
+                                        @endif
+                                    </div>
+                                @endforeach
+                            </div>
+                        @elseif ($part['shared'])
+                            <input type="number" name="scores[{{ $part['key'] }}]" min="0" max="{{ $part['max'] }}" step="0.25" value="{{ old('scores.'.$part['key'], $values[$part['key'].'||0'] ?? '') }}" aria-label="{{ $part['label'] }}" class="mt-space-sm w-32 rounded-lg border-0 bg-surface-container-lowest px-space-sm py-space-sm font-data-tabular text-data-tabular text-on-surface focus:outline-none focus:ring-2 focus:ring-primary">
+                        @else
+                            <ul class="mt-space-sm divide-y divide-outline-variant/40">
+                                @foreach ($team->activeMembers as $m)
+                                    <li class="flex items-center justify-between gap-space-sm py-space-xs">
+                                        <label for="s-{{ $part['key'] }}-{{ $m->id }}" class="font-body-md text-body-md text-on-surface">{{ $m->user->name }} <span class="text-secondary">· {{ $m->role->label() }}</span></label>
+                                        <input id="s-{{ $part['key'] }}-{{ $m->id }}" type="number" name="scores[{{ $part['key'] }}][{{ $m->id }}]" min="0" max="{{ $part['max'] }}" step="0.25" value="{{ old('scores.'.$part['key'].'.'.$m->id, $values[$part['key'].'||'.$m->id] ?? '') }}" class="w-28 rounded-lg border-0 bg-surface-container-lowest px-space-sm py-space-xs font-data-tabular text-data-tabular text-on-surface focus:outline-none focus:ring-2 focus:ring-primary">
+                                    </li>
+                                @endforeach
+                            </ul>
+                        @endif
+                    </fieldset>
+                @endforeach
+                <button class="rounded-lg bg-primary-container px-space-lg py-space-sm font-label-md text-label-md font-medium text-on-primary transition-colors hover:bg-primary">Save my scores</button>
+            </form>
+
+            @if ($isPanelist ?? false)
+                <details class="mt-space-lg rounded-xl bg-surface-container-low p-space-md">
+                    <summary class="cursor-pointer font-label-md text-label-md font-semibold text-on-surface">Questions to ask at the defense</summary>
+                    <div class="mt-space-sm grid grid-cols-1 gap-space-md md:grid-cols-2">@foreach ($questions as $group => $list)<div><div class="font-label-md text-label-md font-semibold text-on-surface">{{ $group }}</div><ul class="mt-1 list-disc space-y-0.5 pl-5 font-body-sm text-body-sm text-secondary">@foreach ($list as $q)<li>{{ $q }}</li>@endforeach</ul></div>@endforeach</div>
+                </details>
+            @endif
+        @elseif ($myParts->isEmpty() && ! $issued)
+            <div class="mt-space-xl flex items-start gap-space-sm rounded-xl bg-surface-container-low p-space-md"><span class="material-symbols-outlined text-[20px] text-outline">visibility</span><p class="font-body-md text-body-md text-secondary">{{ auth()->user()->hasRole(\App\Enums\UserRole::Coordinator, \App\Enums\UserRole::Admin) ? 'View only. The panelists and the adviser enter the scores, and the panel chair issues the verdict.' : 'You can read this evaluation. You have no part of it to fill in.' }}</p></div>
+        @endif
+
+        {{-- Results --}}
+        <section class="mt-space-xl">
+            <div class="flex flex-wrap items-baseline justify-between gap-space-sm"><h2 class="font-headline-sm text-headline-sm text-on-surface">Result per student</h2><span class="font-label-sm text-label-sm text-outline">{{ $profile['rule'] }}</span></div>
+            <div class="mt-space-sm overflow-x-auto">
+                <table class="w-full min-w-[34rem] text-left">
+                    <thead><tr class="border-b border-outline-variant/40 font-label-sm text-label-sm uppercase tracking-wider text-secondary">
+                        <th class="py-space-xs pr-space-md">Student</th>
+                        @foreach ($profile['parts'] as $part)<th class="px-space-sm py-space-xs text-right">{{ \Illuminate\Support\Str::limit($part['label'], 22) }} <span class="text-outline">/{{ $part['max'] }}</span></th>@endforeach
+                        <th class="px-space-sm py-space-xs text-right">Total</th><th class="py-space-xs pl-space-md">Verdict</th>
+                    </tr></thead>
+                    <tbody class="divide-y divide-outline-variant/40">
+                        @foreach ($summary['students'] as $row)
+                            <tr>
+                                <td class="py-space-sm pr-space-md"><div class="font-label-md text-label-md font-semibold text-on-surface">{{ $row['member']->user->name }}</div><div class="font-body-sm text-body-sm text-secondary">{{ $row['member']->role->label() }}</div></td>
+                                @foreach ($profile['parts'] as $part)<td class="px-space-sm py-space-sm text-right font-data-tabular text-data-tabular text-on-surface">{{ $fmt($row['values'][$part['key']] ?? null) }}</td>@endforeach
+                                <td class="px-space-sm py-space-sm text-right font-data-tabular text-data-tabular font-semibold text-on-surface">{{ $fmt($row['total']) }}</td>
+                                <td class="py-space-sm pl-space-md">@if ($row['verdict'])<span class="rounded-full px-2.5 py-0.5 font-label-sm text-label-sm font-semibold {{ $verdictTone($row['verdict']) }}">{{ $row['verdict'] }}</span>@if (! $row['issued'])<span class="ml-1 font-body-sm text-body-sm text-outline">if issued now</span>@endif @else <span class="font-body-sm text-body-sm text-outline">Waiting for scores</span>@endif</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+            <p class="mt-space-xs font-body-sm text-body-sm text-outline">Panel parts are the average of the chair's and the two members' scores.</p>
+        </section>
+
+        {{-- What is missing / issue --}}
+        @if (! $issued)
+            <section class="mt-space-lg">
+                @if ($summary['missing'])
+                    <div class="rounded-xl bg-surface-container-low p-space-md">
+                        <h3 class="font-label-md text-label-md font-semibold text-on-surface">Still needed before the verdict</h3>
+                        <ul class="mt-1 list-disc pl-5 font-body-md text-body-md text-secondary">@foreach (array_slice($summary['missing'], 0, 8) as $m)<li>{{ $m }}</li>@endforeach</ul>
+                    </div>
+                @endif
+                @if ($summary['ready'] && $isChair)
+                    <form method="POST" action="{{ route('evaluations.issue', $defense) }}" class="mt-space-sm rounded-xl bg-primary-fixed/40 p-space-md ring-1 ring-primary/20">
+                        @csrf
+                        <p class="font-body-md text-body-md text-on-surface">Everything is in. Issuing the verdict writes each student's grade and locks the scores. This cannot be undone.</p>
+                        <button class="mt-space-xs rounded-lg bg-inverse-surface px-space-lg py-space-sm font-label-md text-label-md font-medium text-inverse-on-surface transition-colors hover:bg-on-surface">Issue verdict</button>
+                    </form>
+                @elseif ($summary['ready'])
+                    <p class="mt-space-sm font-body-md text-body-md text-secondary">All scores are in. The panel chair issues the verdict.</p>
+                @endif
+            </section>
+        @else
+            <p class="mt-space-lg font-body-md text-body-md text-emerald-800">The verdict was issued. These grades are final and the scores are locked.@if (auth()->user()->hasRole(\App\Enums\UserRole::Coordinator, \App\Enums\UserRole::Admin)) <a href="{{ route('approvals.show', $defense) }}" class="font-semibold underline">Open the approval sheet</a>@endif</p>
+        @endif
+
+        {{-- Findings and corrective actions --}}
+        <section class="mt-space-xl" aria-label="Findings">
+            <div class="flex flex-wrap items-baseline justify-between gap-space-sm"><h2 class="font-headline-sm text-headline-sm text-on-surface">Findings and corrective actions</h2><span class="font-label-sm text-label-sm text-outline">A critical finding must be verified before the verdict.</span></div>
+
+            @if ($findings->isEmpty())
+                <p class="mt-space-sm font-body-md text-body-md text-secondary">No findings recorded.</p>
+            @else
+                <ul class="mt-space-sm divide-y divide-outline-variant/40 border-y border-outline-variant/40">
+                    @foreach ($findings as $f)
+                        @php $tone = ['critical' => 'bg-error-container text-on-error-container', 'major' => 'bg-amber-100 text-amber-900', 'minor' => 'bg-surface-container text-secondary'][$f->severity]; @endphp
+                        <li class="py-space-md">
+                            <div class="flex flex-wrap items-center gap-space-sm">
+                                <span class="rounded-full px-2.5 py-0.5 font-label-sm text-label-sm font-semibold {{ $tone }}">{{ \App\Models\Finding::SEVERITIES[$f->severity] }}</span>
+                                @if ($f->characteristic)<span class="font-label-md text-label-md font-semibold text-on-surface">{{ $f->characteristic }}</span>@endif
+                                <span class="font-body-sm text-body-sm text-outline">{{ $f->author->name }} · {{ $f->created_at->diffForHumans() }}</span>
+                            </div>
+                            <p class="mt-1 whitespace-pre-line font-body-md text-body-md text-on-surface">{{ $f->finding }}</p>
+                            <p class="mt-0.5 whitespace-pre-line font-body-sm text-body-sm text-secondary"><span class="font-semibold">Corrective action:</span> {{ $f->corrective_action }}</p>
+                            <div class="mt-1">
+                                @if ($f->isOpen() && $canScore)
+                                    <form method="POST" action="{{ route('evaluations.findings.verify', $f) }}">@csrf<button class="rounded-lg bg-surface-container px-space-md py-space-xs font-label-md text-label-md font-medium text-on-surface transition-colors hover:bg-surface-container-high">Mark as verified</button></form>
+                                @elseif ($f->isOpen())
+                                    <span class="font-label-md text-label-md text-amber-800">Open</span>
+                                @else
+                                    <span class="font-label-md text-label-md text-emerald-700">Verified by {{ $f->verifier?->name }} · {{ $f->verified_at?->diffForHumans() }}</span>
+                                @endif
+                            </div>
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+
+            @if ($canScore)
+            <details class="mt-space-md rounded-xl bg-surface-container-low p-space-md" @if ($errors->has('finding')) open @endif>
+                <summary class="cursor-pointer font-label-md text-label-md font-semibold text-primary">Record a finding</summary>
+                <form method="POST" action="{{ route('evaluations.findings.add', $defense) }}" class="mt-space-sm grid grid-cols-1 gap-space-md md:grid-cols-12">
+                    @csrf
+                    <div class="md:col-span-5"><label for="f-char" class="font-label-md text-[13px] font-medium text-on-surface">Characteristic (optional)</label>
+                        <input id="f-char" name="characteristic" list="f-chars" maxlength="160" value="{{ old('characteristic') }}" class="mt-1 w-full rounded-lg border-0 bg-surface-container-lowest px-space-sm py-space-sm font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary">
+                        <datalist id="f-chars">@foreach (collect($rubric)->flatten(1)->pluck('label')->unique() as $l)<option value="{{ $l }}"></option>@endforeach</datalist></div>
+                    <div class="md:col-span-3"><label for="f-sev" class="font-label-md text-[13px] font-medium text-on-surface">Severity</label>
+                        <select id="f-sev" name="severity" required class="mt-1 w-full rounded-lg border-0 bg-surface-container-lowest px-space-sm py-space-sm font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary">@foreach (\App\Models\Finding::SEVERITIES as $k => $label)<option value="{{ $k }}" @selected(old('severity') === $k)>{{ $label }}</option>@endforeach</select></div>
+                    <div class="md:col-span-12"><label for="f-text" class="font-label-md text-[13px] font-medium text-on-surface">What did you find?</label>
+                        <textarea id="f-text" name="finding" rows="2" required maxlength="2000" class="mt-1 w-full rounded-lg border-0 bg-surface-container-lowest px-space-sm py-space-sm font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary">{{ old('finding') }}</textarea></div>
+                    <div class="md:col-span-12"><label for="f-action" class="font-label-md text-[13px] font-medium text-on-surface">Required corrective action</label>
+                        <textarea id="f-action" name="corrective_action" rows="2" required maxlength="2000" class="mt-1 w-full rounded-lg border-0 bg-surface-container-lowest px-space-sm py-space-sm font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary">{{ old('corrective_action') }}</textarea></div>
+                    <div class="md:col-span-12"><button class="rounded-lg bg-primary-container px-space-md py-space-sm font-label-md text-label-md font-medium text-on-primary transition-colors hover:bg-primary">Record finding</button></div>
+                </form>
+            </details>
+            @endif
+        </section>
+    </div>
+</x-app-layout>

@@ -1,0 +1,130 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Exceptions\RuleViolation;
+use App\Models\Defense;
+use App\Models\Finding;
+use App\Models\Term;
+use App\Services\FindingService;
+use App\Services\GradingService;
+use App\Support\IsoQualityCriteria;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+
+/**
+ * Defense evaluation. Panelists score their parts, the adviser scores the adviser's part, the coordinator enters
+ * the peer part, and the panel chair issues the verdict. A coordinator or admin can read every evaluation.
+ */
+class EvaluationController extends Controller
+{
+    public function __construct(private GradingService $grading) {}
+
+    public function index(Request $request)
+    {
+        $user = $request->user();
+        $term = Term::current();
+
+        $defenses = $term
+            ? Defense::query()->whereHas('team', fn ($q) => $q->where('term_id', $term->id))
+                ->with(['team.project.staff', 'team.activeMembers', 'panel.user', 'grades'])->orderBy('scheduled_at')->get()
+                ->filter(fn (Defense $d) => $user->can('evaluate', $d))->values()
+            : collect();
+
+        $rows = $defenses->map(function (Defense $d) use ($user) {
+            $summary = $this->grading->summary($d);
+
+            return [
+                'defense' => $d,
+                'mine' => $this->grading->partsFor($d, $user),
+                'summary' => $summary,
+                'chair' => $d->panel->firstWhere('role', 'chair')?->user_id === $user->id,
+            ];
+        });
+
+        return view('evaluations.index', [
+            'term' => $term,
+            'rows' => $rows,
+            'toIssue' => $rows->filter(fn ($r) => $r['chair'] && $r['summary']['ready'])->count(),
+            'issuedCount' => $rows->filter(fn ($r) => $r['summary']['issued'])->count(),
+        ]);
+    }
+
+    public function show(Request $request, Defense $defense)
+    {
+        $this->authorize('evaluate', $defense);
+        $user = $request->user();
+        $defense->load(['team.project.staff.user', 'team.activeMembers.user', 'panel.user']);
+
+        $profile = $this->grading->profile($defense->kind);
+        $mine = $this->grading->partsFor($defense, $user);
+
+        return view('evaluations.show', [
+            'defense' => $defense,
+            'team' => $defense->team,
+            'profile' => $profile,
+            'summary' => $this->grading->summary($defense),
+            'myParts' => collect($profile['parts'])->filter(fn ($p) => in_array($p['key'], $mine, true))->values(),
+            'rubric' => $this->grading->rubric($defense),
+            'scale' => IsoQualityCriteria::SCALE,
+            'questions' => IsoQualityCriteria::QUESTIONS,
+            'findings' => $defense->findings()->with(['author', 'verifier'])->get(),
+            'values' => $this->grading->mine($defense, $user),
+            'isChair' => $defense->panel->firstWhere('role', 'chair')?->user_id === $user->id,
+            'panelCount' => $this->grading->scorers($defense)->count(),
+            'canScore' => $user->can('score', $defense),
+            'isPanelist' => $this->grading->scorers($defense)->contains('user_id', $user->id),
+        ]);
+    }
+
+    public function save(Request $request, Defense $defense): RedirectResponse
+    {
+        $this->authorize('evaluate', $defense);
+
+        try {
+            $this->grading->save($defense, $request->user(), $request->input('scores', []));
+        } catch (RuleViolation $e) {
+            return back()->withInput()->withErrors(['evaluation' => $e->getMessage()]);
+        }
+
+        return back()->with('status', 'Your scores were saved.');
+    }
+
+    public function addFinding(Request $request, Defense $defense, FindingService $findings): RedirectResponse
+    {
+        $this->authorize('score', $defense);
+        $data = $request->validate([
+            'characteristic' => ['nullable', 'string', 'max:160'], 'finding' => ['required', 'string', 'max:2000'],
+            'severity' => ['required', 'in:minor,major,critical'], 'corrective_action' => ['required', 'string', 'max:2000'],
+        ]);
+
+        try {
+            $findings->add($defense, $request->user(), $data['characteristic'] ?? null, $data['finding'], $data['severity'], $data['corrective_action']);
+        } catch (RuleViolation $e) {
+            return back()->withInput()->withErrors(['finding' => $e->getMessage()]);
+        }
+
+        return back()->with('status', 'Finding recorded.');
+    }
+
+    public function verifyFinding(Request $request, Finding $finding, FindingService $findings): RedirectResponse
+    {
+        $this->authorize('score', $finding->defense);
+        $findings->verify($finding, $request->user());
+
+        return back()->with('status', 'Finding marked as verified.');
+    }
+
+    public function issue(Request $request, Defense $defense): RedirectResponse
+    {
+        $this->authorize('evaluate', $defense);
+
+        try {
+            $this->grading->issue($defense, $request->user());
+        } catch (RuleViolation $e) {
+            return back()->withErrors(['evaluation' => $e->getMessage()]);
+        }
+
+        return back()->with('status', 'Verdict issued. The grades are now final.');
+    }
+}
