@@ -186,6 +186,10 @@ Sign in at http://localhost:8000/login. Staff screens need a staff account, and 
 
 These interactions change only what is on the screen. Nothing is saved until phase 1 and later phases land.
 
+### Messages
+
+Students and faculty exchange messages at `/messages`.
+
 ### Running the tests
 
 ```bash
