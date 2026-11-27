@@ -188,6 +188,8 @@ Sign in at http://localhost:8000/login. Staff screens need a staff account, and 
 | Consultations | `/consultations` | Record consultations with the teams you advise |
 | Journals | `/journals` | Read advisees' journal entries and acknowledge them |
 
+Panelists see the documents and project page of each team whose defense they sit on, and can request revisions on them. They cannot open other teams. Evaluation pages ask for "Request a revision" wording.
+
 These interactions change only what is on the screen. Nothing is saved until phase 1 and later phases land.
 
 ### Messages
