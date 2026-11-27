@@ -184,7 +184,7 @@ Sign in at http://localhost:8000/login. Staff screens need a staff account, and 
 | Evaluations | `/evaluations` | Score each student, switch between final defense and proposal, submit, and reach the verdict gate |
 | Criteria | `/evaluation-criteria` | Edit the rubric criteria, load the defaults and reorder them |
 | Approvals | `/approvals` | Sign, unsign or complete the approval sheet at `/approvals/{defense}`, return it for correction or refer it back to the panel, and follow the signature chain |
-| Reports | `/reports` | Switch between results, progress, advisers and panels, and compliance; filter results by project category |
+| Reports | `/reports` | Switch between results, progress, advisers and panels, and compliance; filter results by project category, and export a report |
 | Consultations | `/consultations` | Record consultations with the teams you advise |
 | Journals | `/journals` | Read advisees' journal entries and acknowledge them |
 
