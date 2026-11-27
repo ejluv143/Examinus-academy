@@ -1,13 +1,8 @@
 <header class="fixed left-0 right-0 top-0 z-40 flex h-16 items-center justify-between bg-surface-container-lowest/90 px-space-md shadow-[0_1px_8px_rgba(0,0,0,0.04)] backdrop-blur-xl lg:left-64 lg:px-space-lg">
-    <div class="flex max-w-xl flex-1 items-center gap-space-sm">
+    <div class="flex flex-1 items-center gap-space-sm">
         <button type="button" class="rounded-lg p-space-xs text-on-surface-variant hover:bg-surface-container lg:hidden" @click="nav = true" aria-label="Open menu">
             <span class="material-symbols-outlined">menu</span>
         </button>
-        <div class="relative flex w-full items-center">
-            <span class="material-symbols-outlined absolute left-space-sm text-[20px] text-outline">search</span>
-            <input type="text" placeholder="Search projects, student IDs, manuscripts..."
-                class="w-full rounded-lg border-0 bg-surface-container-low py-space-xs pl-10 pr-space-md font-body-sm text-body-sm text-on-surface placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary">
-        </div>
     </div>
 
     <div class="flex items-center gap-space-md">
@@ -15,6 +10,19 @@
             <span class="material-symbols-outlined text-[18px] text-primary">event</span>
             <span class="font-data-tabular text-data-tabular">{{ \App\Models\Term::current()?->label ?? config('academy.term_label') }}</span>
         </div>
+
+        {{-- Light, dark or system (awcodes/dimmer) --}}
+        <div class="rounded-lg bg-surface-container-low p-0.5 text-on-surface-variant"><x-dimmer::controls /></div>
+
+        @if (app(\App\Services\ChatService::class)->canChat(auth()->user()))
+            <a href="{{ route('chat.index') }}" aria-label="Messages" title="Messages"
+                x-data="{ unread: {{ request()->routeIs('chat.index') ? 0 : app(\App\Services\ChatService::class)->unreadTotal(auth()->user()) }} }"
+                x-init="@if (! request()->routeIs('chat.index')) setInterval(() => { if (! document.hidden) gql('{ unreadMessages }').then(d => unread = d.unreadMessages).catch(() => {}) }, 15000) @endif"
+                class="relative rounded-full p-space-xs text-on-surface-variant transition-colors hover:bg-surface-container">
+                <span class="material-symbols-outlined text-[22px]">chat</span>
+                <span x-show="unread > 0" x-cloak x-text="unread > 99 ? '99+' : unread" class="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-error px-1 font-label-sm text-[10px] font-bold text-on-error"></span>
+            </a>
+        @endif
 
         <button type="button" aria-label="Notifications" class="relative rounded-full p-space-xs text-on-surface-variant transition-colors hover:bg-surface-container">
             <span class="material-symbols-outlined text-[22px]">notifications</span>
@@ -34,6 +42,7 @@
 
             <div x-show="open" x-cloak x-transition class="absolute right-0 mt-2 w-48 rounded-lg bg-surface-container-lowest py-space-xs shadow-lg ring-1 ring-outline-variant/40">
                 <a href="{{ route('profile') }}" class="block px-space-md py-space-sm font-body-md text-body-md text-on-surface hover:bg-surface-container-low">Profile</a>
+                <a href="{{ route('settings') }}" class="block px-space-md py-space-sm font-body-md text-body-md text-on-surface hover:bg-surface-container-low">Settings</a>
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
                     <button type="submit" class="block w-full px-space-md py-space-sm text-left font-body-md text-body-md text-on-surface hover:bg-surface-container-low">Log out</button>

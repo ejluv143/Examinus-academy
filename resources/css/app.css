@@ -1,6 +1,5 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/inter';
-@import '@fontsource-variable/plus-jakarta-sans';
 
 @plugin '@tailwindcss/forms';
 
@@ -9,8 +8,14 @@
 @source '../**/*.blade.php';
 @source '../**/*.js';
 
+/* Three themes: default (the app's own look), light and dark. The switcher (awcodes/dimmer, published in
+   resources/views/vendor/dimmer) sets data-theme on <html>, and adds a `dark` class for the dark theme only. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 /* Design tokens from the approved dashboard mockup (Material-style surface palette). */
 @theme {
+    --color-primary-400: #b4c5ff;   /* used by the Dimmer switcher's active state */
+    --color-primary-500: #2563eb;
     --color-primary: #004ac6;
     --color-primary-container: #2563eb;
     --color-primary-fixed: #dbe1ff;
@@ -74,40 +79,40 @@
 
     --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
     --font-body: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
-    --font-heading: 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, sans-serif;
+    --font-heading: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
 
-    --text-display-lg: 36px;
-    --text-display-lg--line-height: 44px;
+    --text-display-lg: 28px;
+    --text-display-lg--line-height: 36px;
     --text-display-lg--letter-spacing: -0.02em;
-    --text-headline-lg: 30px;
-    --text-headline-lg--line-height: 38px;
+    --text-headline-lg: 28px;
+    --text-headline-lg--line-height: 36px;
     --text-headline-lg--letter-spacing: -0.02em;
-    --text-headline-md: 22px;
+    --text-headline-md: 20px;
     --text-headline-md--line-height: 28px;
     --text-headline-md--letter-spacing: -0.015em;
     --text-headline-sm: 18px;
     --text-headline-sm--line-height: 24px;
     --text-headline-sm--letter-spacing: -0.01em;
-    --text-title-md: 16px;
+    --text-title-md: 15px;
     --text-title-md--line-height: 22px;
     --text-body-lg: 16px;
     --text-body-lg--line-height: 24px;
     --text-body-md: 14px;
     --text-body-md--line-height: 20px;
-    --text-body-sm: 12px;
+    --text-body-sm: 13px;
     --text-body-sm--line-height: 18px;
     --text-data-tabular: 13px;
     --text-data-tabular--line-height: 18px;
-    --text-label-md: 13px;
-    --text-label-md--line-height: 16px;
-    --text-label-sm: 11px;
-    --text-label-sm--line-height: 14px;
+    --text-label-md: 14px;
+    --text-label-md--line-height: 20px;
+    --text-label-sm: 12px;
+    --text-label-sm--line-height: 16px;
     --text-label-sm--letter-spacing: 0.04em;
 }
 
 /* The mockup pairs a text-* size with a font-* family of the same name. */
-@utility font-display-lg  { font-family: var(--font-heading); font-weight: 700; }
-@utility font-headline-lg { font-family: var(--font-heading); font-weight: 700; }
+@utility font-display-lg  { font-family: var(--font-heading); font-weight: 600; }
+@utility font-headline-lg { font-family: var(--font-heading); font-weight: 600; }
 @utility font-headline-md { font-family: var(--font-heading); font-weight: 600; }
 @utility font-headline-sm { font-family: var(--font-heading); font-weight: 600; }
 @utility font-title-md    { font-family: var(--font-heading); font-weight: 600; }
@@ -141,3 +146,171 @@ body {
 }
 
 [x-cloak] { display: none !important; }
+
+/* FullCalendar, matched to the design tokens */
+.academy-calendar {
+    --fc-border-color: var(--color-outline-variant);
+    --fc-page-bg-color: var(--color-surface-container-lowest);
+    --fc-neutral-bg-color: var(--color-surface-container-low);
+    --fc-today-bg-color: color-mix(in srgb, var(--color-primary-fixed) 45%, transparent);
+    --fc-now-indicator-color: var(--color-error);
+    --fc-button-bg-color: var(--color-surface-container-low);
+    --fc-button-border-color: transparent;
+    --fc-button-text-color: var(--color-on-surface);
+    --fc-button-hover-bg-color: var(--color-surface-container);
+    --fc-button-hover-border-color: transparent;
+    --fc-button-active-bg-color: var(--color-primary-container);
+    --fc-button-active-border-color: transparent;
+    font-family: var(--font-body);
+    font-size: 0.8125rem;
+}
+.academy-calendar .fc-toolbar-title { font-family: var(--font-heading); font-size: 1.125rem; font-weight: 700; }
+.academy-calendar .fc-button { border-radius: var(--radius-lg); text-transform: none; font-weight: 600; box-shadow: none !important; }
+.academy-calendar .fc-button-active { color: var(--color-on-primary) !important; }
+.academy-calendar .fc-event { cursor: pointer; border-radius: 0.375rem; padding: 1px 3px; }
+
+/* Rich text written in the editor and shown back as HTML (App\Support\Markdown) */
+.rich-text { font-size: 0.9375rem; line-height: 1.6; color: var(--color-on-surface); overflow-wrap: anywhere; }
+.rich-text > * + * { margin-top: 0.6em; }
+.rich-text h1, .rich-text h2, .rich-text h3 { font-family: var(--font-heading); font-weight: 700; line-height: 1.25; }
+.rich-text h1 { font-size: 1.25rem; } .rich-text h2 { font-size: 1.125rem; } .rich-text h3 { font-size: 1rem; }
+.rich-text ul { list-style: disc; padding-left: 1.4em; } .rich-text ol { list-style: decimal; padding-left: 1.4em; }
+.rich-text a { color: var(--color-primary); text-decoration: underline; }
+.rich-text code { background: var(--color-surface-container); border-radius: 0.25rem; padding: 0.05em 0.35em; font-size: 0.9em; }
+.rich-text pre { background: var(--color-surface-container-low); border-radius: 0.5rem; padding: 0.75rem; overflow-x: auto; }
+.rich-text blockquote { border-left: 3px solid var(--color-outline-variant); padding-left: 0.9em; color: var(--color-secondary); }
+
+/* The editor sits in a form field */
+.rich-field .bn-container { border-radius: 0.5rem; background: var(--color-surface-container-low); }
+.rich-field .bn-editor { min-height: 7rem; padding-inline: 0.5rem; background: transparent; }
+.rich-field:focus-within .bn-container { box-shadow: 0 0 0 2px var(--color-primary); }
+
+/* Typography system: one family (Inter). Page title 600 28px, section 600 18-20px, card 600 15px, body 400 14px,
+   navigation 500 14px, table headers 600 12px, form labels 500 13px, buttons 500 14px. */
+.bn-container, .bn-editor, .bn-container [class*="bn-"] { font-family: var(--font-body); }
+.bn-editor { font-size: 14px; }
+
+/* ---------------------------------------------------------------------------------------------------------------
+   Dark mode. The same design tokens with a dark palette, so every page follows without its own dark classes.
+   Surfaces go from the darkest (lowest) to the lightest (highest); text and tints are lifted for contrast.
+   --------------------------------------------------------------------------------------------------------------- */
+:root.dark {
+    color-scheme: dark;
+
+    --color-background: #0e1420;
+    --color-on-background: #e3ebf7;
+    --color-surface: #0e1420;
+    --color-surface-bright: #2a3850;
+    --color-surface-dim: #0b101a;
+    --color-surface-tint: #b4c5ff;
+    --color-surface-variant: #27354d;
+    --color-surface-container-lowest: #0a0f19;
+    --color-surface-container-low: #141c2b;
+    --color-surface-container: #1a2538;
+    --color-surface-container-high: #223048;
+    --color-surface-container-highest: #2b3b56;
+    --color-on-surface: #e3ebf7;
+    --color-on-surface-variant: #b9c2d3;
+    --color-inverse-surface: #1d2b45;
+    --color-inverse-on-surface: #eaf1ff;
+    --color-outline: #8b95a8;
+    --color-outline-variant: #3a465b;
+
+    --color-primary: #b4c5ff;
+    --color-primary-container: #2f5fe0;
+    --color-primary-fixed: #1c2e5e;
+    --color-primary-fixed-dim: #3a57a8;
+    --color-on-primary: #0b1c4d;
+    --color-on-primary-container: #ffffff;
+    --color-on-primary-fixed: #dbe1ff;
+    --color-on-primary-fixed-variant: #b4c5ff;
+    --color-inverse-primary: #2563eb;
+
+    --color-secondary: #bec6e0;
+    --color-secondary-container: #2c3650;
+    --color-secondary-fixed: #2c3650;
+    --color-secondary-fixed-dim: #4a5778;
+    --color-on-secondary: #1b2336;
+    --color-on-secondary-container: #dae2fd;
+    --color-on-secondary-fixed: #dae2fd;
+    --color-on-secondary-fixed-variant: #bec6e0;
+
+    --color-tertiary: #adc6ff;
+    --color-tertiary-container: #2f6ad0;
+    --color-tertiary-fixed: #1c2e5e;
+    --color-tertiary-fixed-dim: #3a57a8;
+    --color-on-tertiary: #002f66;
+    --color-on-tertiary-container: #edf0ff;
+    --color-on-tertiary-fixed: #d8e2ff;
+    --color-on-tertiary-fixed-variant: #adc6ff;
+
+    --color-error: #ffb4ab;
+    --color-error-container: #5c1a17;
+    --color-on-error: #690005;
+    --color-on-error-container: #ffdad6;
+}
+
+/* The few fixed Tailwind colours the pages use for status tints, softened for a dark background. */
+:root.dark .bg-white { background-color: var(--color-surface-container-lowest); }
+:root.dark .text-black, :root.dark .text-gray-900, :root.dark .text-gray-800 { color: var(--color-on-surface); }
+:root.dark .text-gray-700, :root.dark .text-gray-600, :root.dark .text-gray-500 { color: var(--color-on-surface-variant); }
+:root.dark .bg-gray-50, :root.dark .bg-gray-100 { background-color: var(--color-surface-container-low); }
+:root.dark .border-gray-300 { border-color: var(--color-outline-variant); }
+
+:root.dark .bg-emerald-50 { background-color: color-mix(in srgb, #10b981 14%, transparent); }
+:root.dark .bg-emerald-100 { background-color: color-mix(in srgb, #10b981 22%, transparent); }
+:root.dark .text-emerald-700, :root.dark .text-emerald-800, :root.dark .text-emerald-900, :root.dark .text-green-600 { color: #6ee7b7; }
+:root.dark .ring-emerald-200 { --tw-ring-color: color-mix(in srgb, #10b981 35%, transparent); }
+
+:root.dark .bg-amber-50 { background-color: color-mix(in srgb, #f59e0b 14%, transparent); }
+:root.dark .bg-amber-100 { background-color: color-mix(in srgb, #f59e0b 22%, transparent); }
+:root.dark .text-amber-700, :root.dark .text-amber-800, :root.dark .text-amber-900 { color: #fcd34d; }
+:root.dark .ring-amber-200 { --tw-ring-color: color-mix(in srgb, #f59e0b 35%, transparent); }
+
+:root.dark .bg-rose-50 { background-color: color-mix(in srgb, #f43f5e 14%, transparent); }
+:root.dark .text-rose-800, :root.dark .text-rose-900 { color: #fda4af; }
+:root.dark .ring-rose-200 { --tw-ring-color: color-mix(in srgb, #f43f5e 35%, transparent); }
+
+:root.dark .text-red-600 { color: #fca5a5; }
+:root.dark .bg-sky-50 { background-color: color-mix(in srgb, #0ea5e9 14%, transparent); }
+:root.dark .text-sky-800 { color: #7dd3fc; }
+
+/* The sidebar is a dark navy panel in both modes, so inside it the tokens keep their light-mode values
+   (light text on navy) instead of flipping with the page. */
+:root.dark aside[aria-label$="navigation"] {
+    --color-surface-variant: #d3e4fe;
+    --color-outline-variant: #c3c6d7;
+    --color-surface-container-lowest: #ffffff;
+    --color-surface-container-high: #dce9ff;
+    --color-on-primary-container: #eeefff;
+    --color-primary-container: #2563eb;
+    --color-on-primary: #ffffff;
+    --color-primary: #004ac6;
+    --color-inverse-on-surface: #eaf1ff;
+}
+
+/* ---------------------------------------------------------------------------------------------------------------
+   Light theme: an all-light look. The default theme keeps the navy sidebar; here the sidebar is light too and the
+   page is a cooler, cleaner white. Everything else (cards, text, accents) is the same palette as the default.
+   --------------------------------------------------------------------------------------------------------------- */
+:root[data-theme="light"] {
+    --color-background: #f5f7fb;
+    --color-surface: #f5f7fb;
+    --color-surface-bright: #ffffff;
+    --color-surface-container-low: #f0f3f9;
+    --color-surface-container: #e8edf6;
+    --color-surface-container-high: #dfe6f2;
+    --color-surface-container-highest: #d6deec;
+    --color-outline-variant: #cbd3e1;
+}
+
+:root[data-theme="light"] aside[aria-label$="navigation"] {
+    --color-inverse-surface: #ffffff;
+    --color-inverse-on-surface: #0b1c30;
+    --color-surface-variant: #4a5870;              /* menu text */
+    --color-outline-variant: #8a96ab;              /* section labels */
+    --color-surface-container-lowest: #0b1c30;     /* brand name and the text of a hovered item */
+    --color-surface-container-high: #cfdcf3;       /* hover background */
+    box-shadow: 1px 0 0 var(--color-outline-variant);
+}
+:root[data-theme="light"] aside[aria-label$="navigation"] .bg-inverse-surface\/60 { background-color: var(--color-surface-container-low); }
