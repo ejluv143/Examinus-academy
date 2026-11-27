@@ -5,6 +5,7 @@
         ['label' => 'Proposal', 'icon' => 'description', 'route' => 'student.project.show', 'match' => 'student.project.*'],
         ['label' => 'Submissions', 'icon' => 'upload_file', 'route' => 'student.submissions.index', 'match' => 'student.submissions.*'],
         ['label' => 'Progress Journal', 'icon' => 'edit_note', 'route' => 'student.journal.index', 'match' => 'student.journal.*'],
+        ['label' => 'Diagrams', 'icon' => 'account_tree', 'route' => 'student.diagrams.index', 'match' => 'student.diagrams.*'],
         ['label' => 'Settings', 'icon' => 'settings', 'route' => 'settings', 'match' => 'settings'],
     ];
 @endphp

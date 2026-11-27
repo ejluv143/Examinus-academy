@@ -128,7 +128,7 @@ Then open:
 ### Notes
 
 - **`.env` database host:** keep `DB_HOST=db` (the Docker service name). `php artisan serve` ignores container environment variables that `.env` also defines, so `.env` is the single source of truth. From your own terminal use `127.0.0.1` and port `3307`.
-- **exFAT drives:** exFAT has no symlinks. Install frontend packages with `npm install --no-bin-links` and call tools through `node node_modules/<pkg>/...`, for example `node node_modules/vite/bin/vite.js build`. Set `git config core.fileMode false` there.
+- **exFAT drives:** exFAT has no symlinks. Install frontend packages with `npm install --no-bin-links` and call tools through `node node_modules/<pkg>/...`, for example `node node_modules/vite/bin/vite.js build`. Set `git config core.fileMode false` there. Mermaid and @xyflow/react are installed this way too, so run `npm install --no-bin-links` on exFAT before the build.
 - **Icons:** Material Symbols load from Google Fonts, so the pages need internet access for icons. Self-hosting is tracked as an issue.
 
 ## Usage
@@ -158,6 +158,7 @@ php artisan academy:term 2026-2027 1
 | My Team | `/student/team` | Create a team (becomes its Project Manager by default) or join with an 8-character code, pick a role, change role, leave |
 | Proposal | `/student/proposal` | Fill in the title, category, scope, limitations and plan, choose an adviser, and submit |
 | Submissions | `/student/submissions` | Upload deliverables D1 to D19 and open the version history |
+| Diagrams | `/student/diagrams` | Write a Mermaid diagram or draw a flow on the visual canvas; the team's diagrams show on the project page and in the GraphQL API |
 | Journal | `/student/journal` | Write journal entries for the team |
 
 The student pages read their data through a GraphQL API at `/graphql` (schema in `graphql/schema.graphql`).
