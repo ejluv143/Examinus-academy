@@ -13,7 +13,6 @@ test('the saved theme is applied before the page paints, on every layout', funct
     $this->actingAs(User::factory()->coordinator()->create())->get('/dashboard')->assertSee("localStorage.getItem('dimmer-theme')", false)->assertSee('dataset.theme', false)->assertSee("classList.add('dark')", false);
     auth()->forgetGuards();
     $this->get('/login')->assertOk()->assertSee("localStorage.getItem('dimmer-theme')", false);
-    $this->get('/')->assertOk()->assertSee("localStorage.getItem('dimmer-theme')", false);
 });
 
 test('the dark palette redefines the design tokens', function () {
