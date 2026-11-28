@@ -12,10 +12,10 @@ RUN npm run build
 # 2) The app: Apache + PHP 8.3, code, production packages and the built assets.
 FROM php:8.3-apache
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        git unzip libzip-dev libicu-dev libpng-dev libjpeg-dev libfreetype6-dev libonig-dev \
+        git unzip curl libzip-dev libicu-dev libpng-dev libjpeg-dev libfreetype6-dev libonig-dev \
     && docker-php-ext-configure gd --with-freetype --with-jpeg \
     && docker-php-ext-install pdo_mysql mbstring zip intl gd bcmath pcntl opcache \
-    && a2enmod rewrite headers \
+    && a2enmod rewrite headers deflate \
     && rm -rf /var/lib/apt/lists/*
 
 COPY docker/render/php.ini /usr/local/etc/php/conf.d/zz-examinus.ini
@@ -28,6 +28,8 @@ RUN composer install --no-dev --no-scripts --no-autoloader --prefer-dist --no-in
 
 COPY . .
 COPY --from=assets /app/public/build public/build
+# The Word-style editor (WordCraft, about 70 MB) is fetched with a pinned version and checksum, not kept in git.
+RUN sh scripts/fetch-wordcraft.sh
 RUN composer dump-autoload --optimize --no-dev --no-scripts \
     && php artisan package:discover --ansi \
     && mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views storage/logs storage/app/private bootstrap/cache \

@@ -16,6 +16,7 @@ use App\Http\Controllers\EvaluationController;
 use App\Http\Controllers\ProjectRegistryController;
 use App\Http\Controllers\Student\DashboardController as StudentDashboardController;
 use App\Http\Controllers\Student\DiagramController;
+use App\Http\Controllers\Student\DocumentController as StudentDocumentController;
 use App\Http\Controllers\Student\JournalController;
 use App\Http\Controllers\Student\ProjectController;
 use App\Http\Controllers\Student\SubmissionController;
@@ -46,6 +47,12 @@ Route::middleware(['auth', 'verified', 'role:student'])->prefix('student')->name
     Route::get('journal', [JournalController::class, 'index'])->name('journal.index');
 
     Route::get('diagrams', [DiagramController::class, 'index'])->name('diagrams.index');
+
+    Route::get('documents', [StudentDocumentController::class, 'index'])->name('documents.index');
+    Route::get('documents/{document}', [StudentDocumentController::class, 'show'])->name('documents.show');
+    Route::get('documents/{document}/file', [StudentDocumentController::class, 'file'])->name('documents.file');
+    Route::put('documents/{document}/file', [StudentDocumentController::class, 'store'])->name('documents.store');
+    Route::get('documents/{document}/download/{format}', [StudentDocumentController::class, 'download'])->whereIn('format', ['pdf', 'docx'])->name('documents.download');
 
     Route::get('submissions', [SubmissionController::class, 'index'])->name('submissions.index');
     Route::get('submissions/files/{version}', [SubmissionController::class, 'download'])->name('submissions.download');

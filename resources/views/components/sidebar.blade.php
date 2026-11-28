@@ -32,8 +32,8 @@
 @endphp
 
 <aside
-    class="fixed left-0 top-0 z-50 flex h-full w-64 flex-col justify-between bg-inverse-surface text-inverse-on-surface shadow-[0_1px_8px_rgba(0,0,0,0.06)] transition-transform lg:translate-x-0"
-    :class="nav ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'"
+    class="fixed left-0 top-0 z-50 flex h-full w-64 flex-col justify-between bg-inverse-surface text-inverse-on-surface shadow-[0_1px_8px_rgba(0,0,0,0.06)] transition-transform"
+    :class="nav && ! fullscreen ? 'translate-x-0' : ((collapsed || fullscreen) ? '-translate-x-full' : '-translate-x-full lg:translate-x-0')"
     aria-label="Main navigation"
 >
     <div class="flex flex-col overflow-y-auto">

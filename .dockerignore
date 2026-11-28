@@ -12,3 +12,4 @@ tests
 docs
 .github
 bootstrap/cache/*.php
+public/wordcraft

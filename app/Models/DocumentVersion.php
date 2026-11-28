@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class DocumentVersion extends Model
 {
-    protected $fillable = ['document_id', 'number', 'path', 'original_name', 'mime', 'size', 'sha256', 'uploaded_by', 'note'];
+    protected $fillable = ['document_id', 'number', 'path', 'original_name', 'mime', 'size', 'sha256', 'uploaded_by', 'note', 'source'];
 
     public function document(): BelongsTo
     {
@@ -29,6 +29,12 @@ class DocumentVersion extends Model
     public function isPdf(): bool
     {
         return strtolower(pathinfo($this->original_name, PATHINFO_EXTENSION)) === 'pdf';
+    }
+
+    /** Written in the app (the PDF was generated from `source`) rather than uploaded as a file. */
+    public function isWritten(): bool
+    {
+        return $this->source !== null;
     }
 
     public function humanSize(): string

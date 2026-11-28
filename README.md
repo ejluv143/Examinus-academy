@@ -129,6 +129,7 @@ Then open:
 
 - **`.env` database host:** keep `DB_HOST=db` (the Docker service name). `php artisan serve` ignores container environment variables that `.env` also defines, so `.env` is the single source of truth. From your own terminal use `127.0.0.1` and port `3307`.
 - **exFAT drives:** exFAT has no symlinks. Install frontend packages with `npm install --no-bin-links` and call tools through `node node_modules/<pkg>/...`, for example `node node_modules/vite/bin/vite.js build`. Set `git config core.fileMode false` there. Mermaid and @xyflow/react are installed this way too, so run `npm install --no-bin-links` on exFAT before the build.
+- **Word-style editor (WordCraft):** My Documents embeds WordCraft's web build (about 70 MB, Apache-2.0 or MIT). It is not kept in git: `sh scripts/fetch-wordcraft.sh` downloads the pinned version into `public/wordcraft/` after checking its SHA-256, and `Dockerfile.render` runs it at build time. It needs a browser with WebGL2 or WebGPU; without one the page offers the simple text editor. The server must send `.wasm` as `application/wasm` (the Render image does, and compresses it).
 - **Icons:** Material Symbols load from Google Fonts, so the pages need internet access for icons. Self-hosting is tracked as an issue.
 
 ## Usage
@@ -165,7 +166,8 @@ php artisan academy:term 2026-2027 1
 | Dashboard | `/student` | See their team, proposal status, adviser, and the next step |
 | My Team | `/student/team` | Create a team (becomes its Project Manager by default) or join with an 8-character code, pick a role, change role, leave |
 | Proposal | `/student/proposal` | Fill in the title, category, scope, limitations and plan, choose an adviser, and submit |
-| Submissions | `/student/submissions` | Upload deliverables D1 to D19 and open the version history |
+| Submissions | `/student/submissions` | Upload deliverables D1 to D19 and open the version history; or, for D4, D6, D10, D15 and D16, choose **Write it here** and save the text as the next version (it becomes a PDF) |
+| My Documents | `/student/documents` | Write documents in a Word-style editor ([WordCraft](https://github.com/storytold/wordcraft), embedded) or a simple text editor, keep drafts, download them as Word or PDF, or send a PDF in as a deliverable. Only the owner can see a document |
 | Diagrams | `/student/diagrams` | Write a Mermaid diagram or draw a flow on the visual canvas; the team's diagrams show on the project page and in the GraphQL API |
 | Journal | `/student/journal` | Write journal entries for the team |
 

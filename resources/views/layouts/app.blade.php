@@ -14,7 +14,14 @@
         @vite(['resources/css/app.css', 'resources/js/app.js'])
         @livewireStyles
     </head>
-    <body class="bg-surface font-body text-body-md text-on-surface antialiased" x-data="{ nav: false }">
+    <body class="bg-surface font-body text-body-md text-on-surface antialiased" x-data="{
+        nav: false,
+        collapsed: localStorage.getItem('sidebarCollapsed') === '1',
+        fullscreen: false,
+        // Phones open the menu as a drawer; larger screens hide it to give the page the whole width.
+        toggleMenu() { window.matchMedia('(min-width: 1024px)').matches ? this.collapsed = ! this.collapsed : this.nav = ! this.nav; },
+        toggleFullscreen() { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}); },
+    }" x-init="$watch('collapsed', v => localStorage.setItem('sidebarCollapsed', v ? '1' : '0'))" @fullscreenchange.window="fullscreen = !! document.fullscreenElement">
         @if (auth()->user()->isStudent())
             <x-student-sidebar />
         @else
@@ -24,10 +31,10 @@
         {{-- Mobile backdrop --}}
         <div x-show="nav" x-cloak x-transition.opacity @click="nav = false" class="fixed inset-0 z-40 bg-inverse-surface/50 lg:hidden"></div>
 
-        <div class="lg:pl-64">
+        <div class="transition-[padding] duration-200" :class="(collapsed || fullscreen) ? 'lg:pl-0' : 'lg:pl-64'">
             <x-topbar />
 
-            <main class="relative min-h-screen bg-surface pt-16">
+            <main class="relative min-h-screen bg-surface" :class="fullscreen ? 'pt-0' : 'pt-16'">
                 @if (isset($header))
                     <div class="mx-auto w-full max-w-7xl px-space-lg pt-space-lg">
                         {{ $header }}
