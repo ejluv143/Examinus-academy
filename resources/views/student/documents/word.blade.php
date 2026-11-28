@@ -1,16 +1,29 @@
 <x-app-layout>
     <x-slot name="title">{{ $document->title }}</x-slot>
 
-    <div class="min-h-screen bg-surface-container" x-data="wordApp(@js($document->id), @js($document->title), @js($hasTeam), @js($uploads), @js(['file' => route('student.documents.file', $document), 'store' => route('student.documents.store', $document), 'submissions' => route('student.submissions.index'), 'new' => route('student.documents.index')]))" x-init="init()">
+    <div class="min-h-screen bg-surface-container" x-data="wordApp(@js($document->id), @js($document->title), @js($hasTeam), @js($uploads), @js($document->isLocked() ? $document->submitted_code.' version '.$document->submitted_version : null), @js(['file' => route('student.documents.file', $document), 'store' => route('student.documents.store', $document), 'submissions' => route('student.submissions.index'), 'new' => route('student.documents.index')]))" x-init="init()">
         <div class="sticky z-30 flex flex-wrap items-center gap-x-space-md gap-y-space-xs border-b border-outline-variant/40 bg-surface-container-lowest px-space-md py-space-sm" :class="fullscreen ? 'top-0' : 'top-16'">
             <a href="{{ route('student.documents.index') }}" class="flex items-center gap-1 font-label-md text-label-md text-secondary hover:text-on-surface"><span class="material-symbols-outlined text-[18px]">arrow_back</span><span class="hidden sm:inline">My Documents</span></a>
-            <input x-model="title" @input="titleChanged()" maxlength="200" aria-label="Document title" placeholder="Untitled document" class="min-w-0 flex-1 rounded-lg border-0 bg-transparent px-space-sm py-space-xs font-title-md text-title-md font-semibold text-on-surface hover:bg-surface-container-low focus:bg-surface-container-low focus:outline-none focus:ring-2 focus:ring-primary">
+            <input x-model="title" @input="titleChanged()" :readonly="lockedAs" maxlength="200" aria-label="Document title" placeholder="Untitled document" class="min-w-0 flex-1 rounded-lg border-0 bg-transparent px-space-sm py-space-xs font-title-md text-title-md font-semibold text-on-surface hover:bg-surface-container-low focus:bg-surface-container-low focus:outline-none focus:ring-2 focus:ring-primary">
             <button type="button" @click="collapsed = ! collapsed" class="hidden items-center gap-1 rounded-lg px-space-sm py-space-xs font-label-md text-label-md text-secondary hover:bg-surface-container hover:text-on-surface lg:flex" :title="collapsed ? 'Show the menu' : 'Hide the menu'"><span class="material-symbols-outlined text-[18px]" x-text="collapsed ? 'left_panel_open' : 'left_panel_close'">left_panel_close</span><span x-text="collapsed ? 'Show menu' : 'Hide menu'"></span></button>
             <button type="button" @click="toggleFullscreen()" class="hidden items-center gap-1 rounded-lg px-space-sm py-space-xs font-label-md text-label-md text-secondary hover:bg-surface-container hover:text-on-surface sm:flex" :title="fullscreen ? 'Exit full screen' : 'Full screen'"><span class="material-symbols-outlined text-[18px]" x-text="fullscreen ? 'fullscreen_exit' : 'fullscreen'">fullscreen</span><span x-text="fullscreen ? 'Exit full screen' : 'Full screen'"></span></button>
             <span class="font-body-sm text-body-sm" :class="unsaved ? 'text-error' : 'text-secondary'" x-text="state"></span>
             <a href="{{ route('student.documents.download', [$document, 'docx']) }}" class="flex items-center gap-1 rounded-lg bg-surface-container px-space-md py-space-xs font-label-md text-label-md font-medium text-on-surface hover:bg-surface-container-high" title="The last saved version"><span class="material-symbols-outlined text-[18px]">download</span>Saved .docx</a>
         </div>
 
+        @if ($document->returned_note && ! $document->isLocked())
+            <div class="flex items-start gap-space-sm border-b border-outline-variant/40 bg-amber-100 px-space-md py-space-sm font-body-md text-body-md text-amber-900"><span class="material-symbols-outlined text-[20px]">edit_note</span><span><strong>Your adviser asked for changes:</strong> {{ $document->returned_note }}</span></div>
+        @endif
+
+        @if ($document->isLocked())
+            <div class="mx-auto mt-space-xl max-w-2xl rounded-xl bg-surface-container-lowest p-space-lg text-center ring-1 ring-outline-variant/40">
+                <span class="material-symbols-outlined text-[40px] text-primary">lock</span>
+                <h2 class="mt-space-xs font-title-md text-title-md font-semibold text-on-surface">Sent in as {{ $document->submitted_code }} version {{ $document->submitted_version }}</h2>
+                <p class="mt-space-xs font-body-md text-body-md text-secondary">This document is locked so your adviser reviews exactly what you sent. To change it, make a copy to revise and send that in as the next version.</p>
+                <div x-show="error" x-cloak role="alert" class="mt-space-md rounded-lg bg-error-container px-space-md py-space-sm font-body-md text-body-md text-on-error-container" x-text="error"></div>
+                <button type="button" @click="revise()" class="mt-space-md inline-flex items-center gap-1.5 rounded-lg bg-primary-container px-space-lg py-space-sm font-label-md text-label-md font-medium text-on-primary hover:bg-primary"><span class="material-symbols-outlined text-[18px]">edit_note</span>Make a copy to revise</button>
+            </div>
+        @else
         <div class="border-b border-outline-variant/40 bg-surface-container-low px-space-md py-space-xs font-body-sm text-body-sm text-secondary">
             <strong class="font-semibold text-on-surface">File › Save</strong> (or Ctrl+S) keeps your draft here. <strong class="font-semibold text-on-surface">File › Export as PDF</strong> lets you download the PDF or send it in as a deliverable.
         </div>
@@ -25,6 +38,7 @@
 
         <iframe x-ref="frame" x-show="! failed" title="WordCraft word processor" src="{{ url('/wordcraft/index.html?host=parent') }}" allow="fullscreen; clipboard-read; clipboard-write" allowfullscreen
             class="block w-full border-0 bg-surface-container" :style="'height: calc(100vh - ' + (fullscreen ? '4.75rem' : '8.75rem') + ')'"></iframe>
+        @endif
 
         {{-- A PDF exported from WordCraft --}}
         <div x-show="pdf" x-cloak x-transition.opacity class="fixed inset-0 z-[60] flex items-center justify-center bg-inverse-surface/50 p-space-md" @keydown.escape.window="pdf = null">
@@ -54,9 +68,9 @@
     </div>
 
     <script>
-        function wordApp(id, title, hasTeam, uploads, urls) {
+        function wordApp(id, title, hasTeam, uploads, lockedAs, urls) {
             return {
-                id, title, hasTeam, uploads, urls,
+                id, title, hasTeam, uploads, lockedAs, urls,
                 state: 'Starting the editor…', unsaved: false, error: '', failed: '', ready: false, titleTimer: null,
                 pdf: null, pdfName: '', pdfSize: '', code: '', note: '', sending: false, sentMessage: '',
                 csrf: document.querySelector('meta[name="csrf-token"]').content,
@@ -114,8 +128,17 @@
                         const file = new File([this.pdf], this.pdfName, { type: 'application/pdf' });
                         const v = (await gqlUpload('mutation($f: Upload!, $n: String) { uploadDeliverable(code: "' + this.code + '", file: $f, note: $n) { number } }', file, { n: this.note || null })).uploadDeliverable;
                         this.sentMessage = 'Sent in as ' + this.code + ' version ' + v.number + '.'; this.note = '';
-                    } catch (e) { this.error = e.message; this.pdf = this.pdf; }
+                        // Lock the document to what was just sent; the server finds the version itself.
+                        await gql('mutation($id: ID!, $c: String!) { lockMyDocument(id: $id, code: $c) { id } }', { id: this.id, c: this.code });
+                        this.sentMessage += ' This document is now locked.';
+                        setTimeout(() => window.location.reload(), 2500);
+                    } catch (e) { this.error = e.message; }
                     this.sending = false;
+                },
+                async revise() {
+                    this.error = '';
+                    try { const d = (await gql('mutation($id: ID!) { reviseMyDocument(id: $id) { id } }', { id: this.id })).reviseMyDocument; window.location = this.urls.new + '/' + d.id; }
+                    catch (e) { this.error = e.message; }
                 },
                 titleChanged() {
                     clearTimeout(this.titleTimer);

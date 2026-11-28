@@ -166,8 +166,8 @@ php artisan academy:term 2026-2027 1
 | Dashboard | `/student` | See their team, proposal status, adviser, and the next step |
 | My Team | `/student/team` | Create a team (becomes its Project Manager by default) or join with an 8-character code, pick a role, change role, leave |
 | Proposal | `/student/proposal` | Fill in the title, category, scope, limitations and plan, choose an adviser, and submit |
-| Submissions | `/student/submissions` | Upload deliverables D1 to D19 and open the version history; or, for D4, D6, D10, D15 and D16, choose **Write it here** and save the text as the next version (it becomes a PDF) |
-| My Documents | `/student/documents` | Write documents in a Word-style editor ([WordCraft](https://github.com/storytold/wordcraft), embedded) or a simple text editor, keep drafts, download them as Word or PDF, or send a PDF in as a deliverable. Only the owner can see a document |
+| Submissions | `/student/submissions` | Upload deliverables D1 to D19 and open the version history. To write a deliverable in the app, use My Documents and send it in from there |
+| My Documents | `/student/documents` | Write documents in a Word-style editor ([WordCraft](https://github.com/storytold/wordcraft), embedded) or a simple text editor, keep drafts, download them as Word or PDF, or send a PDF in as a deliverable. A document that was sent in is locked (read-only, shown as "sent in as D4 v2"), so the adviser reviews exactly what was sent; to change it, make a copy to revise, or wait for the adviser to return it (which unlocks it and shows the adviser's note). Only the owner can see a document |
 | Diagrams | `/student/diagrams` | Write a Mermaid diagram or draw a flow on the visual canvas; the team's diagrams show on the project page and in the GraphQL API |
 | Journal | `/student/journal` | Write journal entries for the team |
 
@@ -191,7 +191,7 @@ The home page (`/`) goes straight to the sign-in page at http://localhost:8000/l
 | Overview | `/dashboard` | Read the coordinator metrics, items needing attention, stage distribution and deadlines |
 | Projects | `/projects` | Search, filter by stage tab and status |
 | Advisers | `/advisers` | Assign each team's adviser and see the adviser rule |
-| Document Reviews | `/document-reviews` | Read comment threads, filter All, Mine, Open and Resolved, resolve and reopen |
+| Document Reviews | `/document-reviews` | Read comment threads, filter All, Mine, Open and Resolved, resolve and reopen. The team's adviser can **return the latest version for revision** (a note is required; it unlocks the student's document) or **approve** it; each deliverable shows Submitted, Revision requested or Approved, and an approved one takes no new version until the adviser returns it |
 | Panel Assignments | `/panel-assignments` | Seat a candidate, add a content expert, see why the adviser cannot be chosen |
 | Defense Schedules | `/defense-schedules` | Pick a session in the weekly calendar, filter by kind, resolve a room or panelist conflict |
 | Evaluations | `/evaluations` | Score each student, switch between final defense and proposal, submit, and reach the verdict gate |
@@ -284,7 +284,7 @@ Work is tracked as [GitHub issues](https://github.com/ejluv143/Examinus-academy/
 | Phase | Content | Status |
 |---|---|---|
 | 0 | Layout, sidebar and the ten staff screens on sample data | Done |
-| 1 | Users, roles, terms, teams and the proposal flow | In progress: student accounts, dashboard, teams and proposal are done. Adviser review and staff screens on real data come next |
+| 1 | Users, roles, terms, teams and the proposal flow | In progress: student accounts, dashboard, teams, proposal, My Documents and the adviser's return or approval of deliverables are done. Staff screens on real data come next |
 | 2 | Deliverables D1 to D19, versions and secure file uploads | Planned |
 | 3 | PDF viewer with page and text comments | Planned |
 | 4 | Defenses, panels, score sheets and verdicts | Blocked on the official SIC forms |
@@ -410,7 +410,7 @@ Not chosen yet. The choice depends on the school's intellectual property policy 
 
 **Pre-alpha, in active development.**
 
-- **Done:** the app shell and the ten staff screens on sample data, the student area on real data (accounts, dashboard, teams, proposal), Docker setup, CI, the test suite, the design document and the hosting request.
-- **Next:** the rest of phase 1: the adviser's review of a proposal, then the staff screens on real data ([#2](https://github.com/ejluv143/Examinus-academy/issues/2)).
+- **Done:** the app shell and the ten staff screens on sample data, the student area on real data (accounts, dashboard, teams, proposal, submissions, My Documents with a Word-style editor), the adviser's return for revision or approval of a deliverable, a Render deployment blueprint, Docker setup, CI, the test suite, the design document and the hosting request.
+- **Next:** the rest of phase 1: the staff screens on real data, then notifications when an adviser decides or a team sends something in ([#2](https://github.com/ejluv143/Examinus-academy/issues/2)).
 - **Waiting on others:** answers from the school IT office ([#9](https://github.com/ejluv143/Examinus-academy/issues/9)) and the official evaluation forms ([#8](https://github.com/ejluv143/Examinus-academy/issues/8)).
-- **Not deployed anywhere yet.**
+- **Deployment:** a Render blueprint exists (`render.yaml`, `docs/deploy-render.md`), but it is not confirmed live yet (the deploy log from 28 Nov ended in a health-check timeout).

@@ -8,6 +8,7 @@ use App\Enums\TeamRole;
 use App\Enums\UserRole;
 use App\Exceptions\RuleViolation;
 use App\Models\Diagram;
+use App\Models\Document;
 use App\Models\DocumentVersion;
 use App\Models\Journal;
 use App\Models\Project;
@@ -25,6 +26,7 @@ use GraphQL\Error\Error;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 /** Resolvers for the student screens. Thin: the rules live in the services and policies. */
 class StudentApi
@@ -144,8 +146,7 @@ class StudentApi
         return array_map(fn (Deliverable $d) => [
             'code' => $d->value, 'title' => $d->title(), 'stage' => $d->stage(), 'kind' => $d->kind(), 'format' => $d->format(),
             'extensions' => $d->isUpload() ? $d->extensions() : [], 'isUpload' => $d->isUpload(),
-            'canWrite' => $d->canWrite(),
-            'writtenSource' => ($documents->get($d->value)?->versions ?? collect())->sortByDesc('number')->first(fn (DocumentVersion $v) => $v->isWritten())?->source,
+            'status' => $documents->get($d->value)?->status, 'statusLabel' => $documents->get($d->value)?->statusLabel(), 'reviewNote' => $documents->get($d->value)?->review_note,
             'versions' => ($documents->get($d->value)?->versions ?? collect())->map(fn (DocumentVersion $v) => $this->presentVersion($v))->all(),
         ], Deliverable::cases());
     }
@@ -192,6 +193,7 @@ class StudentApi
 
         if (! empty($args['id'])) {
             $document = StudentDocument::query()->where('user_id', $user->id)->find($args['id']) ?? throw new Error('That document was not found.');
+            $this->assertUnlocked($document);
             // A word document's text lives in its .docx; only the title can change here.
             $document->update($document->isWord() ? ['title' => $title] : ['title' => $title, 'content' => $content]);
         } else {
@@ -208,6 +210,7 @@ class StudentApi
         if (! $document) {
             return false;
         }
+        $this->assertUnlocked($document);
         if ($document->docx_path) {
             Storage::disk('local')->delete($document->docx_path);
         }
@@ -226,18 +229,51 @@ class StudentApi
         $this->authorizeOrFail('upload', $project);
         $deliverable = Deliverable::tryFrom($args['code']) ?? throw new Error('Unknown deliverable.');
 
-        return $this->presentVersion($this->run(fn () => $this->submissions->write($project, $deliverable, $document->content, $user, $args['note'] ?? null)));
+        $this->assertUnlocked($document);
+        $version = $this->run(fn () => $this->submissions->write($project, $deliverable, $document->content, $user, $args['note'] ?? null));
+        $document->update(['submitted_code' => $deliverable->value, 'submitted_version' => $version->number, 'submitted_at' => now(), 'returned_note' => null]);
+
+        return $this->presentVersion($version);
     }
 
-    public function writeDeliverable($root, array $args): array
+    /** A Word document is sent in as an exported PDF (an upload); this locks it to the version the server now holds, never to a number from the browser. */
+    public function lockMyDocument($root, array $args): array
     {
         $user = $this->student();
+        $document = StudentDocument::query()->where('user_id', $user->id)->find($args['id']) ?? throw new Error('That document was not found.');
+        $this->assertUnlocked($document);
         $project = $this->myProject($user);
-        $this->authorizeOrFail('upload', $project);
-
         $deliverable = Deliverable::tryFrom($args['code']) ?? throw new Error('Unknown deliverable.');
+        $latest = Document::query()->where(['project_id' => $project->id, 'deliverable' => $deliverable->value])->first()?->versions()->first()
+            ?? throw new Error('Send the file in first.');
+        if ($latest->uploaded_by !== $user->id || $latest->created_at->lt(now()->subMinutes(10))) {
+            throw new Error('Send the file in first, then lock the document.');
+        }
+        $document->update(['submitted_code' => $deliverable->value, 'submitted_version' => $latest->number, 'submitted_at' => now(), 'returned_note' => null]);
 
-        return $this->presentVersion($this->run(fn () => $this->submissions->write($project, $deliverable, (string) $args['content'], $user, $args['note'] ?? null)));
+        return $this->presentDocument($document->fresh(), false);
+    }
+
+    /** An editable copy of a document, to revise it and send the next version in. The original stays as it was sent. */
+    public function reviseMyDocument($root, array $args): array
+    {
+        $user = $this->student();
+        $document = StudentDocument::query()->where('user_id', $user->id)->find($args['id']) ?? throw new Error('That document was not found.');
+        $copy = StudentDocument::create(['user_id' => $user->id, 'title' => Str::limit($document->title.' (revision)', 200, ''), 'kind' => $document->kind, 'content' => $document->content]);
+        if ($document->docx_path && Storage::disk('local')->exists($document->docx_path)) {
+            $path = 'documents/'.$user->id.'/'.Str::uuid().'.docx';
+            Storage::disk('local')->copy($document->docx_path, $path);
+            $copy->update(['docx_path' => $path]);
+        }
+
+        return $this->presentDocument($copy->fresh(), false);
+    }
+
+    private function assertUnlocked(StudentDocument $document): void
+    {
+        if ($document->isLocked()) {
+            throw new Error('This document was sent in as '.$document->submitted_code.' version '.$document->submitted_version.' and is locked. Make a copy to revise it.');
+        }
     }
 
     public function journal(): array
@@ -389,6 +425,7 @@ class StudentApi
             'id' => $d->id, 'title' => $d->title, 'kind' => $d->kind, 'content' => $withText ? $d->content : '',
             'wordCount' => str_word_count(strip_tags(preg_replace('/[#*_>`|\\-]+/', ' ', $d->content) ?? '')),
             'createdAt' => $d->created_at, 'updatedAt' => $d->updated_at,
+            'returnedNote' => $d->isLocked() ? null : $d->returned_note, 'locked' => $d->isLocked(), 'submittedAs' => $d->isLocked() ? $d->submitted_code.' v'.$d->submitted_version : null, 'submittedAt' => $d->submitted_at,
             'pdfUrl' => $d->isWord() ? null : route('student.documents.download', [$d, 'pdf']), 'docxUrl' => route('student.documents.download', [$d, 'docx']),
         ];
     }

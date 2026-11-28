@@ -161,4 +161,31 @@ class DocumentReviewController extends Controller
         return redirect()->route('reviews.show', ['version' => $comment->version, 'p' => $comment->page ?? 1])
             ->with('status', $comment->isResolved() ? 'Thread resolved.' : 'Thread reopened.');
     }
+
+    public function returnForRevision(Request $request, DocumentVersion $version): RedirectResponse
+    {
+        $this->authorize('view', $version);
+        $data = $request->validate(['note' => ['required', 'string', 'max:2000']]);
+
+        try {
+            $this->reviews->returnForRevision($version, $request->user(), $data['note']);
+        } catch (RuleViolation $e) {
+            return back()->withInput()->withErrors(['review' => $e->getMessage()]);
+        }
+
+        return redirect()->route('reviews.show', $version)->with('status', 'Returned to the team for revision.');
+    }
+
+    public function approve(Request $request, DocumentVersion $version): RedirectResponse
+    {
+        $this->authorize('view', $version);
+
+        try {
+            $this->reviews->approve($version, $request->user());
+        } catch (RuleViolation $e) {
+            return back()->withErrors(['review' => $e->getMessage()]);
+        }
+
+        return redirect()->route('reviews.show', $version)->with('status', 'Approved.');
+    }
 }

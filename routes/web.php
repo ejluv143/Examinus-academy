@@ -88,6 +88,8 @@ Route::middleware(['auth', 'verified', 'role:faculty,coordinator,admin'])->prefi
     Route::post('comments/{comment}/resolve', [DocumentReviewController::class, 'resolve'])->name('resolve');
     Route::get('{version}/file', [DocumentReviewController::class, 'file'])->name('file');
     Route::post('{version}/comments', [DocumentReviewController::class, 'comment'])->name('comment');
+    Route::post('{version}/return', [DocumentReviewController::class, 'returnForRevision'])->middleware('role:faculty')->name('return');
+    Route::post('{version}/approve', [DocumentReviewController::class, 'approve'])->middleware('role:faculty')->name('approve');
     Route::post('{version}/suggest', [DocumentReviewController::class, 'suggest'])->middleware(['role:faculty', 'throttle:6,1'])->name('suggest');
     Route::get('{version}/prompt', [DocumentReviewController::class, 'prompt'])->middleware(['role:faculty', 'throttle:12,1'])->name('prompt');
     Route::post('{version}/parse', [DocumentReviewController::class, 'parseAnswer'])->middleware(['role:faculty', 'throttle:30,1'])->name('parse');

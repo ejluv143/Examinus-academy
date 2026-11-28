@@ -68,6 +68,14 @@ type Mutation {
     submitMyDocument(id: ID!, code: String!, note: String @rules(apply: ["max:500"])): DocumentVersion!
         @guard @field(resolver: "App\\GraphQL\\StudentApi@submitMyDocument")
 
+    "Lock a Word document after its exported PDF was sent in as a deliverable."
+    lockMyDocument(id: ID!, code: String!): StudentDocument!
+        @guard @field(resolver: "App\\GraphQL\\StudentApi@lockMyDocument")
+
+    "Make an editable copy of a document (usually a locked one) to revise."
+    reviseMyDocument(id: ID!): StudentDocument!
+        @guard @field(resolver: "App\\GraphQL\\StudentApi@reviseMyDocument")
+
     createTeam(alias: String! @rules(apply: ["min:3", "max:60"]), role: String! @rules(apply: ["in:pm,analyst,developer,qa,documenter"])): Team!
         @guard @field(resolver: "App\\GraphQL\\StudentApi@createTeam")
     joinTeam(code: String! @rules(apply: ["size:8"]), role: String! @rules(apply: ["in:pm,analyst,developer,qa,documenter"])): Team!
@@ -84,10 +92,6 @@ type Mutation {
     "Upload a file as a new version of a deliverable (multipart request)."
     uploadDeliverable(code: String!, file: Upload!, note: String @rules(apply: ["max:500"])): DocumentVersion!
         @guard @field(resolver: "App\\GraphQL\\StudentApi@uploadDeliverable")
-
-    "Write a deliverable in the app (Markdown). It is saved as a new PDF version."
-    writeDeliverable(code: String!, content: String!, note: String @rules(apply: ["max:500"])): DocumentVersion!
-        @guard @field(resolver: "App\\GraphQL\\StudentApi@writeDeliverable")
 
     "Write or edit the journal entry for a week. Any date in the week works."
     saveJournal(weekOf: Date!, body: String! @rules(apply: ["min:10", "max:5000"]), hours: Float! @rules(apply: ["numeric", "min:0", "max:80"])): JournalEntry!
@@ -182,10 +186,11 @@ type Deliverable {
     format: String!
     extensions: [String!]!
     isUpload: Boolean!
-    "The team can write this one in the app instead of uploading a file (it is saved as a PDF)."
-    canWrite: Boolean!
-    "The latest text written in the app, as Markdown, to carry on editing from."
-    writtenSource: String
+    "submitted, revision_requested or approved; null until the first version."
+    status: String
+    statusLabel: String
+    "The adviser's note when the deliverable was returned."
+    reviewNote: String
     versions: [DocumentVersion!]!
 }
 
@@ -259,6 +264,13 @@ type StudentDocument {
     wordCount: Int!
     createdAt: DateTime!
     updatedAt: DateTime!
+    "True once the document was sent in as a deliverable: it cannot be edited or deleted; make a copy to revise."
+    locked: Boolean!
+    "For example D4 v2, when locked."
+    submittedAs: String
+    submittedAt: DateTime
+    "Set when the adviser returned this document's deliverable for revision."
+    returnedNote: String
     "Private downloads: open them in the browser with the student's session. Only a text document has a server-made PDF; a word document is exported from WordCraft."
     pdfUrl: String
     docxUrl: String!
