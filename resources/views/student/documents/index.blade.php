@@ -26,14 +26,14 @@
                         <span class="material-symbols-outlined text-[28px] text-primary">article</span>
                         <span class="min-w-0">
                             <span class="block truncate font-label-md text-label-md font-semibold text-on-surface" x-text="d.title"></span>
-                            <span class="block font-body-sm text-body-sm text-secondary" x-text="(d.kind === 'word' ? 'Word-style' : d.wordCount + ' words') + ' · edited ' + stamp(d.updatedAt)"></span>
+                            <span class="block font-body-sm text-body-sm text-secondary" x-text="(d.kind === 'word' ? 'Word-style' : d.wordCount + ' words') + ' · edited ' + stamp(d.updatedAt) + (d.locked ? ' · sent in as ' + d.submittedAs + ' (locked)' : '')"></span>
                         </span>
                     </a>
                     <div class="flex shrink-0 items-center gap-space-md pl-[2.75rem] md:pl-0">
                         <a x-show="d.pdfUrl" :href="d.pdfUrl" class="font-label-md text-label-md font-semibold text-primary hover:underline">PDF</a>
                         <a :href="d.docxUrl" class="font-label-md text-label-md font-semibold text-primary hover:underline">Word</a>
                         <a :href="'{{ url('/student/documents') }}/' + d.id" class="rounded-lg bg-surface-container px-space-md py-space-xs font-label-md text-label-md font-medium text-on-surface hover:bg-surface-container-high">Open</a>
-                        <button type="button" @click="confirming === d.id ? remove(d) : (confirming = d.id)" @click.outside="if (confirming === d.id) confirming = null" class="font-label-md text-label-md font-medium text-error hover:underline" x-text="confirming === d.id ? 'Delete for good?' : 'Delete'"></button>
+                        <button type="button" x-show="! d.locked" @click="confirming === d.id ? remove(d) : (confirming = d.id)" @click.outside="if (confirming === d.id) confirming = null" class="font-label-md text-label-md font-medium text-error hover:underline" x-text="confirming === d.id ? 'Delete for good?' : 'Delete'"></button>
                     </div>
                 </li>
             </template>
@@ -45,7 +45,7 @@
             return {
                 documents: [], loaded: false, busy: false, error: '', confirming: null,
                 async load() {
-                    try { this.documents = (await gql('{ myDocuments { id title kind wordCount updatedAt pdfUrl docxUrl } }')).myDocuments; this.loaded = true; }
+                    try { this.documents = (await gql('{ myDocuments { id title kind wordCount updatedAt pdfUrl docxUrl locked submittedAs } }')).myDocuments; this.loaded = true; }
                     catch (e) { this.error = e.message; }
                 },
                 async create(kind) {

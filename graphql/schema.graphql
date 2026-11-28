@@ -68,6 +68,14 @@ type Mutation {
     submitMyDocument(id: ID!, code: String!, note: String @rules(apply: ["max:500"])): DocumentVersion!
         @guard @field(resolver: "App\\GraphQL\\StudentApi@submitMyDocument")
 
+    "Lock a Word document after its exported PDF was sent in as a deliverable."
+    lockMyDocument(id: ID!, code: String!): StudentDocument!
+        @guard @field(resolver: "App\\GraphQL\\StudentApi@lockMyDocument")
+
+    "Make an editable copy of a document (usually a locked one) to revise."
+    reviseMyDocument(id: ID!): StudentDocument!
+        @guard @field(resolver: "App\\GraphQL\\StudentApi@reviseMyDocument")
+
     createTeam(alias: String! @rules(apply: ["min:3", "max:60"]), role: String! @rules(apply: ["in:pm,analyst,developer,qa,documenter"])): Team!
         @guard @field(resolver: "App\\GraphQL\\StudentApi@createTeam")
     joinTeam(code: String! @rules(apply: ["size:8"]), role: String! @rules(apply: ["in:pm,analyst,developer,qa,documenter"])): Team!
@@ -259,6 +267,11 @@ type StudentDocument {
     wordCount: Int!
     createdAt: DateTime!
     updatedAt: DateTime!
+    "True once the document was sent in as a deliverable: it cannot be edited or deleted; make a copy to revise."
+    locked: Boolean!
+    "For example D4 v2, when locked."
+    submittedAs: String
+    submittedAt: DateTime
     "Private downloads: open them in the browser with the student's session. Only a text document has a server-made PDF; a word document is exported from WordCraft."
     pdfUrl: String
     docxUrl: String!

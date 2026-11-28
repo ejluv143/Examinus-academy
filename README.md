@@ -167,7 +167,7 @@ php artisan academy:term 2026-2027 1
 | My Team | `/student/team` | Create a team (becomes its Project Manager by default) or join with an 8-character code, pick a role, change role, leave |
 | Proposal | `/student/proposal` | Fill in the title, category, scope, limitations and plan, choose an adviser, and submit |
 | Submissions | `/student/submissions` | Upload deliverables D1 to D19 and open the version history; or, for D4, D6, D10, D15 and D16, choose **Write it here** and save the text as the next version (it becomes a PDF) |
-| My Documents | `/student/documents` | Write documents in a Word-style editor ([WordCraft](https://github.com/storytold/wordcraft), embedded) or a simple text editor, keep drafts, download them as Word or PDF, or send a PDF in as a deliverable. Only the owner can see a document |
+| My Documents | `/student/documents` | Write documents in a Word-style editor ([WordCraft](https://github.com/storytold/wordcraft), embedded) or a simple text editor, keep drafts, download them as Word or PDF, or send a PDF in as a deliverable. A document that was sent in is locked (read-only, shown as "sent in as D4 v2"), so the adviser reviews exactly what was sent; to change it, make a copy to revise and send that in as the next version. Only the owner can see a document |
 | Diagrams | `/student/diagrams` | Write a Mermaid diagram or draw a flow on the visual canvas; the team's diagrams show on the project page and in the GraphQL API |
 | Journal | `/student/journal` | Write journal entries for the team |
 

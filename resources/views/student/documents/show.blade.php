@@ -1,11 +1,11 @@
 <x-app-layout>
     <x-slot name="title">{{ $document->title }}</x-slot>
 
-    <div class="doc-desk min-h-screen" x-data="documentApp(@js($document->id), @js($hasTeam), @js($writable), @js(route('student.submissions.index')))" x-init="init()">
+    <div class="doc-desk min-h-screen" x-data="documentApp(@js($document->id), @js($hasTeam), @js($writable), @js(route('student.submissions.index')), @js($document->isLocked() ? $document->submitted_code.' version '.$document->submitted_version : null), @js(url('/student/documents')))" x-init="init()">
         {{-- Toolbar --}}
         <div class="sticky z-30 flex flex-wrap items-center gap-x-space-md gap-y-space-xs border-b border-outline-variant/40 bg-surface-container-lowest px-space-md py-space-sm" :class="fullscreen ? 'top-0' : 'top-16'">
             <a href="{{ route('student.documents.index') }}" class="flex items-center gap-1 font-label-md text-label-md text-secondary hover:text-on-surface"><span class="material-symbols-outlined text-[18px]">arrow_back</span><span class="hidden sm:inline">My Documents</span></a>
-            <input x-model="title" @input="dirty()" maxlength="200" aria-label="Document title" placeholder="Untitled document" class="min-w-0 flex-1 rounded-lg border-0 bg-transparent px-space-sm py-space-xs font-title-md text-title-md font-semibold text-on-surface hover:bg-surface-container-low focus:bg-surface-container-low focus:outline-none focus:ring-2 focus:ring-primary">
+            <input x-model="title" @input="dirty()" :readonly="lockedAs" maxlength="200" aria-label="Document title" placeholder="Untitled document" class="min-w-0 flex-1 rounded-lg border-0 bg-transparent px-space-sm py-space-xs font-title-md text-title-md font-semibold text-on-surface hover:bg-surface-container-low focus:bg-surface-container-low focus:outline-none focus:ring-2 focus:ring-primary">
             <button type="button" @click="collapsed = ! collapsed" class="hidden items-center gap-1 rounded-lg px-space-sm py-space-xs font-label-md text-label-md text-secondary hover:bg-surface-container hover:text-on-surface lg:flex" :title="collapsed ? 'Show the menu' : 'Hide the menu'"><span class="material-symbols-outlined text-[18px]" x-text="collapsed ? 'left_panel_open' : 'left_panel_close'">left_panel_close</span><span x-text="collapsed ? 'Show menu' : 'Hide menu'"></span></button>
             <button type="button" @click="toggleFullscreen()" class="hidden items-center gap-1 rounded-lg px-space-sm py-space-xs font-label-md text-label-md text-secondary hover:bg-surface-container hover:text-on-surface sm:flex" :title="fullscreen ? 'Exit full screen' : 'Full screen'"><span class="material-symbols-outlined text-[18px]" x-text="fullscreen ? 'fullscreen_exit' : 'fullscreen'">fullscreen</span><span x-text="fullscreen ? 'Exit full screen' : 'Full screen'"></span></button>
             <span class="font-body-sm text-body-sm text-secondary" x-text="state"></span>
@@ -18,12 +18,15 @@
                         <a href="{{ route('student.documents.download', [$document, 'docx']) }}" @click="await_save($event)" class="block px-space-md py-space-sm font-label-md text-label-md text-on-surface hover:bg-surface-container-low">Word document (.docx)</a>
                     </div>
                 </div>
-                <button type="button" @click="panel = ! panel" class="flex items-center gap-1 rounded-lg bg-primary-container px-space-md py-space-xs font-label-md text-label-md font-medium text-on-primary hover:bg-primary"><span class="material-symbols-outlined text-[18px]">send</span>Send in</button>
+                <button type="button" x-show="lockedAs" x-cloak @click="revise()" class="flex items-center gap-1 rounded-lg bg-primary-container px-space-md py-space-xs font-label-md text-label-md font-medium text-on-primary hover:bg-primary"><span class="material-symbols-outlined text-[18px]">edit_note</span>Make a copy to revise</button>
+                <button type="button" x-show="! lockedAs" @click="panel = ! panel" class="flex items-center gap-1 rounded-lg bg-primary-container px-space-md py-space-xs font-label-md text-label-md font-medium text-on-primary hover:bg-primary"><span class="material-symbols-outlined text-[18px]">send</span>Send in</button>
             </div>
         </div>
 
+        <div x-show="lockedAs" x-cloak class="flex items-center gap-space-sm border-b border-outline-variant/40 bg-secondary-container px-space-md py-space-sm font-body-md text-body-md text-on-secondary-container"><span class="material-symbols-outlined text-[20px]">lock</span><span>Sent in as <strong x-text="lockedAs"></strong> and locked, so your adviser reviews exactly what you sent. To change it, make a copy to revise and send that in as the next version.</span></div>
+
         {{-- Send in as a deliverable --}}
-        <div x-show="panel" x-cloak class="border-b border-outline-variant/40 bg-surface-container-low px-space-md py-space-md">
+        <div x-show="panel && ! lockedAs" x-cloak class="border-b border-outline-variant/40 bg-surface-container-low px-space-md py-space-md">
             <div class="mx-auto max-w-3xl">
                 @if (! $hasTeam)
                     <p class="font-body-md text-body-md text-secondary">Create or join a team first: deliverables belong to a team. <a href="{{ route('student.team.show') }}" class="font-semibold text-primary hover:underline">Open My Team</a></p>
@@ -75,9 +78,9 @@
     </div>
 
     <script>
-        function documentApp(id, hasTeam, writable, submissionsUrl) {
+        function documentApp(id, hasTeam, writable, submissionsUrl, lockedAs, listUrl) {
             return {
-                id, hasTeam, writable, submissionsUrl,
+                id, hasTeam, writable, submissionsUrl, lockedAs, listUrl,
                 title: '', content: '', loaded: false, state: 'Loading…', error: '', panel: false,
                 code: '', note: '', sending: false, sentMessage: '', timer: null, saving: null, editor: null,
                 async init() {
@@ -85,14 +88,14 @@
                         const d = (await gql('query($id: ID!) { myDocument(id: $id) { title content } }', { id })).myDocument;
                         this.title = d.title; this.content = d.content; this.loaded = true; this.state = 'All changes saved';
                         this.editor = await academyEditor(this.$refs.editor, {
-                            value: this.content, forceTheme: 'light', placeholder: 'Start writing…',
+                            value: this.content, editable: ! this.lockedAs, forceTheme: 'light', placeholder: 'Start writing…',
                             onChange: (v) => { this.content = v; this.dirty(); },
                         });
-                        this.editor.update({ value: this.content });
+                        this.editor.update({ value: this.content, editable: ! this.lockedAs });
                     } catch (e) { this.error = e.message; this.state = ''; }
                     window.addEventListener('beforeunload', (ev) => { if (this.timer) { ev.preventDefault(); } });
                 },
-                dirty() { if (! this.loaded) return; this.state = 'Unsaved changes…'; clearTimeout(this.timer); this.timer = setTimeout(() => this.save(), 1200); },
+                dirty() { if (! this.loaded || this.lockedAs) return; this.state = 'Unsaved changes…'; clearTimeout(this.timer); this.timer = setTimeout(() => this.save(), 1200); },
                 async save() {
                     clearTimeout(this.timer); this.timer = null;
                     if (this.saving) { await this.saving; }
@@ -113,9 +116,16 @@
                     try {
                         await this.save();
                         const v = (await gql('mutation($id: ID!, $c: String!, $n: String) { submitMyDocument(id: $id, code: $c, note: $n) { number } }', { id: this.id, c: this.code, n: this.note || null })).submitMyDocument;
-                        this.sentMessage = 'Sent in as ' + this.code + ' version ' + v.number + '.'; this.note = '';
+                        this.sentMessage = 'Sent in as ' + this.code + ' version ' + v.number + '. This document is now locked.'; this.note = '';
+                        this.lockedAs = this.code + ' version ' + v.number; this.panel = false;
+                        this.editor?.update({ value: this.content, editable: false });
                     } catch (e) { this.error = e.message; }
                     this.sending = false;
+                },
+                async revise() {
+                    this.error = '';
+                    try { const d = (await gql('mutation($id: ID!) { reviseMyDocument(id: $id) { id } }', { id: this.id })).reviseMyDocument; window.location = this.listUrl + '/' + d.id; }
+                    catch (e) { this.error = e.message; }
                 },
                 headings() {
                     const out = []; let fence = false;

@@ -77,6 +77,10 @@ class DocumentController extends Controller
     {
         abort_unless($document->user_id === $request->user()->id && $document->isWord(), 404);
 
+        if ($document->isLocked()) {
+            return response()->json(['message' => 'This document was sent in and is locked. Make a copy to revise it.'], 423);
+        }
+
         $bytes = $request->getContent();
         if ($bytes === '' || strlen($bytes) > config('academy.upload_max_kb') * 1024) {
             return response()->json(['message' => 'The file is empty or larger than '.round(config('academy.upload_max_kb') / 1024).' MB.'], 422);

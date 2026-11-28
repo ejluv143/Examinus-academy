@@ -85,7 +85,8 @@ test('a document is sent in as the next version of a deliverable', function () {
     $version = DocumentVersion::sole();
     expect($version->source)->toBe("# Chapter 1\n\nText.")->and($version->note)->toBe('From my documents');
 
-    gql('mutation($id: ID!) { submitMyDocument(id: $id, code: "D11") { number } }', ['id' => $doc->id])
+    $other = StudentDocument::create(['user_id' => $this->member->id, 'title' => 'Another', 'content' => 'Text.']);
+    gql('mutation($id: ID!) { submitMyDocument(id: $id, code: "D11") { number } }', ['id' => $other->id])
         ->assertJsonPath('errors.0.message', 'D11 cannot be written in the app. Upload the file instead.');
 });
 
@@ -165,4 +166,36 @@ test('a word document cannot be sent in from the server, and deleting it removes
 
     gql('mutation($id: ID!) { deleteMyDocument(id: $id) }', ['id' => $doc->id])->assertJsonPath('data.deleteMyDocument', true);
     Storage::disk('local')->assertMissing($path);
+});
+
+test('a document sent in is locked: no edits, no delete, no Word re-save; a copy can be revised', function () {
+    $this->actingAs($this->member);
+    $id = (int) saveDoc(null, 'Proposal text', "# Problem\n\nSomething worth writing down here.")->json('data.saveMyDocument.id');
+
+    gql('mutation($id: ID!) { submitMyDocument(id: $id, code: "D4") { number } }', ['id' => $id])->assertJsonPath('data.submitMyDocument.number', 1);
+
+    gql('query($id: ID!) { myDocument(id: $id) { locked submittedAs } }', ['id' => $id])
+        ->assertJsonPath('data.myDocument.locked', true)->assertJsonPath('data.myDocument.submittedAs', 'D4 v1');
+
+    saveDoc($id, 'Changed', 'new text')->assertJsonPath('errors.0.message', fn ($m) => str_contains($m, 'locked'));
+    gql('mutation($id: ID!) { submitMyDocument(id: $id, code: "D4") { number } }', ['id' => $id])->assertJsonPath('errors.0.message', fn ($m) => str_contains($m, 'locked'));
+    gql('mutation($id: ID!) { deleteMyDocument(id: $id) }', ['id' => $id])->assertJsonPath('errors.0.message', fn ($m) => str_contains($m, 'locked'));
+    expect(StudentDocument::find($id))->title->toBe('Proposal text')->content->toContain('worth writing');
+
+    $copy = gql('mutation($id: ID!) { reviseMyDocument(id: $id) { id title locked content } }', ['id' => $id])->assertJsonPath('data.reviseMyDocument.locked', false)->json('data.reviseMyDocument');
+    expect($copy['id'])->not->toBe((string) $id)->and($copy['title'])->toBe('Proposal text (revision)');
+    saveDoc((int) $copy['id'], 'Proposal text (revision)', "# Problem\n\nA changed and longer sentence than before.")->assertJsonMissingPath('errors');
+    gql('mutation($id: ID!) { submitMyDocument(id: $id, code: "D4") { number } }', ['id' => $copy['id']])->assertJsonPath('data.submitMyDocument.number', 2);
+});
+
+test('a locked Word document refuses a re-save, and only locks to a version the student just sent', function () {
+    $this->actingAs($this->member);
+    $doc = StudentDocument::create(['user_id' => $this->member->id, 'title' => 'Chapter', 'kind' => 'word', 'content' => '']);
+
+    gql('mutation($id: ID!) { lockMyDocument(id: $id, code: "D4") { id } }', ['id' => $doc->id])->assertJsonPath('errors.0.message', fn ($m) => str_contains($m, 'first'));
+    expect($doc->fresh()->isLocked())->toBeFalse();
+
+    $doc->update(['submitted_code' => 'D4', 'submitted_version' => 1, 'submitted_at' => now()]);
+    $this->call('PUT', route('student.documents.store', $doc), [], [], [], ['CONTENT_TYPE' => 'application/octet-stream'], "PK\x03\x04x")->assertStatus(423);
+    $this->get(route('student.documents.show', $doc))->assertOk()->assertSee('Make a copy to revise');
 });
