@@ -284,7 +284,7 @@ Work is tracked as [GitHub issues](https://github.com/ejluv143/Examinus-academy/
 | Phase | Content | Status |
 |---|---|---|
 | 0 | Layout, sidebar and the ten staff screens on sample data | Done |
-| 1 | Users, roles, terms, teams and the proposal flow | In progress: student accounts, dashboard, teams and proposal are done. Adviser review and staff screens on real data come next |
+| 1 | Users, roles, terms, teams and the proposal flow | In progress: student accounts, dashboard, teams, proposal, My Documents and the adviser's return or approval of deliverables are done. Staff screens on real data come next |
 | 2 | Deliverables D1 to D19, versions and secure file uploads | Planned |
 | 3 | PDF viewer with page and text comments | Planned |
 | 4 | Defenses, panels, score sheets and verdicts | Blocked on the official SIC forms |
@@ -410,7 +410,7 @@ Not chosen yet. The choice depends on the school's intellectual property policy 
 
 **Pre-alpha, in active development.**
 
-- **Done:** the app shell and the ten staff screens on sample data, the student area on real data (accounts, dashboard, teams, proposal), Docker setup, CI, the test suite, the design document and the hosting request.
-- **Next:** the rest of phase 1: the adviser's review of a proposal, then the staff screens on real data ([#2](https://github.com/ejluv143/Examinus-academy/issues/2)).
+- **Done:** the app shell and the ten staff screens on sample data, the student area on real data (accounts, dashboard, teams, proposal, submissions, My Documents with a Word-style editor), the adviser's return for revision or approval of a deliverable, a Render deployment blueprint, Docker setup, CI, the test suite, the design document and the hosting request.
+- **Next:** the rest of phase 1: the staff screens on real data, then notifications when an adviser decides or a team sends something in ([#2](https://github.com/ejluv143/Examinus-academy/issues/2)).
 - **Waiting on others:** answers from the school IT office ([#9](https://github.com/ejluv143/Examinus-academy/issues/9)) and the official evaluation forms ([#8](https://github.com/ejluv143/Examinus-academy/issues/8)).
-- **Not deployed anywhere yet.**
+- **Deployment:** a Render blueprint exists (`render.yaml`, `docs/deploy-render.md`), but it is not confirmed live yet (the deploy log from 28 Nov ended in a health-check timeout).
