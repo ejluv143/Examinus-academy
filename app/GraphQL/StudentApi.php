@@ -146,8 +146,6 @@ class StudentApi
         return array_map(fn (Deliverable $d) => [
             'code' => $d->value, 'title' => $d->title(), 'stage' => $d->stage(), 'kind' => $d->kind(), 'format' => $d->format(),
             'extensions' => $d->isUpload() ? $d->extensions() : [], 'isUpload' => $d->isUpload(),
-            'canWrite' => $d->canWrite(),
-            'writtenSource' => ($documents->get($d->value)?->versions ?? collect())->sortByDesc('number')->first(fn (DocumentVersion $v) => $v->isWritten())?->source,
             'versions' => ($documents->get($d->value)?->versions ?? collect())->map(fn (DocumentVersion $v) => $this->presentVersion($v))->all(),
         ], Deliverable::cases());
     }
@@ -275,17 +273,6 @@ class StudentApi
         if ($document->isLocked()) {
             throw new Error('This document was sent in as '.$document->submitted_code.' version '.$document->submitted_version.' and is locked. Make a copy to revise it.');
         }
-    }
-
-    public function writeDeliverable($root, array $args): array
-    {
-        $user = $this->student();
-        $project = $this->myProject($user);
-        $this->authorizeOrFail('upload', $project);
-
-        $deliverable = Deliverable::tryFrom($args['code']) ?? throw new Error('Unknown deliverable.');
-
-        return $this->presentVersion($this->run(fn () => $this->submissions->write($project, $deliverable, (string) $args['content'], $user, $args['note'] ?? null)));
     }
 
     public function journal(): array

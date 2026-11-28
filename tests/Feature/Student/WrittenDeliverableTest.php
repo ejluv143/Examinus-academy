@@ -4,6 +4,7 @@ use App\Enums\Deliverable;
 use App\Exceptions\RuleViolation;
 use App\Models\DocumentVersion;
 use App\Models\Event;
+use App\Models\StudentDocument;
 use App\Models\User;
 use App\Services\ProjectService;
 use App\Services\SubmissionService;
@@ -18,17 +19,20 @@ beforeEach(function () {
     $this->project = app(ProjectService::class)->forTeam($this->team);
 });
 
+/** Writing happens in My Documents; sending a document in is what saves a written version. */
 function writeTo(string $code, string $content, ?string $note = null): TestResponse
 {
-    return gql('mutation($c: String!, $n: String) { writeDeliverable(code: "'.$code.'", content: $c, note: $n) { number originalName isWritten humanSize } }', ['c' => $content, 'n' => $note]);
+    $doc = StudentDocument::create(['user_id' => auth()->id(), 'title' => 'Draft', 'content' => $content]);
+
+    return gql('mutation($id: ID!, $n: String) { submitMyDocument(id: $id, code: "'.$code.'", note: $n) { number originalName isWritten humanSize } }', ['id' => $doc->id, 'n' => $note]);
 }
 
 test('a team member writes a deliverable in the app and it is saved as a PDF version', function () {
     $this->actingAs($this->member);
 
     writeTo('D4', "# Chapter 1\n\nThe **problem** and its background.\n\n- one\n- two", 'First draft')
-        ->assertJsonPath('data.writeDeliverable.number', 1)
-        ->assertJsonPath('data.writeDeliverable.isWritten', true);
+        ->assertJsonPath('data.submitMyDocument.number', 1)
+        ->assertJsonPath('data.submitMyDocument.isWritten', true);
 
     $version = DocumentVersion::sole();
     expect($version->isPdf())->toBeTrue()
@@ -47,12 +51,11 @@ test('a team member writes a deliverable in the app and it is saved as a PDF ver
 test('each save is a new version and the latest text comes back to edit', function () {
     $this->actingAs($this->member);
     writeTo('D4', 'First text');
-    writeTo('D4', 'Second text')->assertJsonPath('data.writeDeliverable.number', 2);
+    writeTo('D4', 'Second text')->assertJsonPath('data.submitMyDocument.number', 2);
 
-    $d4 = collect(gql('{ deliverables { code canWrite writtenSource versions { number isWritten } } }')->json('data.deliverables'))->firstWhere('code', 'D4');
-    expect($d4['canWrite'])->toBeTrue()
-        ->and($d4['writtenSource'])->toBe('Second text')
-        ->and(collect($d4['versions'])->pluck('number')->all())->toBe([2, 1]);
+    $d4 = collect(gql('{ deliverables { code versions { number isWritten } } }')->json('data.deliverables'))->firstWhere('code', 'D4');
+    expect(collect($d4['versions'])->pluck('number')->all())->toBe([2, 1])
+        ->and(app(SubmissionService::class)->writtenSource($this->project, Deliverable::D4))->toBe('Second text');
 });
 
 test('saving the same text again is refused', function () {
@@ -81,16 +84,15 @@ test('only deliverables that are normal PDFs can be written', function () {
     foreach (['D7', 'D11', 'D18', 'D1', 'D19'] as $code) {
         writeTo($code, 'Text')->assertJsonPath('errors.0.message', "$code cannot be written in the app. Upload the file instead.");
     }
-    writeTo('D10', 'Text')->assertJsonPath('data.writeDeliverable.number', 1);
-    expect(collect(gql('{ deliverables { code canWrite } }')->json('data.deliverables'))->where('canWrite', true)->pluck('code')->sort()->values()->all())
-        ->toBe(['D10', 'D15', 'D16', 'D4', 'D6']);
+    writeTo('D10', 'Text')->assertJsonPath('data.submitMyDocument.number', 1);
+    expect(collect(Deliverable::cases())->filter->canWrite()->map->value->sort()->values()->all())->toBe(['D10', 'D15', 'D16', 'D4', 'D6']);
 });
 
 test('raw HTML in the text does not break the PDF', function () {
     $this->actingAs($this->member);
 
     writeTo('D4', "<script>alert(1)</script>\n\n<img src=\"http://example.com/x.png\">\n\n[x](javascript:alert(1))\n\nPlain text.")
-        ->assertJsonPath('data.writeDeliverable.number', 1);
+        ->assertJsonPath('data.submitMyDocument.number', 1);
     expect(substr(Storage::disk('local')->get(DocumentVersion::sole()->path), 0, 5))->toBe('%PDF-');
 });
 
@@ -101,5 +103,5 @@ test('someone outside the team cannot write, and a guest cannot either', functio
 
     auth()->forgetGuards();
     $this->app['auth']->forgetGuards();
-    $this->postJson('/graphql', ['query' => 'mutation { writeDeliverable(code: "D4", content: "x") { number } }'])->assertJsonPath('errors.0.message', fn ($m) => is_string($m));
+    $this->postJson('/graphql', ['query' => 'mutation { submitMyDocument(id: 1, code: "D4") { number } }'])->assertJsonPath('errors.0.message', fn ($m) => is_string($m));
 });

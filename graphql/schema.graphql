@@ -93,10 +93,6 @@ type Mutation {
     uploadDeliverable(code: String!, file: Upload!, note: String @rules(apply: ["max:500"])): DocumentVersion!
         @guard @field(resolver: "App\\GraphQL\\StudentApi@uploadDeliverable")
 
-    "Write a deliverable in the app (Markdown). It is saved as a new PDF version."
-    writeDeliverable(code: String!, content: String!, note: String @rules(apply: ["max:500"])): DocumentVersion!
-        @guard @field(resolver: "App\\GraphQL\\StudentApi@writeDeliverable")
-
     "Write or edit the journal entry for a week. Any date in the week works."
     saveJournal(weekOf: Date!, body: String! @rules(apply: ["min:10", "max:5000"]), hours: Float! @rules(apply: ["numeric", "min:0", "max:80"])): JournalEntry!
         @guard @field(resolver: "App\\GraphQL\\StudentApi@saveJournal")
@@ -190,10 +186,6 @@ type Deliverable {
     format: String!
     extensions: [String!]!
     isUpload: Boolean!
-    "The team can write this one in the app instead of uploading a file (it is saved as a PDF)."
-    canWrite: Boolean!
-    "The latest text written in the app, as Markdown, to carry on editing from."
-    writtenSource: String
     versions: [DocumentVersion!]!
 }
 
