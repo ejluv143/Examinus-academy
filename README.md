@@ -167,7 +167,7 @@ php artisan academy:term 2026-2027 1
 | My Team | `/student/team` | Create a team (becomes its Project Manager by default) or join with an 8-character code, pick a role, change role, leave |
 | Proposal | `/student/proposal` | Fill in the title, category, scope, limitations and plan, choose an adviser, and submit |
 | Submissions | `/student/submissions` | Upload deliverables D1 to D19 and open the version history. To write a deliverable in the app, use My Documents and send it in from there |
-| My Documents | `/student/documents` | Write documents in a Word-style editor ([WordCraft](https://github.com/storytold/wordcraft), embedded) or a simple text editor, keep drafts, download them as Word or PDF, or send a PDF in as a deliverable. A document that was sent in is locked (read-only, shown as "sent in as D4 v2"), so the adviser reviews exactly what was sent; to change it, make a copy to revise and send that in as the next version. Only the owner can see a document |
+| My Documents | `/student/documents` | Write documents in a Word-style editor ([WordCraft](https://github.com/storytold/wordcraft), embedded) or a simple text editor, keep drafts, download them as Word or PDF, or send a PDF in as a deliverable. A document that was sent in is locked (read-only, shown as "sent in as D4 v2"), so the adviser reviews exactly what was sent; to change it, make a copy to revise, or wait for the adviser to return it (which unlocks it and shows the adviser's note). Only the owner can see a document |
 | Diagrams | `/student/diagrams` | Write a Mermaid diagram or draw a flow on the visual canvas; the team's diagrams show on the project page and in the GraphQL API |
 | Journal | `/student/journal` | Write journal entries for the team |
 
@@ -191,7 +191,7 @@ The home page (`/`) goes straight to the sign-in page at http://localhost:8000/l
 | Overview | `/dashboard` | Read the coordinator metrics, items needing attention, stage distribution and deadlines |
 | Projects | `/projects` | Search, filter by stage tab and status |
 | Advisers | `/advisers` | Assign each team's adviser and see the adviser rule |
-| Document Reviews | `/document-reviews` | Read comment threads, filter All, Mine, Open and Resolved, resolve and reopen |
+| Document Reviews | `/document-reviews` | Read comment threads, filter All, Mine, Open and Resolved, resolve and reopen. The team's adviser can **return the latest version for revision** (a note is required; it unlocks the student's document) or **approve** it; each deliverable shows Submitted, Revision requested or Approved, and an approved one takes no new version until the adviser returns it |
 | Panel Assignments | `/panel-assignments` | Seat a candidate, add a content expert, see why the adviser cannot be chosen |
 | Defense Schedules | `/defense-schedules` | Pick a session in the weekly calendar, filter by kind, resolve a room or panelist conflict |
 | Evaluations | `/evaluations` | Score each student, switch between final defense and proposal, submit, and reach the verdict gate |

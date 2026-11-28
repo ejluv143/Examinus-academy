@@ -101,6 +101,10 @@ class SubmissionService
                 $document = Document::firstOrCreate(['project_id' => $project->id, 'deliverable' => $deliverable->value]);
                 $document = Document::query()->lockForUpdate()->findOrFail($document->id);
 
+                if ($document->status === Document::APPROVED) {
+                    throw new RuleViolation($deliverable->value.' was approved by your adviser. Ask your adviser to return it if it needs a change.');
+                }
+
                 $version = DocumentVersion::create([
                     'document_id' => $document->id,
                     'number' => ((int) $document->versions()->max('number')) + 1,
@@ -113,6 +117,9 @@ class SubmissionService
                     'note' => filled($note) ? trim($note) : null,
                     'source' => $source,
                 ]);
+
+                // A new version goes back to waiting for the adviser.
+                $document->update(['status' => Document::SUBMITTED, 'review_note' => null, 'reviewed_by' => null, 'reviewed_at' => null]);
 
                 Event::record($source === null ? 'document.uploaded' : 'document.written', $document, $actor, null, [
                     'deliverable' => $deliverable->value, 'version' => $version->number, 'sha256' => $sha256,

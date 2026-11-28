@@ -23,6 +23,10 @@
             </div>
         </div>
 
+        @if ($document->returned_note && ! $document->isLocked())
+            <div class="flex items-start gap-space-sm border-b border-outline-variant/40 bg-amber-100 px-space-md py-space-sm font-body-md text-body-md text-amber-900"><span class="material-symbols-outlined text-[20px]">edit_note</span><span><strong>Your adviser asked for changes:</strong> {{ $document->returned_note }}</span></div>
+        @endif
+
         <div x-show="lockedAs" x-cloak class="flex items-center gap-space-sm border-b border-outline-variant/40 bg-secondary-container px-space-md py-space-sm font-body-md text-body-md text-on-secondary-container"><span class="material-symbols-outlined text-[20px]">lock</span><span>Sent in as <strong x-text="lockedAs"></strong> and locked, so your adviser reviews exactly what you sent. To change it, make a copy to revise and send that in as the next version.</span></div>
 
         {{-- Send in as a deliverable --}}

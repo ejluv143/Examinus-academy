@@ -186,6 +186,11 @@ type Deliverable {
     format: String!
     extensions: [String!]!
     isUpload: Boolean!
+    "submitted, revision_requested or approved; null until the first version."
+    status: String
+    statusLabel: String
+    "The adviser's note when the deliverable was returned."
+    reviewNote: String
     versions: [DocumentVersion!]!
 }
 
@@ -264,6 +269,8 @@ type StudentDocument {
     "For example D4 v2, when locked."
     submittedAs: String
     submittedAt: DateTime
+    "Set when the adviser returned this document's deliverable for revision."
+    returnedNote: String
     "Private downloads: open them in the browser with the student's session. Only a text document has a server-made PDF; a word document is exported from WordCraft."
     pdfUrl: String
     docxUrl: String!

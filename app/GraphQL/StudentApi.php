@@ -146,6 +146,7 @@ class StudentApi
         return array_map(fn (Deliverable $d) => [
             'code' => $d->value, 'title' => $d->title(), 'stage' => $d->stage(), 'kind' => $d->kind(), 'format' => $d->format(),
             'extensions' => $d->isUpload() ? $d->extensions() : [], 'isUpload' => $d->isUpload(),
+            'status' => $documents->get($d->value)?->status, 'statusLabel' => $documents->get($d->value)?->statusLabel(), 'reviewNote' => $documents->get($d->value)?->review_note,
             'versions' => ($documents->get($d->value)?->versions ?? collect())->map(fn (DocumentVersion $v) => $this->presentVersion($v))->all(),
         ], Deliverable::cases());
     }
@@ -230,7 +231,7 @@ class StudentApi
 
         $this->assertUnlocked($document);
         $version = $this->run(fn () => $this->submissions->write($project, $deliverable, $document->content, $user, $args['note'] ?? null));
-        $document->update(['submitted_code' => $deliverable->value, 'submitted_version' => $version->number, 'submitted_at' => now()]);
+        $document->update(['submitted_code' => $deliverable->value, 'submitted_version' => $version->number, 'submitted_at' => now(), 'returned_note' => null]);
 
         return $this->presentVersion($version);
     }
@@ -248,7 +249,7 @@ class StudentApi
         if ($latest->uploaded_by !== $user->id || $latest->created_at->lt(now()->subMinutes(10))) {
             throw new Error('Send the file in first, then lock the document.');
         }
-        $document->update(['submitted_code' => $deliverable->value, 'submitted_version' => $latest->number, 'submitted_at' => now()]);
+        $document->update(['submitted_code' => $deliverable->value, 'submitted_version' => $latest->number, 'submitted_at' => now(), 'returned_note' => null]);
 
         return $this->presentDocument($document->fresh(), false);
     }
@@ -424,7 +425,7 @@ class StudentApi
             'id' => $d->id, 'title' => $d->title, 'kind' => $d->kind, 'content' => $withText ? $d->content : '',
             'wordCount' => str_word_count(strip_tags(preg_replace('/[#*_>`|\\-]+/', ' ', $d->content) ?? '')),
             'createdAt' => $d->created_at, 'updatedAt' => $d->updated_at,
-            'locked' => $d->isLocked(), 'submittedAs' => $d->isLocked() ? $d->submitted_code.' v'.$d->submitted_version : null, 'submittedAt' => $d->submitted_at,
+            'returnedNote' => $d->isLocked() ? null : $d->returned_note, 'locked' => $d->isLocked(), 'submittedAs' => $d->isLocked() ? $d->submitted_code.' v'.$d->submitted_version : null, 'submittedAt' => $d->submitted_at,
             'pdfUrl' => $d->isWord() ? null : route('student.documents.download', [$d, 'pdf']), 'docxUrl' => route('student.documents.download', [$d, 'docx']),
         ];
     }

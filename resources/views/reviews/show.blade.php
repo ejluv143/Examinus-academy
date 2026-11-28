@@ -34,6 +34,26 @@
         @if (session('status'))<div class="mt-space-md rounded-lg bg-secondary-container px-space-md py-space-sm font-body-md text-body-md text-on-secondary-container">{{ session('status') }}</div>@endif
         @if ($errors->any())<div role="alert" class="mt-space-md rounded-lg bg-error-container px-space-md py-space-sm font-body-md text-body-md text-on-error-container">@foreach ($errors->all() as $e)<p>{{ $e }}</p>@endforeach</div>@endif
 
+        @php($isLatest = $version->number === $document->versions->max('number'))
+        <div class="mt-space-md rounded-xl bg-surface-container-low p-space-md" id="decision">
+            <div class="flex flex-wrap items-center gap-space-sm">
+                <span @class(['rounded-full px-3 py-1 font-label-md text-label-md font-semibold', 'bg-emerald-100 text-emerald-800' => $document->status === 'approved', 'bg-amber-100 text-amber-800' => $document->status === 'revision_requested', 'bg-surface-container-high text-on-surface' => $document->status === 'submitted'])>{{ $document->statusLabel() }}</span>
+                @if ($document->reviewed_at)<span class="font-body-sm text-body-sm text-secondary">{{ $document->reviewer?->name }} · {{ $document->reviewed_at->format('M j, Y g:i A') }}</span>@endif
+                @unless ($isLatest)<span class="font-body-sm text-body-sm text-secondary">You are viewing an older version. Decisions apply to the latest one.</span>@endunless
+            </div>
+            @if ($document->review_note)<p class="mt-space-xs whitespace-pre-line font-body-md text-body-md text-on-surface">{{ $document->review_note }}</p>@endif
+            @if ($isLatest && auth()->user()->can('review', $document->project))
+                <form method="POST" action="{{ route('reviews.return', $version) }}" class="mt-space-sm flex flex-col gap-space-xs md:flex-row md:items-start">
+                    @csrf
+                    <textarea name="note" rows="2" required minlength="5" maxlength="2000" aria-label="What the team must change" placeholder="What should the team change?" class="min-w-0 flex-1 rounded-lg border-0 bg-surface-container-lowest px-space-sm py-space-sm font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary">{{ old('note') }}</textarea>
+                    <button class="rounded-lg bg-error px-space-md py-space-sm font-label-md text-label-md font-medium text-on-error hover:opacity-90">Return for revision</button>
+                </form>
+                @if ($document->status !== 'approved')
+                    <form method="POST" action="{{ route('reviews.approve', $version) }}" class="mt-space-xs">@csrf<button class="rounded-lg bg-primary-container px-space-md py-space-sm font-label-md text-label-md font-medium text-on-primary hover:bg-primary">Approve this deliverable</button></form>
+                @endif
+            @endif
+        </div>
+
         <div :class="full ? 'fixed inset-0 z-[60] flex flex-col bg-surface p-space-sm' : 'mt-space-md'" x-effect="document.body.style.overflow = full ? 'hidden' : ''">
             {{-- Full view toolbar --}}
             <div x-show="full" x-cloak class="flex items-center justify-between gap-space-sm pb-space-xs">

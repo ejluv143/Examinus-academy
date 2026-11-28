@@ -11,6 +11,10 @@
             <a href="{{ route('student.documents.download', [$document, 'docx']) }}" class="flex items-center gap-1 rounded-lg bg-surface-container px-space-md py-space-xs font-label-md text-label-md font-medium text-on-surface hover:bg-surface-container-high" title="The last saved version"><span class="material-symbols-outlined text-[18px]">download</span>Saved .docx</a>
         </div>
 
+        @if ($document->returned_note && ! $document->isLocked())
+            <div class="flex items-start gap-space-sm border-b border-outline-variant/40 bg-amber-100 px-space-md py-space-sm font-body-md text-body-md text-amber-900"><span class="material-symbols-outlined text-[20px]">edit_note</span><span><strong>Your adviser asked for changes:</strong> {{ $document->returned_note }}</span></div>
+        @endif
+
         @if ($document->isLocked())
             <div class="mx-auto mt-space-xl max-w-2xl rounded-xl bg-surface-container-lowest p-space-lg text-center ring-1 ring-outline-variant/40">
                 <span class="material-symbols-outlined text-[40px] text-primary">lock</span>

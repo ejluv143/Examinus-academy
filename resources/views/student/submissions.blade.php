@@ -39,6 +39,8 @@
                                     <div class="min-w-0">
                                         <div class="font-label-md text-label-md font-semibold" :class="d.isUpload || d.kind === 'journal' ? 'text-on-surface' : 'text-outline'" x-text="d.title"></div>
                                         <div class="font-body-sm text-body-sm text-secondary" x-text="d.format"></div>
+                                        <div x-show="d.status" x-cloak class="mt-1"><span class="inline-block rounded-full px-2.5 py-0.5 font-label-sm text-label-sm font-semibold" :class="{ 'bg-emerald-100 text-emerald-800': d.status === 'approved', 'bg-amber-100 text-amber-800': d.status === 'revision_requested', 'bg-surface-container-high text-on-surface': d.status === 'submitted' }" x-text="d.status === 'submitted' ? 'Waiting for your adviser' : d.statusLabel"></span></div>
+                                        <p x-show="d.status === 'revision_requested' && d.reviewNote" x-cloak class="mt-1 max-w-xl whitespace-pre-line font-body-sm text-body-sm text-on-surface"><strong>Your adviser asks:</strong> <span x-text="d.reviewNote"></span></p>
                                     </div>
                                 </div>
 
@@ -94,7 +96,7 @@
                 maxMb, deliverables: [], files: {}, notes: {}, open: null, busy: null, loaded: false, status: '', error: '',
                 async load() {
                     try {
-                        this.deliverables = (await gql('{ deliverables { code title stage kind format extensions isUpload versions { ' + UPLOAD_FIELDS + ' } } }')).deliverables;
+                        this.deliverables = (await gql('{ deliverables { code title stage kind format extensions isUpload status statusLabel reviewNote versions { ' + UPLOAD_FIELDS + ' } } }')).deliverables;
                         this.loaded = true;
                     } catch (e) { this.error = e.message; }
                 },

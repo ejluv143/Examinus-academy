@@ -26,7 +26,7 @@
                         <span class="material-symbols-outlined text-[28px] text-primary">article</span>
                         <span class="min-w-0">
                             <span class="block truncate font-label-md text-label-md font-semibold text-on-surface" x-text="d.title"></span>
-                            <span class="block font-body-sm text-body-sm text-secondary" x-text="(d.kind === 'word' ? 'Word-style' : d.wordCount + ' words') + ' · edited ' + stamp(d.updatedAt) + (d.locked ? ' · sent in as ' + d.submittedAs + ' (locked)' : '')"></span>
+                            <span class="block font-body-sm text-body-sm text-secondary" x-text="(d.kind === 'word' ? 'Word-style' : d.wordCount + ' words') + ' · edited ' + stamp(d.updatedAt) + (d.locked ? ' · sent in as ' + d.submittedAs + ' (locked)' : '') + (d.returnedNote ? ' · adviser asked for changes' : '')"></span>
                         </span>
                     </a>
                     <div class="flex shrink-0 items-center gap-space-md pl-[2.75rem] md:pl-0">
@@ -45,7 +45,7 @@
             return {
                 documents: [], loaded: false, busy: false, error: '', confirming: null,
                 async load() {
-                    try { this.documents = (await gql('{ myDocuments { id title kind wordCount updatedAt pdfUrl docxUrl locked submittedAs } }')).myDocuments; this.loaded = true; }
+                    try { this.documents = (await gql('{ myDocuments { id title kind wordCount updatedAt pdfUrl docxUrl locked submittedAs returnedNote } }')).myDocuments; this.loaded = true; }
                     catch (e) { this.error = e.message; }
                 },
                 async create(kind) {

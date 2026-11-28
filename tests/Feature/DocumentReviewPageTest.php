@@ -5,6 +5,7 @@ use App\Models\Defense;
 use App\Models\DocumentVersion;
 use App\Models\Event;
 use App\Models\ProjectStaff;
+use App\Models\StudentDocument;
 use App\Models\User;
 use App\Services\PanelService;
 use App\Services\ProjectService;
@@ -184,4 +185,64 @@ test('a panelist reads and requests revisions on the teams they sit on the panel
 
     $this->actingAs($panelist)->get(route('projects.show', $this->team))->assertOk();
     $this->actingAs($panelist)->get(route('projects.show', $otherTeam))->assertForbidden();
+});
+
+test('the adviser returns a deliverable with a note, which unlocks the student document and shows on Submissions', function () {
+    $this->actingAs($this->member);
+    $doc = StudentDocument::create(['user_id' => $this->member->id, 'title' => 'Ch 1', 'content' => 'Background text that is long enough.']);
+    gql('mutation($id: ID!) { submitMyDocument(id: $id, code: "D4") { number } }', ['id' => $doc->id])->assertJsonPath('data.submitMyDocument.number', 1);
+    $version = DocumentVersion::sole();
+    expect($doc->fresh()->isLocked())->toBeTrue()->and($version->document->status)->toBe('submitted');
+
+    $this->actingAs($this->adviser)->post(route('reviews.return', $version), ['note' => 'Add the related studies.'])->assertRedirect();
+
+    expect($version->document->fresh()->status)->toBe('revision_requested')->and($version->document->fresh()->review_note)->toBe('Add the related studies.')
+        ->and($doc->fresh()->isLocked())->toBeFalse()->and($doc->fresh()->returned_note)->toBe('Add the related studies.')
+        ->and(Event::where('type', 'document.revision_requested')->count())->toBe(1);
+
+    $this->actingAs($this->member);
+    $d4 = collect(gql('{ deliverables { code status reviewNote } }')->json('data.deliverables'))->firstWhere('code', 'D4');
+    expect($d4['status'])->toBe('revision_requested')->and($d4['reviewNote'])->toBe('Add the related studies.');
+    gql('mutation($id: ID!, $c: String!) { saveMyDocument(id: $id, content: $c) { id } }', ['id' => $doc->id, 'c' => 'Background text, now with related studies added.'])->assertJsonMissingPath('errors');
+
+    // Sending in again goes back to waiting for the adviser and clears the note.
+    gql('mutation($id: ID!) { submitMyDocument(id: $id, code: "D4") { number } }', ['id' => $doc->id])->assertJsonPath('data.submitMyDocument.number', 2);
+    expect($version->document->fresh()->status)->toBe('submitted')->and($version->document->fresh()->review_note)->toBeNull();
+});
+
+test('only the team adviser can decide, only on the latest version, and a return needs a note', function () {
+    $v1 = uploadFor($this->member, 'D4', 'one.pdf');
+    $v2 = uploadFor($this->member, 'D4', 'two.pdf');
+
+    $stranger = User::factory()->faculty()->create();
+    $this->actingAs($stranger)->post(route('reviews.approve', $v2))->assertForbidden();
+    $this->actingAs($this->coordinator)->post(route('reviews.approve', $v2))->assertForbidden();
+    $this->actingAs($this->member)->post(route('reviews.approve', $v2))->assertForbidden();
+
+    $this->actingAs($this->adviser)->post(route('reviews.approve', $v1))->assertSessionHasErrors('review');
+    $this->actingAs($this->adviser)->post(route('reviews.return', $v2), ['note' => ''])->assertSessionHasErrors('note');
+    $this->actingAs($this->adviser)->post(route('reviews.return', $v2), ['note' => 'no'])->assertSessionHasErrors('review');
+    expect($v2->document->fresh()->status)->toBe('submitted');
+});
+
+test('an approved deliverable refuses new versions until the adviser returns it', function () {
+    $version = uploadFor($this->member, 'D4', 'one.pdf');
+    $this->actingAs($this->adviser)->post(route('reviews.approve', $version))->assertRedirect();
+    expect($version->document->fresh()->status)->toBe('approved');
+    $this->actingAs($this->adviser)->post(route('reviews.approve', $version))->assertSessionHasErrors('review');
+
+    $this->actingAs($this->member);
+    gqlUpload('mutation($f: Upload!) { uploadDeliverable(code: "D4", file: $f) { number } }', UploadedFile::fake()->createWithContent('two.pdf', '%PDF-1.4 two'))
+        ->assertJsonPath('errors.0.message', fn ($m) => str_contains($m, 'approved'));
+    expect(DocumentVersion::count())->toBe(1);
+
+    $this->actingAs($this->adviser)->post(route('reviews.return', $version), ['note' => 'Please reopen this one.'])->assertRedirect();
+    $this->actingAs($this->member);
+    gqlUpload('mutation($f: Upload!) { uploadDeliverable(code: "D4", file: $f) { number } }', UploadedFile::fake()->createWithContent('two.pdf', '%PDF-1.4 two'))->assertJsonPath('data.uploadDeliverable.number', 2);
+});
+
+test('the review page shows the decision controls to the adviser only', function () {
+    $version = uploadFor($this->member);
+    $this->actingAs($this->adviser)->get(route('reviews.show', $version))->assertOk()->assertSee('Return for revision')->assertSee('Approve this deliverable');
+    $this->actingAs($this->coordinator)->get(route('reviews.show', $version))->assertOk()->assertDontSee('Return for revision');
 });
