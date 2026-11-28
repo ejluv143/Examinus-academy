@@ -35,6 +35,12 @@ type Query {
     "The team's diagrams (Mermaid text), newest edit first within title order."
     diagrams: [Diagram!]! @guard @field(resolver: "App\\GraphQL\\StudentApi@diagrams")
 
+    "The student's own documents, newest first (no text, to keep the list light)."
+    myDocuments: [StudentDocument!]! @guard @field(resolver: "App\\GraphQL\\StudentApi@myDocuments")
+
+    "One of the student's own documents, with its text."
+    myDocument(id: ID!): StudentDocument @guard @field(resolver: "App\\GraphQL\\StudentApi@myDocument")
+
     "The student's own journal entries and the weeks that can still be written."
     journal: Journal! @guard @field(resolver: "App\\GraphQL\\StudentApi@journal")
 
@@ -52,6 +58,16 @@ type Query {
 }
 
 type Mutation {
+    "Create (no id) or save one of the student's own documents. The text is Markdown."
+    saveMyDocument(id: ID, title: String @rules(apply: ["max:200"]), content: String, kind: String): StudentDocument!
+        @guard @field(resolver: "App\\GraphQL\\StudentApi@saveMyDocument")
+
+    deleteMyDocument(id: ID!): Boolean! @guard @field(resolver: "App\\GraphQL\\StudentApi@deleteMyDocument")
+
+    "Send a document in as the next version of a deliverable (saved as a PDF, like writing it on the submissions page)."
+    submitMyDocument(id: ID!, code: String!, note: String @rules(apply: ["max:500"])): DocumentVersion!
+        @guard @field(resolver: "App\\GraphQL\\StudentApi@submitMyDocument")
+
     createTeam(alias: String! @rules(apply: ["min:3", "max:60"]), role: String! @rules(apply: ["in:pm,analyst,developer,qa,documenter"])): Team!
         @guard @field(resolver: "App\\GraphQL\\StudentApi@createTeam")
     joinTeam(code: String! @rules(apply: ["size:8"]), role: String! @rules(apply: ["in:pm,analyst,developer,qa,documenter"])): Team!
@@ -68,6 +84,10 @@ type Mutation {
     "Upload a file as a new version of a deliverable (multipart request)."
     uploadDeliverable(code: String!, file: Upload!, note: String @rules(apply: ["max:500"])): DocumentVersion!
         @guard @field(resolver: "App\\GraphQL\\StudentApi@uploadDeliverable")
+
+    "Write a deliverable in the app (Markdown). It is saved as a new PDF version."
+    writeDeliverable(code: String!, content: String!, note: String @rules(apply: ["max:500"])): DocumentVersion!
+        @guard @field(resolver: "App\\GraphQL\\StudentApi@writeDeliverable")
 
     "Write or edit the journal entry for a week. Any date in the week works."
     saveJournal(weekOf: Date!, body: String! @rules(apply: ["min:10", "max:5000"]), hours: Float! @rules(apply: ["numeric", "min:0", "max:80"])): JournalEntry!
@@ -162,6 +182,10 @@ type Deliverable {
     format: String!
     extensions: [String!]!
     isUpload: Boolean!
+    "The team can write this one in the app instead of uploading a file (it is saved as a PDF)."
+    canWrite: Boolean!
+    "The latest text written in the app, as Markdown, to carry on editing from."
+    writtenSource: String
     versions: [DocumentVersion!]!
 }
 
@@ -172,6 +196,8 @@ type DocumentVersion {
     size: Int!
     humanSize: String!
     note: String
+    "True when it was written in the app rather than uploaded."
+    isWritten: Boolean!
     uploadedBy: String!
     createdAt: DateTime!
     "Private: needs the student's session. Open it in the browser to download."
@@ -221,4 +247,19 @@ type ChatMessage {
     author: String!
     body: String!
     at: DateTime!
+}
+
+type StudentDocument {
+    id: ID!
+    title: String!
+    "text (the simple editor, Markdown) or word (a .docx edited in WordCraft)."
+    kind: String!
+    "Markdown for a text document. Empty in the list; use myDocument for the text."
+    content: String!
+    wordCount: Int!
+    createdAt: DateTime!
+    updatedAt: DateTime!
+    "Private downloads: open them in the browser with the student's session. Only a text document has a server-made PDF; a word document is exported from WordCraft."
+    pdfUrl: String
+    docxUrl: String!
 }

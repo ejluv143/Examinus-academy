@@ -14,9 +14,11 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
-/** Deliverable files kept as numbered versions on the private disk. */
+/** Deliverable files kept as numbered versions on the private disk. A team can also write a deliverable in the app; it is saved as a PDF. */
 class SubmissionService
 {
+    public function __construct(private readonly DocumentRenderer $renderer) {}
+
     public function upload(Project $project, Deliverable $deliverable, UploadedFile $file, User $actor, ?string $note = null): DocumentVersion
     {
         if (! $deliverable->isUpload()) {
@@ -38,8 +40,64 @@ class SubmissionService
             throw new RuleViolation('The file did not save completely. Try uploading it again.');
         }
 
+        return $this->record($project, $deliverable, $actor, $path, Str::limit($file->getClientOriginalName(), 240, ''), (string) $file->getMimeType(), $size, $sha256, $note);
+    }
+
+    /** Longest text a team can write in the app for one deliverable. */
+    public const MAX_WRITTEN_CHARS = 400_000;
+
+    /**
+     * Write a deliverable in the app. The Markdown is kept as the version's source and turned into a PDF, so a written
+     * version is reviewed, commented on and downloaded like an uploaded one.
+     */
+    public function write(Project $project, Deliverable $deliverable, string $markdown, User $actor, ?string $note = null): DocumentVersion
+    {
+        if (! $deliverable->canWrite()) {
+            throw new RuleViolation($deliverable->value.' cannot be written in the app. Upload the file instead.');
+        }
+
+        $markdown = trim(str_replace(["\r\n", "\r"], "\n", $markdown));
+        if ($markdown === '') {
+            throw new RuleViolation('Write something first: the document is empty.');
+        }
+        if (mb_strlen($markdown) > self::MAX_WRITTEN_CHARS) {
+            throw new RuleViolation('The document is too long to save here. Upload it as a PDF instead.');
+        }
+
+        $latest = Document::query()->where(['project_id' => $project->id, 'deliverable' => $deliverable->value])->first()
+            ?->versions()->whereNotNull('source')->orderByDesc('number')->first();
+        if ($latest && trim($latest->source) === $markdown) {
+            throw new RuleViolation('Nothing changed since version '.$latest->number.'.');
+        }
+
+        $pdf = $this->renderPdf($project, $deliverable, $markdown);
+        $path = 'submissions/'.$project->id.'/'.$deliverable->value.'/'.Str::uuid().'.pdf';
+        if (! Storage::disk('local')->put($path, $pdf) || Storage::disk('local')->size($path) !== strlen($pdf)) {
+            Storage::disk('local')->delete($path);
+            throw new RuleViolation('The document did not save completely. Try saving it again.');
+        }
+
+        return $this->record($project, $deliverable, $actor, $path, Str::slug($deliverable->value.' '.$deliverable->title()).'.pdf', 'application/pdf', strlen($pdf), hash('sha256', $pdf), $note, $markdown);
+    }
+
+    /** The latest written text of a deliverable, to start editing from. */
+    public function writtenSource(Project $project, Deliverable $deliverable): ?string
+    {
+        return Document::query()->where(['project_id' => $project->id, 'deliverable' => $deliverable->value])->first()
+            ?->versions()->whereNotNull('source')->orderByDesc('number')->value('source');
+    }
+
+    private function renderPdf(Project $project, Deliverable $deliverable, string $markdown): string
+    {
+        $label = $deliverable->value.' · '.$deliverable->title().($project->team?->alias ? ' · Team '.$project->team->alias : '').($project->title ? ' · '.$project->title : '');
+
+        return $this->renderer->pdf($deliverable->title(), $markdown, ['label' => $label]);
+    }
+
+    private function record(Project $project, Deliverable $deliverable, User $actor, string $path, string $originalName, string $mime, int $size, string $sha256, ?string $note, ?string $source = null): DocumentVersion
+    {
         try {
-            return DB::transaction(function () use ($project, $deliverable, $file, $actor, $note, $sha256, $size, $path) {
+            return DB::transaction(function () use ($project, $deliverable, $actor, $path, $originalName, $mime, $size, $sha256, $note, $source) {
                 $document = Document::firstOrCreate(['project_id' => $project->id, 'deliverable' => $deliverable->value]);
                 $document = Document::query()->lockForUpdate()->findOrFail($document->id);
 
@@ -47,15 +105,16 @@ class SubmissionService
                     'document_id' => $document->id,
                     'number' => ((int) $document->versions()->max('number')) + 1,
                     'path' => $path,
-                    'original_name' => Str::limit($file->getClientOriginalName(), 240, ''),
-                    'mime' => (string) $file->getMimeType(),
+                    'original_name' => $originalName,
+                    'mime' => $mime,
                     'size' => $size,
                     'sha256' => $sha256,
                     'uploaded_by' => $actor->id,
                     'note' => filled($note) ? trim($note) : null,
+                    'source' => $source,
                 ]);
 
-                Event::record('document.uploaded', $document, $actor, null, [
+                Event::record($source === null ? 'document.uploaded' : 'document.written', $document, $actor, null, [
                     'deliverable' => $deliverable->value, 'version' => $version->number, 'sha256' => $sha256,
                 ]);
 

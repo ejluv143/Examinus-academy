@@ -81,32 +81,32 @@
     --font-body: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
     --font-heading: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
 
-    --text-display-lg: 28px;
-    --text-display-lg--line-height: 36px;
+    --text-display-lg: 1.75rem;
+    --text-display-lg--line-height: 2.25rem;
     --text-display-lg--letter-spacing: -0.02em;
-    --text-headline-lg: 28px;
-    --text-headline-lg--line-height: 36px;
+    --text-headline-lg: 1.75rem;
+    --text-headline-lg--line-height: 2.25rem;
     --text-headline-lg--letter-spacing: -0.02em;
-    --text-headline-md: 20px;
-    --text-headline-md--line-height: 28px;
+    --text-headline-md: 1.25rem;
+    --text-headline-md--line-height: 1.75rem;
     --text-headline-md--letter-spacing: -0.015em;
-    --text-headline-sm: 18px;
-    --text-headline-sm--line-height: 24px;
+    --text-headline-sm: 1.125rem;
+    --text-headline-sm--line-height: 1.5rem;
     --text-headline-sm--letter-spacing: -0.01em;
-    --text-title-md: 15px;
-    --text-title-md--line-height: 22px;
-    --text-body-lg: 16px;
-    --text-body-lg--line-height: 24px;
-    --text-body-md: 14px;
-    --text-body-md--line-height: 20px;
-    --text-body-sm: 13px;
-    --text-body-sm--line-height: 18px;
-    --text-data-tabular: 13px;
-    --text-data-tabular--line-height: 18px;
-    --text-label-md: 14px;
-    --text-label-md--line-height: 20px;
-    --text-label-sm: 12px;
-    --text-label-sm--line-height: 16px;
+    --text-title-md: 0.9375rem;
+    --text-title-md--line-height: 1.375rem;
+    --text-body-lg: 1rem;
+    --text-body-lg--line-height: 1.5rem;
+    --text-body-md: 0.875rem;
+    --text-body-md--line-height: 1.25rem;
+    --text-body-sm: 0.8125rem;
+    --text-body-sm--line-height: 1.125rem;
+    --text-data-tabular: 0.8125rem;
+    --text-data-tabular--line-height: 1.125rem;
+    --text-label-md: 0.875rem;
+    --text-label-md--line-height: 1.25rem;
+    --text-label-sm: 0.75rem;
+    --text-label-sm--line-height: 1rem;
     --text-label-sm--letter-spacing: 0.04em;
 }
 
@@ -122,6 +122,15 @@
 @utility font-data-tabular { font-family: var(--font-body); font-weight: 500; font-variant-numeric: tabular-nums; }
 @utility font-label-md    { font-family: var(--font-body); font-weight: 500; }
 @utility font-label-sm    { font-family: var(--font-body); font-weight: 600; }
+
+/* Fit any screen. Type, spacing and container widths are rem-based, so one root size scales the whole interface:
+   a little smaller on very small phones, larger on big monitors so the content does not sit in a small island. */
+html { font-size: 100%; -webkit-text-size-adjust: 100%; }
+@media (max-width: 359px)  { html { font-size: 93.75%; } }
+@media (min-width: 1536px) { html { font-size: 106.25%; } }
+@media (min-width: 1920px) { html { font-size: 118.75%; } }
+@media (min-width: 2560px) { html { font-size: 150%; } }
+@media (min-width: 3200px) { html { font-size: 187.5%; } }
 
 body {
     background-color: var(--color-surface);
@@ -188,7 +197,7 @@ body {
 /* Typography system: one family (Inter). Page title 600 28px, section 600 18-20px, card 600 15px, body 400 14px,
    navigation 500 14px, table headers 600 12px, form labels 500 13px, buttons 500 14px. */
 .bn-container, .bn-editor, .bn-container [class*="bn-"] { font-family: var(--font-body); }
-.bn-editor { font-size: 14px; }
+.bn-editor { font-size: 0.875rem; }
 
 /* ---------------------------------------------------------------------------------------------------------------
    Dark mode. The same design tokens with a dark palette, so every page follows without its own dark classes.
@@ -314,3 +323,9 @@ body {
     box-shadow: 1px 0 0 var(--color-outline-variant);
 }
 :root[data-theme="light"] aside[aria-label$="navigation"] .bg-inverse-surface\/60 { background-color: var(--color-surface-container-low); }
+
+/* Document page (My Documents): a white sheet on a grey desk, as in a word processor. The sheet stays white in dark mode. */
+.doc-desk { background: var(--color-surface-container); }
+.doc-sheet { background: #fff; color: #111; box-shadow: 0 1px 3px rgba(0,0,0,.12), 0 8px 24px rgba(0,0,0,.08); }
+.doc-sheet .bn-container, .doc-sheet .bn-editor { background: transparent; color: #111; }
+.doc-sheet .bn-editor { padding-inline: 0; font-size: 1rem; line-height: 1.65; min-height: 30rem; }

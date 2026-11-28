@@ -1,7 +1,10 @@
-<header class="fixed left-0 right-0 top-0 z-40 flex h-16 items-center justify-between bg-surface-container-lowest/90 px-space-md shadow-[0_1px_8px_rgba(0,0,0,0.04)] backdrop-blur-xl lg:left-64 lg:px-space-lg">
+<header x-show="! fullscreen" class="fixed left-0 right-0 top-0 z-40 flex h-16 items-center justify-between bg-surface-container-lowest/90 px-space-md shadow-[0_1px_8px_rgba(0,0,0,0.04)] backdrop-blur-xl transition-[left] duration-200 lg:px-space-lg" :class="collapsed ? 'lg:left-0' : 'lg:left-64'">
     <div class="flex flex-1 items-center gap-space-sm">
-        <button type="button" class="rounded-lg p-space-xs text-on-surface-variant hover:bg-surface-container lg:hidden" @click="nav = true" aria-label="Open menu">
+        <button type="button" class="rounded-lg p-space-xs text-on-surface-variant hover:bg-surface-container" @click="toggleMenu()" :aria-label="collapsed ? 'Show menu' : 'Hide menu'" :title="collapsed ? 'Show menu' : 'Hide menu'">
             <span class="material-symbols-outlined">menu</span>
+        </button>
+        <button type="button" class="hidden rounded-lg p-space-xs text-on-surface-variant hover:bg-surface-container sm:block" @click="toggleFullscreen()" :aria-label="fullscreen ? 'Exit full screen' : 'Full screen'" :title="fullscreen ? 'Exit full screen' : 'Full screen'">
+            <span class="material-symbols-outlined" x-text="fullscreen ? 'fullscreen_exit' : 'fullscreen'">fullscreen</span>
         </button>
     </div>
 

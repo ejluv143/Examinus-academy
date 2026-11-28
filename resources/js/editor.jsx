@@ -17,14 +17,15 @@ function useTheme() {
 }
 
 /** One BlockNote editor. The text goes in and out as Markdown, so it is stored and shown as plain text. */
-function Editor({ value, editable, onChange, placeholder }) {
+function Editor({ value, editable, onChange, placeholder, forceTheme }) {
     const editor = useCreateBlockNote({
         trailingBlock: false,
         dictionary: undefined,
         placeholders: { default: placeholder, emptyDocument: placeholder },
     });
     const emitted = useRef(null);
-    const theme = useTheme();
+    const autoTheme = useTheme();
+    const theme = forceTheme || autoTheme;
 
     // Put new text from outside (first load, or a reset) into the editor; ignore echoes of its own changes.
     useEffect(() => {
@@ -59,10 +60,10 @@ function Editor({ value, editable, onChange, placeholder }) {
  * Mounts an editor on `el`. Returns `{ update({ value, editable }), destroy() }`.
  * Loaded on demand (see app.js), so pages without an editor never download React or BlockNote.
  */
-export function mount(el, { value = '', editable = true, onChange = () => {}, placeholder = 'Write here…' } = {}) {
+export function mount(el, { value = '', editable = true, onChange = () => {}, placeholder = 'Write here…', forceTheme = null } = {}) {
     const root = createRoot(el);
     const state = { value, editable };
-    const render = () => root.render(<Editor value={state.value} editable={state.editable} onChange={onChange} placeholder={placeholder} />);
+    const render = () => root.render(<Editor value={state.value} editable={state.editable} onChange={onChange} placeholder={placeholder} forceTheme={forceTheme} />);
     render();
 
     return {

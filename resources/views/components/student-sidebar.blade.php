@@ -4,6 +4,7 @@
         ['label' => 'My Team', 'icon' => 'groups', 'route' => 'student.team.show', 'match' => 'student.team.*'],
         ['label' => 'Proposal', 'icon' => 'description', 'route' => 'student.project.show', 'match' => 'student.project.*'],
         ['label' => 'Submissions', 'icon' => 'upload_file', 'route' => 'student.submissions.index', 'match' => 'student.submissions.*'],
+        ['label' => 'My Documents', 'icon' => 'article', 'route' => 'student.documents.index', 'match' => 'student.documents.*'],
         ['label' => 'Progress Journal', 'icon' => 'edit_note', 'route' => 'student.journal.index', 'match' => 'student.journal.*'],
         ['label' => 'Diagrams', 'icon' => 'account_tree', 'route' => 'student.diagrams.index', 'match' => 'student.diagrams.*'],
         ['label' => 'Settings', 'icon' => 'settings', 'route' => 'settings', 'match' => 'settings'],
@@ -11,8 +12,8 @@
 @endphp
 
 <aside
-    class="fixed left-0 top-0 z-50 flex h-full w-64 flex-col justify-between bg-inverse-surface text-inverse-on-surface shadow-[0_1px_8px_rgba(0,0,0,0.06)] transition-transform lg:translate-x-0"
-    :class="nav ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'"
+    class="fixed left-0 top-0 z-50 flex h-full w-64 flex-col justify-between bg-inverse-surface text-inverse-on-surface shadow-[0_1px_8px_rgba(0,0,0,0.06)] transition-transform"
+    :class="nav && ! fullscreen ? 'translate-x-0' : ((collapsed || fullscreen) ? '-translate-x-full' : '-translate-x-full lg:translate-x-0')"
     aria-label="Student navigation"
 >
     <div class="flex flex-col overflow-y-auto">

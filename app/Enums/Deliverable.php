@@ -106,6 +106,12 @@ enum Deliverable: string
         };
     }
 
+    /** A team can write this deliverable in the app instead of uploading it: the app saves it as a PDF. */
+    public function canWrite(): bool
+    {
+        return $this->isUpload() && in_array('pdf', $this->extensions(), true) && ! in_array($this, [self::D7, self::D8, self::D17, self::D11, self::D12, self::D13], true);
+    }
+
     /** @return list<self> */
     public static function uploads(): array
     {

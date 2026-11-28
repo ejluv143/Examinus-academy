@@ -11,6 +11,7 @@ use App\Models\Diagram;
 use App\Models\DocumentVersion;
 use App\Models\Journal;
 use App\Models\Project;
+use App\Models\StudentDocument;
 use App\Models\Team;
 use App\Models\Term;
 use App\Models\User;
@@ -23,6 +24,7 @@ use App\Support\Markdown;
 use GraphQL\Error\Error;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 
 /** Resolvers for the student screens. Thin: the rules live in the services and policies. */
 class StudentApi
@@ -142,6 +144,8 @@ class StudentApi
         return array_map(fn (Deliverable $d) => [
             'code' => $d->value, 'title' => $d->title(), 'stage' => $d->stage(), 'kind' => $d->kind(), 'format' => $d->format(),
             'extensions' => $d->isUpload() ? $d->extensions() : [], 'isUpload' => $d->isUpload(),
+            'canWrite' => $d->canWrite(),
+            'writtenSource' => ($documents->get($d->value)?->versions ?? collect())->sortByDesc('number')->first(fn (DocumentVersion $v) => $v->isWritten())?->source,
             'versions' => ($documents->get($d->value)?->versions ?? collect())->map(fn (DocumentVersion $v) => $this->presentVersion($v))->all(),
         ], Deliverable::cases());
     }
@@ -160,6 +164,80 @@ class StudentApi
         }
 
         return $this->presentVersion($this->run(fn () => $this->submissions->upload($project, $deliverable, $file, $user, $args['note'] ?? null)));
+    }
+
+    public function myDocuments(): array
+    {
+        $user = $this->student();
+
+        return StudentDocument::query()->where('user_id', $user->id)->orderByDesc('updated_at')->orderByDesc('id')->get()
+            ->map(fn (StudentDocument $d) => $this->presentDocument($d, false))->all();
+    }
+
+    public function myDocument($root, array $args): ?array
+    {
+        $document = StudentDocument::query()->where('user_id', $this->student()->id)->find($args['id']);
+
+        return $document ? $this->presentDocument($document, true) : null;
+    }
+
+    public function saveMyDocument($root, array $args): array
+    {
+        $user = $this->student();
+        $content = str_replace(["\r\n", "\r"], "\n", (string) ($args['content'] ?? ''));
+        if (mb_strlen($content) > SubmissionService::MAX_WRITTEN_CHARS) {
+            throw new Error('The document is too long to keep here.');
+        }
+        $title = trim((string) ($args['title'] ?? '')) ?: 'Untitled document';
+
+        if (! empty($args['id'])) {
+            $document = StudentDocument::query()->where('user_id', $user->id)->find($args['id']) ?? throw new Error('That document was not found.');
+            // A word document's text lives in its .docx; only the title can change here.
+            $document->update($document->isWord() ? ['title' => $title] : ['title' => $title, 'content' => $content]);
+        } else {
+            $kind = ($args['kind'] ?? 'text') === 'word' ? 'word' : 'text';
+            $document = StudentDocument::create(['user_id' => $user->id, 'title' => $title, 'kind' => $kind, 'content' => $kind === 'word' ? '' : $content]);
+        }
+
+        return $this->presentDocument($document->fresh(), true);
+    }
+
+    public function deleteMyDocument($root, array $args): bool
+    {
+        $document = StudentDocument::query()->where('user_id', $this->student()->id)->find($args['id']);
+        if (! $document) {
+            return false;
+        }
+        if ($document->docx_path) {
+            Storage::disk('local')->delete($document->docx_path);
+        }
+
+        return (bool) $document->delete();
+    }
+
+    public function submitMyDocument($root, array $args): array
+    {
+        $user = $this->student();
+        $document = StudentDocument::query()->where('user_id', $user->id)->find($args['id']) ?? throw new Error('That document was not found.');
+        if ($document->isWord()) {
+            throw new Error('Export this document as a PDF from the editor, then send that PDF in.');
+        }
+        $project = $this->myProject($user);
+        $this->authorizeOrFail('upload', $project);
+        $deliverable = Deliverable::tryFrom($args['code']) ?? throw new Error('Unknown deliverable.');
+
+        return $this->presentVersion($this->run(fn () => $this->submissions->write($project, $deliverable, $document->content, $user, $args['note'] ?? null)));
+    }
+
+    public function writeDeliverable($root, array $args): array
+    {
+        $user = $this->student();
+        $project = $this->myProject($user);
+        $this->authorizeOrFail('upload', $project);
+
+        $deliverable = Deliverable::tryFrom($args['code']) ?? throw new Error('Unknown deliverable.');
+
+        return $this->presentVersion($this->run(fn () => $this->submissions->write($project, $deliverable, (string) $args['content'], $user, $args['note'] ?? null)));
     }
 
     public function journal(): array
@@ -305,13 +383,23 @@ class StudentApi
         ];
     }
 
+    private function presentDocument(StudentDocument $d, bool $withText): array
+    {
+        return [
+            'id' => $d->id, 'title' => $d->title, 'kind' => $d->kind, 'content' => $withText ? $d->content : '',
+            'wordCount' => str_word_count(strip_tags(preg_replace('/[#*_>`|\\-]+/', ' ', $d->content) ?? '')),
+            'createdAt' => $d->created_at, 'updatedAt' => $d->updated_at,
+            'pdfUrl' => $d->isWord() ? null : route('student.documents.download', [$d, 'pdf']), 'docxUrl' => route('student.documents.download', [$d, 'docx']),
+        ];
+    }
+
     private function presentVersion(DocumentVersion $v): array
     {
         $v->loadMissing('uploader');
 
         return [
             'id' => $v->id, 'number' => $v->number, 'originalName' => $v->original_name, 'size' => $v->size, 'humanSize' => $v->humanSize(),
-            'note' => $v->note, 'uploadedBy' => $v->uploader->name, 'createdAt' => $v->created_at,
+            'note' => $v->note, 'isWritten' => $v->isWritten(), 'uploadedBy' => $v->uploader->name, 'createdAt' => $v->created_at,
             'downloadUrl' => route('student.submissions.download', $v),
         ];
     }

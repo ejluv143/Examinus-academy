@@ -7,7 +7,7 @@
         <div class="mt-space-sm flex flex-col justify-between gap-space-md md:flex-row md:items-end">
             <div>
                 <h1 class="font-heading text-[28px] font-semibold leading-[1.2] tracking-tight text-on-surface">Submissions</h1>
-                <p class="mt-space-xs max-w-2xl font-body-md text-body-md text-secondary">Every file the guidelines ask for, in the order you will need it. Upload as often as you like: each upload becomes a new version, and your adviser always sees the latest.</p>
+                <p class="mt-space-xs max-w-2xl font-body-md text-body-md text-secondary">Every file the guidelines ask for, in the order you will need it. Upload as often as you like, or write a document right here: each upload or save becomes a new version, and your adviser always sees the latest.</p>
             </div>
             <dl x-show="loaded" x-cloak class="flex gap-space-lg">
                 <div><dt class="font-label-sm text-label-sm text-outline">Uploaded</dt><dd class="font-heading text-[28px] font-light leading-none text-on-surface" x-text="started()"></dd></div>
@@ -45,7 +45,7 @@
                                 <template x-if="d.isUpload">
                                     <div class="flex shrink-0 items-center gap-space-md pl-[3.25rem] md:pl-0">
                                         <span class="inline-flex items-center gap-1.5 font-label-md text-label-md text-on-surface"><span class="h-2 w-2 rounded-full" :class="d.versions.length ? 'bg-emerald-500' : 'bg-outline-variant'"></span><span x-text="d.versions.length ? 'v' + d.versions[0].number + ' · ' + day(d.versions[0].createdAt) : 'Not uploaded'"></span></span>
-                                        <button type="button" @click="open = open === d.code ? null : d.code" class="rounded-lg px-space-md py-space-xs font-label-md text-label-md font-medium transition-colors" :class="d.versions.length ? 'bg-surface-container text-on-surface hover:bg-surface-container-high' : 'bg-on-surface text-surface hover:opacity-90'" x-text="open === d.code ? 'Close' : (d.versions.length ? 'New version' : 'Upload')"></button>
+                                        <button type="button" @click="open = open === d.code ? null : d.code" class="rounded-lg px-space-md py-space-xs font-label-md text-label-md font-medium transition-colors" :class="d.versions.length ? 'bg-surface-container text-on-surface hover:bg-surface-container-high' : 'bg-on-surface text-surface hover:opacity-90'" x-text="open === d.code ? 'Close' : (d.versions.length ? 'New version' : (d.canWrite ? 'Upload or write' : 'Upload'))"></button>
                                     </div>
                                 </template>
                                 <template x-if="d.kind === 'journal'"><a href="{{ route('student.journal.index') }}" class="inline-flex items-center gap-1 pl-[3.25rem] font-label-md text-label-md font-semibold text-primary hover:underline md:pl-0">Open the journal <span class="material-symbols-outlined text-[16px]">arrow_forward</span></a></template>
@@ -54,7 +54,24 @@
 
                             <template x-if="d.isUpload">
                                 <div class="pl-[3.25rem]">
-                                    <form x-show="open === d.code" x-cloak @submit.prevent="upload(d)" class="mt-space-md space-y-space-sm">
+                                    <div x-show="open === d.code && d.canWrite" x-cloak class="mt-space-md inline-flex rounded-lg bg-surface-container-low p-0.5" role="tablist" aria-label="How to add this deliverable">
+                                        <button type="button" role="tab" :aria-selected="modeOf(d) === 'upload'" @click="modes[d.code] = 'upload'" class="rounded-md px-space-md py-space-xs font-label-md text-label-md transition-colors" :class="modeOf(d) === 'upload' ? 'bg-surface-container-lowest font-semibold text-on-surface shadow-sm' : 'text-secondary hover:text-on-surface'">Upload a file</button>
+                                        <button type="button" role="tab" :aria-selected="modeOf(d) === 'write'" @click="modes[d.code] = 'write'" class="rounded-md px-space-md py-space-xs font-label-md text-label-md transition-colors" :class="modeOf(d) === 'write' ? 'bg-surface-container-lowest font-semibold text-on-surface shadow-sm' : 'text-secondary hover:text-on-surface'">Write it here</button>
+                                    </div>
+
+                                    <template x-if="open === d.code && d.canWrite && modeOf(d) === 'write'">
+                                        <form @submit.prevent="write(d)" class="mt-space-md space-y-space-sm">
+                                            <p class="font-body-sm text-body-sm text-secondary">Write the document below. Saving makes a new version and turns it into a PDF your adviser can read and comment on. Text, headings, lists and tables work; pictures do not, so upload a PDF for anything with figures.</p>
+                                            <div class="rich-field" x-init="mountEditor(d, $el)" wire:ignore></div>
+                                            <div>
+                                                <label :for="'wnote-' + d.code" class="font-label-md text-[13px] font-medium text-on-surface">What changed <span class="font-normal text-outline">(optional)</span></label>
+                                                <input :id="'wnote-' + d.code" x-model="notes[d.code]" maxlength="500" class="mt-1 w-full rounded-lg border-0 bg-surface-container-low px-space-sm py-space-sm font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary">
+                                            </div>
+                                            <button :disabled="busy" class="rounded-lg bg-primary-container px-space-lg py-space-sm font-label-md text-label-md font-medium text-on-primary transition-colors hover:bg-primary disabled:opacity-60" x-text="busy === d.code ? 'Saving…' : 'Save as new version'"></button>
+                                        </form>
+                                    </template>
+
+                                    <form x-show="open === d.code && modeOf(d) === 'upload'" x-cloak @submit.prevent="upload(d)" class="mt-space-md space-y-space-sm">
                                         <label :for="'file-' + d.code" @dragover.prevent="over = true" @dragleave.prevent="over = false" @drop.prevent="over = false; pick(d, $event.dataTransfer.files[0])"
                                             class="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-space-md py-space-lg text-center transition-colors" :class="over ? 'border-primary bg-primary/5' : 'border-outline-variant hover:border-primary/60'">
                                             <span class="material-symbols-outlined text-[28px] text-outline">upload_file</span>
@@ -72,7 +89,7 @@
                                     <ul x-show="d.versions.length" x-cloak class="mt-space-sm space-y-1">
                                         <template x-for="(v, i) in d.versions" :key="v.id">
                                             <li class="flex flex-col justify-between gap-space-xs md:flex-row md:items-center">
-                                                <div class="min-w-0 font-body-sm text-body-sm" :class="i === 0 ? 'text-on-surface' : 'text-secondary'"><span class="font-semibold" x-text="'v' + v.number"></span> · <span x-text="v.originalName"></span> · <span x-text="v.humanSize"></span> · <span x-text="stamp(v.createdAt) + ' by ' + v.uploadedBy"></span><span x-show="v.note" class="italic" x-text="' · “' + v.note + '”'"></span></div>
+                                                <div class="min-w-0 font-body-sm text-body-sm" :class="i === 0 ? 'text-on-surface' : 'text-secondary'"><span class="font-semibold" x-text="'v' + v.number"></span> · <span x-text="v.originalName"></span><span x-show="v.isWritten" class="ml-1 rounded-full bg-surface-container px-1.5 py-0.5 font-label-sm text-label-sm text-secondary">written here</span> · <span x-text="v.humanSize"></span> · <span x-text="stamp(v.createdAt) + ' by ' + v.uploadedBy"></span><span x-show="v.note" class="italic" x-text="' · “' + v.note + '”'"></span></div>
                                                 <a :href="v.downloadUrl" class="flex shrink-0 items-center gap-1 font-label-md text-label-md font-semibold text-primary hover:underline"><span class="material-symbols-outlined text-[16px]">download</span>Download</a>
                                             </li>
                                         </template>
@@ -87,14 +104,14 @@
     </div>
 
     <script>
-        const UPLOAD_FIELDS = 'id number originalName humanSize note uploadedBy createdAt downloadUrl';
+        const UPLOAD_FIELDS = 'id number originalName humanSize note isWritten uploadedBy createdAt downloadUrl';
 
         function submissionsApp(maxMb) {
             return {
-                maxMb, deliverables: [], files: {}, notes: {}, open: null, busy: null, loaded: false, status: '', error: '',
+                maxMb, deliverables: [], files: {}, notes: {}, modes: {}, drafts: {}, open: null, busy: null, loaded: false, status: '', error: '',
                 async load() {
                     try {
-                        this.deliverables = (await gql('{ deliverables { code title stage kind format extensions isUpload versions { ' + UPLOAD_FIELDS + ' } } }')).deliverables;
+                        this.deliverables = (await gql('{ deliverables { code title stage kind format extensions isUpload canWrite writtenSource versions { ' + UPLOAD_FIELDS + ' } } }')).deliverables;
                         this.loaded = true;
                     } catch (e) { this.error = e.message; }
                 },
@@ -113,6 +130,26 @@
                     const ext = file.name.split('.').pop().toLowerCase();
                     if (! d.extensions.includes(ext)) { this.error = d.code + ' takes ' + d.extensions.map(e => e.toUpperCase()).join(' or ') + ' files only.'; return; }
                     this.error = ''; this.files[d.code] = file;
+                },
+                // A deliverable that can be written opens on the writing tab once the team has started writing it.
+                modeOf(d) { return this.modes[d.code] || (d.writtenSource ? 'write' : 'upload'); },
+                async mountEditor(d, el) {
+                    if (this.drafts[d.code] === undefined) this.drafts[d.code] = d.writtenSource || '';
+                    const editor = await academyEditor(el, { value: this.drafts[d.code], placeholder: 'Write the document here', onChange: (v) => this.drafts[d.code] = v });
+                    editor.update({ value: this.drafts[d.code] });
+                },
+                async write(d) {
+                    const content = (this.drafts[d.code] || '').trim();
+                    if (! content) { this.error = 'Write something first: the document is empty.'; return; }
+                    this.busy = d.code; this.error = ''; this.status = '';
+                    try {
+                        const v = (await gql('mutation($c: String!, $n: String) { writeDeliverable(code: "' + d.code + '", content: $c, note: $n) { ' + UPLOAD_FIELDS + ' } }', { c: content, n: this.notes[d.code] || null })).writeDeliverable;
+                        d.versions.unshift(v);
+                        d.writtenSource = content;
+                        this.status = d.code + ' saved as version ' + v.number + '.';
+                        this.open = null; this.notes[d.code] = '';
+                    } catch (e) { this.error = e.message; window.scrollTo({ top: 0, behavior: 'smooth' }); }
+                    this.busy = null;
                 },
                 uploadable() { return this.deliverables.filter(d => d.isUpload).length; },
                 started() { return this.deliverables.filter(d => d.isUpload && d.versions.length).length; },

@@ -8,11 +8,13 @@
     "require": {
         "php": "^8.3",
         "awcodes/dimmer": "^1.2",
+        "barryvdh/laravel-dompdf": "^3.1",
         "laravel/framework": "^13.17",
         "laravel/tinker": "^3.0",
         "livewire/livewire": "^4.4.9",
         "livewire/volt": "^1.7.0",
         "nuwave/lighthouse": "^6.74",
+        "phpoffice/phpword": "^1.4",
         "smalot/pdfparser": "^2.13"
     },
     "require-dev": {
