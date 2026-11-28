@@ -182,7 +182,7 @@ The student screens share one layout. The dashboard also loads before a team has
 
 ### Staff screens
 
-Sign in at http://localhost:8000/login. Staff screens need a staff account, and every screen needs a signed-in, verified account.
+The home page (`/`) goes straight to the sign-in page at http://localhost:8000/login, and signed-in users go on to their dashboard. Staff screens need a staff account, and every screen needs a signed-in, verified account.
 
 | Screen | Route | What you can do |
 |---|---|---|
