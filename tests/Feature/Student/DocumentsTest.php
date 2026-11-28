@@ -3,7 +3,7 @@
 use App\Models\DocumentVersion;
 use App\Models\StudentDocument;
 use App\Models\User;
-use App\Services\ProjectService;
+use App\Services\DocumentRenderer;
 use Illuminate\Support\Facades\Storage;
 
 beforeEach(function () {
@@ -106,7 +106,7 @@ function wordDoc(User $user): StudentDocument
 
 function docxBytes(): string
 {
-    return app(\App\Services\DocumentRenderer::class)->docx('T', "# Saved from WordCraft\n\nBody.");
+    return app(DocumentRenderer::class)->docx('T', "# Saved from WordCraft\n\nBody.");
 }
 
 test('a word document opens the WordCraft page and starts from a blank .docx', function () {

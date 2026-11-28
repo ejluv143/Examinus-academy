@@ -17,9 +17,7 @@ use Illuminate\Support\Str;
 /** Deliverable files kept as numbered versions on the private disk. A team can also write a deliverable in the app; it is saved as a PDF. */
 class SubmissionService
 {
-    public function __construct(private readonly DocumentRenderer $renderer)
-    {
-    }
+    public function __construct(private readonly DocumentRenderer $renderer) {}
 
     public function upload(Project $project, Deliverable $deliverable, UploadedFile $file, User $actor, ?string $note = null): DocumentVersion
     {

@@ -10,9 +10,9 @@ use App\Services\DocumentRenderer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
-use ZipArchive;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
+use ZipArchive;
 
 /**
  * The student's own writing space. The list, the text and saving go through the GraphQL API (see graphql/schema.graphql);

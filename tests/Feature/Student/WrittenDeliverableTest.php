@@ -1,9 +1,12 @@
 <?php
 
+use App\Enums\Deliverable;
+use App\Exceptions\RuleViolation;
 use App\Models\DocumentVersion;
 use App\Models\Event;
 use App\Models\User;
 use App\Services\ProjectService;
+use App\Services\SubmissionService;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 
@@ -68,8 +71,8 @@ test('an empty document is refused', function () {
     expect(DocumentVersion::count())->toBe(0);
 
     // Text that only looks empty to the service (blank Markdown).
-    expect(fn () => app(\App\Services\SubmissionService::class)->write($this->project, \App\Enums\Deliverable::D4, "\u{00A0}", $this->member))
-        ->not->toThrow(\App\Exceptions\RuleViolation::class);
+    expect(fn () => app(SubmissionService::class)->write($this->project, Deliverable::D4, "\u{00A0}", $this->member))
+        ->not->toThrow(RuleViolation::class);
 });
 
 test('only deliverables that are normal PDFs can be written', function () {
