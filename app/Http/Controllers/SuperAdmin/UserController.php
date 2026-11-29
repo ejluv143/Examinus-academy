@@ -1,0 +1,108 @@
+<?php
+
+namespace App\Http\Controllers\SuperAdmin;
+
+use App\Enums\UserRole;
+use App\Http\Controllers\Controller;
+use App\Models\Event;
+use App\Models\User;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
+
+/** Accounts: find, create, change role, deactivate and reset passwords. Every change is written to the audit log. */
+class UserController extends Controller
+{
+    public function index(Request $request)
+    {
+        $q = trim((string) $request->query('q', ''));
+        $role = UserRole::tryFrom((string) $request->query('role', ''));
+        $state = $request->query('state');
+
+        $users = User::query()
+            ->when($q !== '', fn ($query) => $query->where(fn ($w) => $w->where('name', 'like', "%{$q}%")->orWhere('email', 'like', "%{$q}%")->orWhere('student_no', 'like', "%{$q}%")))
+            ->when($role, fn ($query) => $query->where('role', $role->value))
+            ->when($state === 'inactive', fn ($query) => $query->whereNotNull('deactivated_at'))
+            ->when($state === 'active', fn ($query) => $query->whereNull('deactivated_at'))
+            ->orderBy('name')->paginate(25)->withQueryString();
+
+        return view('super-admin.users', ['users' => $users, 'q' => $q, 'role' => $role, 'state' => $state, 'roles' => UserRole::cases()]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')],
+            'role' => ['required', Rule::enum(UserRole::class)->except([UserRole::Student])],
+            'password' => ['required', Password::defaults()],
+        ]);
+
+        $user = new User(['name' => $data['name'], 'email' => strtolower($data['email']), 'password' => $data['password']]);
+        $user->role = UserRole::from($data['role']);   // not fillable on purpose
+        $user->email_verified_at = now();               // created by a super admin, so there is no email to confirm
+        $user->save();
+
+        Event::record('user.created', $user, $request->user(), null, ['role' => $user->role->value, 'email' => $user->email]);
+
+        return back()->with('status', 'Created '.$user->role->label().' account for '.$user->email.'.');
+    }
+
+    public function update(Request $request, User $user): RedirectResponse
+    {
+        $data = $request->validate(['role' => ['required', Rule::enum(UserRole::class)]]);
+        $role = UserRole::from($data['role']);
+
+        if ($user->is($request->user())) {
+            return back()->withErrors(['role' => 'You cannot change your own role. Ask another super admin.']);
+        }
+
+        if ($role !== $user->role) {
+            $before = $user->role;
+            $user->role = $role;
+            $user->save();
+            Event::record('user.role_changed', $user, $request->user(), ['role' => $before->value], ['role' => $role->value]);
+        }
+
+        return back()->with('status', $user->name.' is now '.$role->label().'.');
+    }
+
+    public function toggle(Request $request, User $user): RedirectResponse
+    {
+        if ($user->is($request->user())) {
+            return back()->withErrors(['state' => 'You cannot deactivate your own account.']);
+        }
+
+        if ($user->isActive()) {
+            $user->forceFill(['deactivated_at' => now()])->save();
+            if (Schema::hasTable('sessions')) {
+                DB::table('sessions')->where('user_id', $user->id)->delete();   // signs them out everywhere
+            }
+            Event::record('user.deactivated', $user, $request->user());
+
+            return back()->with('status', $user->name.' was deactivated and signed out.');
+        }
+
+        $user->forceFill(['deactivated_at' => null])->save();
+        Event::record('user.reactivated', $user, $request->user());
+
+        return back()->with('status', $user->name.' can sign in again.');
+    }
+
+    public function password(Request $request, User $user): RedirectResponse
+    {
+        $data = $request->validate(['password' => ['required', Password::defaults()]]);
+
+        $user->password = $data['password'];
+        $user->save();
+        if (Schema::hasTable('sessions') && ! $user->is($request->user())) {
+            DB::table('sessions')->where('user_id', $user->id)->delete();
+        }
+        Event::record('user.password_reset', $user, $request->user());
+
+        return back()->with('status', 'Password changed for '.$user->name.'.');
+    }
+}

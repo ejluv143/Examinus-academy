@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\Rules\Password;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -12,7 +13,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->singleton(\App\Services\Permissions::class);
     }
 
     /**
@@ -22,5 +23,10 @@ class AppServiceProvider extends ServiceProvider
     {
         // Safe on older shared-host MySQL/MariaDB (index key limit with utf8mb4).
         Schema::defaultStringLength(191);
+
+        // One password rule for registration, reset, change, the super admin and the academy:user command.
+        // Length matters most, so a passphrase is welcome; letters and a number keep out the laziest picks.
+        // In production the password is also checked against known breaches (only a 5-character hash prefix leaves the server).
+        Password::defaults(fn () => Password::min(12)->letters()->numbers()->when(app()->isProduction(), fn (Password $rule) => $rule->uncompromised(3)));
     }
 }

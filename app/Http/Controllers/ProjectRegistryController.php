@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\Deliverable;
 use App\Enums\ProjectStatus;
+use App\Enums\Permission;
 use App\Enums\UserRole;
 use App\Exceptions\RuleViolation;
 use App\Models\DocumentVersion;
@@ -48,7 +49,7 @@ class ProjectRegistryController extends Controller
             'term' => $term,
             'rows' => $rows,
             'statusCounts' => $rows->countBy(fn ($r) => $r['status']->value),
-            'canAssign' => $user->hasRole(UserRole::Coordinator, UserRole::Admin),
+            'canAssign' => $user->hasPermission(Permission::AdvisersAssign),
         ]);
     }
 
@@ -81,7 +82,7 @@ class ProjectRegistryController extends Controller
             'journals' => $journals,
             'diagrams' => $team->diagrams()->with('editor')->get(),
             'events' => $events,
-            'canAssign' => $request->user()->hasRole(UserRole::Coordinator, UserRole::Admin),
+            'canAssign' => $request->user()->hasPermission(Permission::AdvisersAssign),
             'canDecide' => $project && $request->user()->can('review', $project) && $project->status === ProjectStatus::Proposed,
         ]);
     }

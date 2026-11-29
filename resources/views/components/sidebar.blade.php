@@ -1,31 +1,51 @@
 @php
+    $roleValue = auth()->user()->role->value;
     // Route name => null until that page exists. Role filtering comes with roles (phase 1).
     $items = [
         ['label' => 'Overview',          'icon' => 'dashboard',           'route' => 'dashboard'],
-        ['label' => 'Projects',          'icon' => 'folder',              'route' => 'projects.index', 'match' => 'projects.*'],
-        ['label' => 'Document Reviews',  'icon' => 'find_in_page',        'route' => 'reviews.index', 'match' => 'reviews.*'],
-        ['label' => 'Diagrams',          'icon' => 'account_tree',        'route' => 'diagrams.index', 'match' => 'diagrams.*'],
-        ['label' => 'Assign Advisers',   'icon' => 'supervisor_account',  'route' => 'advisers.index', 'roles' => ['coordinator', 'admin']],
-        ['label' => 'Panel Assignments', 'icon' => 'group',               'route' => 'panels.index', 'match' => 'panels.*', 'roles' => ['coordinator', 'admin']],
-        ['label' => 'Defense Schedules', 'icon' => 'calendar_today',      'route' => 'schedule.index'],
-        ['label' => 'Evaluations',       'icon' => 'assignment_turned_in','route' => 'evaluations.index', 'match' => 'evaluations.*'],
-        ['label' => 'Evaluation Criteria', 'icon' => 'rule', 'route' => 'criteria.index', 'match' => 'criteria.*', 'roles' => ['coordinator', 'admin']],
-        ['label' => 'Approvals',         'icon' => 'check_circle',        'route' => 'approvals.index', 'match' => 'approvals.*', 'roles' => ['coordinator', 'admin']],
-        ['label' => 'Reports',           'icon' => 'bar_chart',           'route' => 'reports.index', 'match' => 'reports.*', 'roles' => ['coordinator', 'admin']],
+        ['label' => 'Projects',          'icon' => 'folder',              'route' => 'projects.index', 'match' => 'projects.*', 'permission' => 'projects.view'],
+        ['label' => 'Document Reviews',  'icon' => 'find_in_page',        'route' => 'reviews.index', 'match' => 'reviews.*', 'permission' => 'reviews.view'],
+        ['label' => 'Diagrams',          'icon' => 'account_tree',        'route' => 'diagrams.index', 'match' => 'diagrams.*', 'permission' => 'diagrams.view'],
+        ['label' => 'Assign Advisers',   'icon' => 'supervisor_account',  'route' => 'advisers.index', 'permission' => 'advisers.assign'],
+        ['label' => 'Panel Assignments', 'icon' => 'group',               'route' => 'panels.index', 'match' => 'panels.*', 'permission' => 'panels.manage'],
+        ['label' => 'Defense Schedules', 'icon' => 'calendar_today',      'route' => 'schedule.index', 'permission' => 'schedule.view'],
+        ['label' => 'Evaluations',       'icon' => 'assignment_turned_in','route' => 'evaluations.index', 'match' => 'evaluations.*', 'permission' => 'evaluations.view'],
+        ['label' => 'Evaluation Criteria', 'icon' => 'rule', 'route' => 'criteria.index', 'match' => 'criteria.*', 'permission' => 'criteria.manage'],
+        ['label' => 'Approvals',         'icon' => 'check_circle',        'route' => 'approvals.index', 'match' => 'approvals.*', 'permission' => 'approvals.manage'],
+        ['label' => 'Reports',           'icon' => 'bar_chart',           'route' => 'reports.index', 'match' => 'reports.*', 'permission' => 'reports.view'],
         ['label' => 'Settings',          'icon' => 'settings',            'route' => 'settings'],
     ];
+
+    // A super admin runs the system, not the capstone work: accounts, the audit log and reports only.
+    if ($roleValue === 'super_admin') {
+        $items = [
+            ['label' => 'Super Admin', 'icon' => 'shield_person',   'route' => 'super-admin.dashboard'],
+            ['label' => 'Accounts',    'icon' => 'manage_accounts', 'route' => 'super-admin.users.index', 'match' => 'super-admin.users.*'],
+            ['label' => 'Roles & Permissions', 'icon' => 'admin_panel_settings', 'route' => 'super-admin.permissions.index'],
+            ['label' => 'Terms',       'icon' => 'event_note',      'route' => 'super-admin.terms.index'],
+            ['label' => 'Audit Log',   'icon' => 'history',         'route' => 'super-admin.audit.index'],
+            ['label' => 'System Health', 'icon' => 'monitor_heart', 'route' => 'super-admin.system'],
+            ['label' => 'Reports',     'icon' => 'bar_chart',       'route' => 'reports.index', 'match' => 'reports.*', 'permission' => 'reports.view'],
+            ['label' => 'Settings',    'icon' => 'settings',        'route' => 'settings'],
+        ];
+    }
 
     // An adviser works with their own teams only: no coordinator tools and none of the mockup screens.
     if (auth()->user()->role->value === 'faculty') {
         $items = [
             ['label' => 'Overview',         'icon' => 'dashboard',      'route' => 'dashboard'],
-            ['label' => 'My Teams',         'icon' => 'groups',         'route' => 'projects.index', 'match' => 'projects.*'],
-            ['label' => 'Document Reviews', 'icon' => 'find_in_page',   'route' => 'reviews.index', 'match' => 'reviews.*'],
-            ['label' => 'Diagrams',         'icon' => 'account_tree',   'route' => 'diagrams.index', 'match' => 'diagrams.*'],
+            ['label' => 'My Teams',         'icon' => 'groups',         'route' => 'projects.index', 'match' => 'projects.*', 'permission' => 'projects.view'],
+            ['label' => 'Document Reviews', 'icon' => 'find_in_page',   'route' => 'reviews.index', 'match' => 'reviews.*', 'permission' => 'reviews.view'],
+            ['label' => 'Diagrams',         'icon' => 'account_tree',   'route' => 'diagrams.index', 'match' => 'diagrams.*', 'permission' => 'diagrams.view'],
             ['label' => 'Journals',         'icon' => 'edit_note',      'route' => 'journals.index', 'match' => 'journals.*'],
             ['label' => 'Consultations',    'icon' => 'event_available','route' => 'consultations.index', 'match' => 'consultations.*'],
-            ['label' => 'Defense Schedule', 'icon' => 'calendar_today', 'route' => 'schedule.index'],
-            ['label' => 'Evaluations',      'icon' => 'assignment_turned_in', 'route' => 'evaluations.index', 'match' => 'evaluations.*'],
+            ['label' => 'Defense Schedule', 'icon' => 'calendar_today', 'route' => 'schedule.index', 'permission' => 'schedule.view'],
+            ['label' => 'Evaluations',      'icon' => 'assignment_turned_in', 'route' => 'evaluations.index', 'match' => 'evaluations.*', 'permission' => 'evaluations.view'],
+            ['label' => 'Assign Advisers',  'icon' => 'supervisor_account', 'route' => 'advisers.index', 'permission' => 'advisers.assign'],
+            ['label' => 'Panel Assignments', 'icon' => 'group',         'route' => 'panels.index', 'match' => 'panels.*', 'permission' => 'panels.manage'],
+            ['label' => 'Evaluation Criteria', 'icon' => 'rule',        'route' => 'criteria.index', 'match' => 'criteria.*', 'permission' => 'criteria.manage'],
+            ['label' => 'Approvals',        'icon' => 'check_circle',   'route' => 'approvals.index', 'match' => 'approvals.*', 'permission' => 'approvals.manage'],
+            ['label' => 'Reports',          'icon' => 'bar_chart',      'route' => 'reports.index', 'match' => 'reports.*', 'permission' => 'reports.view'],
             ['label' => 'Settings',         'icon' => 'settings',       'route' => 'settings'],
         ];
     }
@@ -48,12 +68,12 @@
         </div>
 
         <div class="px-space-md pb-space-xs pt-space-lg">
-            <p class="font-label-sm text-label-sm uppercase tracking-wider text-outline-variant">{{ auth()->user()->role->value === 'faculty' ? 'Adviser' : 'Capstone Management' }}</p>
+            <p class="font-label-sm text-label-sm uppercase tracking-wider text-outline-variant">{{ $roleValue === 'faculty' ? 'Adviser' : ($roleValue === 'super_admin' ? 'Administration' : 'Capstone Management') }}</p>
         </div>
 
         <nav class="flex flex-col space-y-space-xs px-space-sm">
             @foreach ($items as $item)
-                @continue (isset($item['roles']) && ! in_array(auth()->user()->role->value, $item['roles'], true))
+                @continue (isset($item['permission']) && ! (($perm = \App\Enums\Permission::tryFrom($item['permission'])) && auth()->user()->hasPermission($perm)))
                 @php
                     $href = $item['route'] ? route($item['route']) : '#';
                     $active = $item['route'] && request()->routeIs($item['match'] ?? $item['route']);

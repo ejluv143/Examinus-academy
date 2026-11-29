@@ -38,6 +38,14 @@ class LoginForm extends Form
             ]);
         }
 
+        if (! Auth::user()->isActive()) {
+            Auth::logout();
+
+            throw ValidationException::withMessages([
+                'form.email' => 'This account has been deactivated. Ask a super admin to turn it back on.',
+            ]);
+        }
+
         RateLimiter::clear($this->throttleKey());
     }
 

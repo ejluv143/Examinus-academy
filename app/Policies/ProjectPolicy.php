@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Enums\Permission;
 use App\Enums\TeamRole;
 use App\Enums\UserRole;
 use App\Models\Defense;
@@ -12,7 +13,7 @@ class ProjectPolicy
 {
     public function view(User $user, Project $project): bool
     {
-        if ($user->hasRole(UserRole::Coordinator, UserRole::Admin)) {
+        if ($user->hasPermission(Permission::TeamsViewAll)) {
             return true;
         }
 
@@ -53,7 +54,7 @@ class ProjectPolicy
     /** Coordinators and admins assign advisers. */
     public function assignAdviser(User $user, Project $project): bool
     {
-        return $user->hasRole(UserRole::Coordinator, UserRole::Admin);
+        return $user->hasPermission(Permission::AdvisersAssign);
     }
 
     /** A panelist reads and comments on the work of every team whose defense they sit on. */

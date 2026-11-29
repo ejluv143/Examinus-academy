@@ -20,6 +20,10 @@ class EventLabels
         'approval.signed' => 'recorded a signature', 'approval.unsigned' => 'removed a recorded signature', 'approval.completed' => 'completed the approval sheet',
         'comment.added' => 'commented on a file', 'comment.replied' => 'replied to a comment',
         'comment.resolved' => 'resolved a comment', 'comment.reopened' => 'reopened a comment',
+        'term.created' => 'added a term', 'term.made_current' => 'made a term the current one',
+        'permissions.updated' => 'changed role permissions', 'permissions.reset' => 'reset role permissions to the defaults',
+        'user.created' => 'created an account', 'user.role_changed' => 'changed an account role', 'user.deactivated' => 'deactivated an account',
+        'user.reactivated' => 'reactivated an account', 'user.password_reset' => 'reset an account password',
     ];
 
     public static function for(Event $event): string

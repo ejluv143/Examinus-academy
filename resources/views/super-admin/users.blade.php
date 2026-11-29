@@ -1,0 +1,86 @@
+<x-app-layout>
+    <x-slot name="title">Accounts</x-slot>
+
+    <div class="mx-auto w-full max-w-6xl px-space-lg py-space-xl" x-data="{ role: '{{ old('role', 'faculty') }}', adding: {{ $errors->hasAny(['name', 'email', 'password']) && old('name') !== null ? 'true' : 'false' }} }">
+        <div class="font-label-sm text-label-sm uppercase tracking-[0.14em] text-outline">Super Admin</div>
+        <div class="mt-space-sm flex flex-col justify-between gap-space-sm md:flex-row md:items-end">
+            <div>
+                <h1 class="font-heading text-[28px] font-semibold leading-tight tracking-tight text-on-surface">User <span class="text-primary">accounts</span></h1>
+                <p class="mt-1 max-w-2xl font-body-md text-body-md text-secondary">Create staff accounts, change roles, turn accounts off and reset passwords. Students register themselves. Every change is written to the audit log.</p>
+            </div>
+            <div class="flex flex-wrap gap-space-xs self-start">
+                <button type="button" @click="role = 'coordinator'; adding = true" class="rounded-full bg-primary px-space-md py-2 font-label-md text-label-md font-semibold text-on-primary">Add coordinator</button>
+                <button type="button" @click="adding = ! adding" class="rounded-full bg-inverse-surface px-space-md py-2 font-label-md text-label-md text-inverse-on-surface hover:bg-on-surface">New staff account</button>
+            </div>
+        </div>
+
+        @if (session('status'))<div class="mt-space-lg rounded-lg bg-secondary-container px-space-md py-space-sm font-body-md text-body-md text-on-secondary-container">{{ session('status') }}</div>@endif
+        @if ($errors->any())<div role="alert" class="mt-space-lg rounded-lg bg-error-container px-space-md py-space-sm font-body-md text-body-md text-on-error-container">@foreach ($errors->all() as $e)<p>{{ $e }}</p>@endforeach</div>@endif
+
+        <form x-show="adding" x-cloak x-transition.duration.200ms method="POST" action="{{ route('super-admin.users.store') }}" class="mt-space-lg grid grid-cols-1 gap-space-sm rounded-xl bg-surface-container-low p-space-md md:grid-cols-4">
+            @csrf
+            <label class="flex flex-col gap-1 font-label-md text-label-md text-secondary">Name<input name="name" value="{{ old('name') }}" required class="rounded-lg border-0 bg-surface px-space-sm py-space-xs font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"></label>
+            <label class="flex flex-col gap-1 font-label-md text-label-md text-secondary">Email<input type="email" name="email" value="{{ old('email') }}" required class="rounded-lg border-0 bg-surface px-space-sm py-space-xs font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"></label>
+            <label class="flex flex-col gap-1 font-label-md text-label-md text-secondary">Role
+                <select name="role" x-model="role" class="rounded-lg border-0 bg-surface px-space-sm py-space-xs font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary">
+                    @foreach ($roles as $r)@continue ($r === \App\Enums\UserRole::Student)<option value="{{ $r->value }}">{{ $r->label() }}</option>@endforeach
+                </select>
+            </label>
+            <label class="flex flex-col gap-1 font-label-md text-label-md text-secondary">Password<input type="password" name="password" required autocomplete="new-password" class="rounded-lg border-0 bg-surface px-space-sm py-space-xs font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"></label>
+            <div class="md:col-span-4"><button class="rounded-full bg-primary px-space-md py-1.5 font-label-md text-label-md font-semibold text-on-primary">Create account</button></div>
+        </form>
+
+        <form method="GET" class="mt-space-lg flex flex-wrap items-end gap-space-sm">
+            <label class="flex flex-col gap-1 font-label-md text-label-md text-secondary">Search<input type="search" name="q" value="{{ $q }}" placeholder="Name, email or student no." class="min-w-64 rounded-lg border-0 bg-surface-container-low px-space-sm py-space-xs font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"></label>
+            <label class="flex flex-col gap-1 font-label-md text-label-md text-secondary">Role
+                <select name="role" class="rounded-lg border-0 bg-surface-container-low px-space-sm py-space-xs font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"><option value="">All</option>@foreach ($roles as $r)<option value="{{ $r->value }}" @selected($role === $r)>{{ $r->label() }}</option>@endforeach</select>
+            </label>
+            <label class="flex flex-col gap-1 font-label-md text-label-md text-secondary">State
+                <select name="state" class="rounded-lg border-0 bg-surface-container-low px-space-sm py-space-xs font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"><option value="">All</option><option value="active" @selected($state === 'active')>Active</option><option value="inactive" @selected($state === 'inactive')>Deactivated</option></select>
+            </label>
+            <button class="rounded-full bg-inverse-surface px-space-md py-1.5 font-label-md text-label-md text-inverse-on-surface hover:bg-on-surface">Filter</button>
+        </form>
+
+        <ul class="mt-space-lg divide-y divide-outline-variant/40 border-y border-outline-variant/40">
+            @forelse ($users as $u)
+                <li class="flex flex-col gap-space-sm py-space-md" x-data="{ pw: false }">
+                    <div class="flex flex-col justify-between gap-space-sm lg:flex-row lg:items-center">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-space-sm">
+                                <span class="font-title-md text-[15px] font-semibold text-on-surface">{{ $u->name }}</span>
+                                @if (! $u->isActive())<span class="rounded-full bg-amber-100 px-2 py-0.5 font-label-sm text-label-sm font-semibold text-amber-900">Deactivated</span>@endif
+                                @if ($u->is(auth()->user()))<span class="rounded-full bg-surface-container px-2 py-0.5 font-label-sm text-label-sm font-semibold text-secondary">You</span>@endif
+                            </div>
+                            <div class="font-body-sm text-body-sm text-secondary">{{ $u->email }}{{ $u->student_no ? ' · '.$u->student_no : '' }}</div>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-space-xs">
+                            <form method="POST" action="{{ route('super-admin.users.update', $u) }}" class="flex items-center gap-space-xs">
+                                @csrf @method('PUT')
+                                <label for="role-{{ $u->id }}" class="sr-only">Role of {{ $u->name }}</label>
+                                <select id="role-{{ $u->id }}" name="role" @disabled($u->is(auth()->user())) class="rounded-lg border-0 bg-surface-container-low px-space-sm py-space-xs font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-60">
+                                    @foreach ($roles as $r)<option value="{{ $r->value }}" @selected($u->role === $r)>{{ $r->label() }}</option>@endforeach
+                                </select>
+                                @unless ($u->is(auth()->user()))<button class="rounded-full bg-inverse-surface px-space-md py-1.5 font-label-md text-label-md text-inverse-on-surface hover:bg-on-surface">Save</button>@endunless
+                            </form>
+                            <button type="button" @click="pw = ! pw" class="rounded-full px-space-sm py-1.5 font-label-md text-label-md font-semibold text-primary hover:bg-surface-container">Reset password</button>
+                            @unless ($u->is(auth()->user()))
+                                <form method="POST" action="{{ route('super-admin.users.toggle', $u) }}">@csrf<button class="rounded-full px-space-sm py-1.5 font-label-md text-label-md font-semibold {{ $u->isActive() ? 'text-rose-700' : 'text-emerald-700' }} hover:bg-surface-container">{{ $u->isActive() ? 'Deactivate' : 'Reactivate' }}</button></form>
+                            @endunless
+                        </div>
+                    </div>
+                    <form x-show="pw" x-cloak x-transition.duration.200ms method="POST" action="{{ route('super-admin.users.password', $u) }}" class="flex flex-wrap items-center gap-space-xs">
+                        @csrf @method('PUT')
+                        <label for="pw-{{ $u->id }}" class="sr-only">New password for {{ $u->name }}</label>
+                        <input id="pw-{{ $u->id }}" type="password" name="password" required autocomplete="new-password" placeholder="New password" class="min-w-64 rounded-lg border-0 bg-surface-container-low px-space-sm py-space-xs font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary">
+                        <button class="rounded-full bg-primary px-space-md py-1.5 font-label-md text-label-md font-semibold text-on-primary">Set password</button>
+                    </form>
+                </li>
+            @empty
+                <li class="py-space-md font-body-md text-body-md text-secondary">No accounts match.</li>
+            @endforelse
+        </ul>
+
+        <div class="mt-space-lg">{{ $users->links() }}</div>
+    </div>
+</x-app-layout>

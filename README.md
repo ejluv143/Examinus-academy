@@ -85,6 +85,7 @@ Registration with a school email, then the student's own dashboard, team and pro
 | Queue and schedule | Database queue and `schedule:run`, driven by a one-minute cron (no daemon, so it fits shared hosting) |
 | Packages | Composer (`composer.lock`) and npm (`package-lock.json`) are committed; install both before running the app |
 | Theme | Light, dark and default themes on one type scale, defined in `resources/css/app.css`. The choice is saved per user |
+| Loading feedback | A thin progress bar at the top for every page change, form submit and GraphQL request, a skeleton over the content if a page takes longer than about a third of a second, and a spinner on the pressed button (`resources/js/loading.js`) |
 | Rich text | BlockNote editor for journals and project documents. Markdown is escaped before it is shown (`app/Support/Markdown.php`) |
 | Local environment | Docker Compose: app, scheduler, MySQL, Mailpit |
 
@@ -138,12 +139,16 @@ Then open:
 
 | Role | How the account is made | Sees |
 |---|---|---|
-| **Student** | Registers at `/register` with a school email (setting `ACADEMY_SCHOOL_EMAIL_DOMAIN`, default `sic.edu.ph`) and a student number, then verifies the email | The student area at `/student` |
-| **Faculty**, **Coordinator**, **Admin** | Created by an administrator. Public registration never creates them | The staff screens below |
+| **Student**, **Teacher/Adviser** | Registers at `/register` (pick "I am a" Student or Teacher / Adviser) with a school email (setting `ACADEMY_SCHOOL_EMAIL_DOMAIN`, default `sic.edu.ph`) and, for students, a student number, then verifies the email. | Students: the student area at `/student`. Advisers: the adviser screens |
+| **Coordinator**, **Admin**, **Super Admin** | Created by a super admin (Accounts page) or with the `academy:user` command. Public registration never creates them | The staff screens below |
+
+**Super admin.** Runs the system, not the capstone work. Sees only `/super-admin`, Reports and Settings: a system overview (accounts by role, this term's teams and projects, recent changes), a Roles & Permissions page (choose per role what faculty, coordinators and admins can open and do; stored as overrides of the defaults in `app/Enums/Permission.php`), a System Health page (database, queue, storage and environment checks), a Terms page (add a term, choose the current one), an Accounts page (search, create staff accounts, change roles, deactivate or reactivate, reset passwords) and a read-only Audit log. A super admin cannot change or deactivate their own account. Deactivated accounts are signed out and cannot sign in. Every change is audited.
+
+Passwords need 12 or more characters with a letter and a number (checked against known breaches in production). Registration, password reset and Settings show a live strength meter (Very weak to Very strong) with a checklist.
 
 Students are sent to their own dashboard after sign-in. Staff screens answer a student with 403, and the student area answers staff with 403.
 
-On a new server, create the first staff account with the `academy:user` command. The role is `coordinator`, `admin` or `faculty`. The password is asked for at a prompt by default, so it stays out of shell history:
+On a new server, create the first staff account with the `academy:user` command. The role is `coordinator`, `admin`, `super_admin` or `faculty`. The password is asked for at a prompt by default, so it stays out of shell history:
 
 ```bash
 php artisan academy:user coordinator@school.edu.ph "Head Coordinator" coordinator

@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Enums\UserRole;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -13,7 +14,7 @@ class EnsureUserHasRole
     {
         $user = $request->user();
 
-        abort_unless($user && in_array($user->role->value, $roles, true), 403);
+        abort_unless($user && ($user->hasRole(...array_filter(array_map(UserRole::tryFrom(...), $roles)))), 403);
 
         return $next($request);
     }

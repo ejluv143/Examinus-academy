@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Enums\Permission;
 use App\Enums\UserRole;
 use App\Models\Defense;
 use App\Models\User;
@@ -18,7 +19,7 @@ class DefensePolicy
     /** Who may open a defense's evaluation: coordinators and admins, its panelists and the team's adviser. */
     public function evaluate(User $user, Defense $defense): bool
     {
-        if ($user->hasRole(UserRole::Coordinator, UserRole::Admin)) {
+        if ($user->hasPermission(Permission::TeamsViewAll)) {
             return true;
         }
 

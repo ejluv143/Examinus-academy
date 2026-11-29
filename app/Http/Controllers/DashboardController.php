@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\Permission;
 use App\Enums\ProjectStatus;
 use App\Enums\UserRole;
 use App\Models\Document;
@@ -24,6 +25,10 @@ class DashboardController extends Controller
             return redirect()->route('student.dashboard');
         }
 
+        if ($user->isSuperAdmin()) {
+            return redirect()->route('super-admin.dashboard');
+        }
+
         if ($user->hasRole(UserRole::Faculty)) {
             return app(Adviser\DashboardController::class)($request, app(ConsultationService::class));
         }
@@ -34,7 +39,7 @@ class DashboardController extends Controller
                 ->filter(fn (Team $t) => $user->can('view', $t))->values()
             : collect();
 
-        $canAssign = $user->hasRole(UserRole::Coordinator, UserRole::Admin);
+        $canAssign = $user->hasPermission(Permission::AdvisersAssign);
         $status = fn (Team $t) => $t->project?->status ?? ProjectStatus::Draft;
         $adviserOf = fn (Team $t) => $t->project?->staff->firstWhere('type', 'adviser');
 
