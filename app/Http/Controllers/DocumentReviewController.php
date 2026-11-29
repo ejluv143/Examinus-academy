@@ -11,6 +11,7 @@ use App\Models\Team;
 use App\Models\Term;
 use App\Services\AiService;
 use App\Services\ReviewService;
+use App\Support\FacultyMode;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -33,6 +34,7 @@ class DocumentReviewController extends Controller
             ? Team::query()->where('term_id', $term->id)->with('project.documents.versions.uploader')->orderBy('alias')->get()
                 ->filter(fn (Team $t) => $user->can('view', $t))->values()
             : collect();
+        $teams = FacultyMode::filterTeams($user, $teams);
 
         $rows = $teams->flatMap(fn (Team $t) => ($t->project?->documents ?? collect())->filter(fn (Document $d) => $d->versions->isNotEmpty())
             ->map(fn (Document $d) => ['team' => $t, 'document' => $d, 'latest' => $d->versions->first()]))

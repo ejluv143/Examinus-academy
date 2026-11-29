@@ -45,6 +45,7 @@
             @forelse ($users as $u)
                 <li class="flex flex-col gap-space-sm py-space-md" x-data="{ pw: false }">
                     <div class="flex flex-col justify-between gap-space-sm lg:flex-row lg:items-center">
+                        <div class="flex min-w-0 items-center gap-space-sm"><x-avatar :user="$u" size="h-9 w-9" />
                         <div class="min-w-0">
                             <div class="flex items-center gap-space-sm">
                                 <span class="font-title-md text-[15px] font-semibold text-on-surface">{{ $u->name }}</span>
@@ -52,6 +53,7 @@
                                 @if ($u->is(auth()->user()))<span class="rounded-full bg-surface-container px-2 py-0.5 font-label-sm text-label-sm font-semibold text-secondary">You</span>@endif
                             </div>
                             <div class="font-body-sm text-body-sm text-secondary">{{ $u->email }}{{ $u->student_no ? ' · '.$u->student_no : '' }}</div>
+                        </div>
                         </div>
 
                         <div class="flex flex-wrap items-center gap-space-xs">

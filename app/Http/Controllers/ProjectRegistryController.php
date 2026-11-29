@@ -12,7 +12,10 @@ use App\Models\Journal;
 use App\Models\Project;
 use App\Models\Team;
 use App\Models\Term;
+use App\Services\ConsultationLog;
+use App\Services\ConsultationService;
 use App\Services\ProjectService;
+use App\Support\FacultyMode;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -35,6 +38,7 @@ class ProjectRegistryController extends Controller
             ? Team::query()->where('term_id', $term->id)->with(['activeMembers.user', 'project.staff.user'])->orderBy('alias')->get()
                 ->filter(fn (Team $t) => $user->can('view', $t))->values()
             : collect();
+        $teams = FacultyMode::filterTeams($user, $teams);
 
         $rows = $teams->map(fn (Team $t) => [
             'team' => $t,
@@ -71,6 +75,8 @@ class ProjectRegistryController extends Controller
             ->latest('id')->limit(30)->get();
 
         return view('projects.show', [
+            'consultationLog' => $project ? new ConsultationLog($team) : null,
+            'liveConsultation' => $project ? app(ConsultationService::class)->liveFor($project) : null,
             'milestones' => $this->milestones($project, $documents),
             'latestUpload' => $project?->documents->flatMap->versions->sortByDesc('created_at')->first(),
             'team' => $team,

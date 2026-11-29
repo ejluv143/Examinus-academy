@@ -1,7 +1,7 @@
 <x-app-layout>
     <x-slot name="title">Diagrams</x-slot>
 
-    <div class="mx-auto w-full max-w-6xl px-space-lg py-space-xl" x-data="diagramsApp()" x-init="load()" @beforeunload.window="if (dirty()) $event.preventDefault()">
+    <div class="mx-auto w-full max-w-6xl px-space-lg py-space-xl" x-data="diagramsApp()" x-init="load()" @click.window.capture="guardLink($event)" @beforeunload.window="if (dirty() && ! leaving) $event.preventDefault()">
         <div class="flex flex-wrap items-center gap-x-space-sm gap-y-space-xs font-label-sm text-label-sm uppercase tracking-[0.14em] text-outline"><span>Team {{ $team->alias }}</span><span class="h-px w-6 bg-outline-variant"></span><span>Diagrams</span></div>
 
         <div class="mt-space-sm flex flex-col justify-between gap-space-md md:flex-row md:items-end">
@@ -78,6 +78,23 @@
                 </div>
             </div>
         </div>
+
+        {{-- Asks before throwing away unsaved changes. Esc, Keep editing or a click outside closes it. --}}
+        <div x-show="confirming" x-cloak @keydown.escape.window="stay()" class="fixed inset-0 z-[90] flex items-center justify-center px-space-md" role="dialog" aria-modal="true" aria-labelledby="leave-title" aria-describedby="leave-text">
+            <div class="absolute inset-0 bg-inverse-surface/60 backdrop-blur-[2px]" @click="stay()"
+                 x-show="confirming" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100" x-transition:leave="transition ease-in duration-150" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"></div>
+
+            <div class="relative w-full max-w-sm rounded-2xl bg-surface-container-lowest p-space-lg shadow-2xl ring-1 ring-outline-variant/40"
+                 x-show="confirming" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-3 scale-95" x-transition:enter-end="opacity-100 translate-y-0 scale-100" x-transition:leave="transition ease-in duration-150" x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95">
+                <span class="flex h-11 w-11 items-center justify-center rounded-full bg-amber-100 text-amber-800"><span class="material-symbols-outlined text-[24px]">edit_off</span></span>
+                <h2 id="leave-title" class="mt-space-md font-heading text-[20px] font-semibold text-on-surface">Leave without saving?</h2>
+                <p id="leave-text" class="mt-1 font-body-md text-body-md text-secondary">Your changes to this diagram have not been saved. If you leave now, they will be lost.</p>
+                <div class="mt-space-lg flex flex-col-reverse gap-space-sm sm:flex-row sm:justify-end">
+                    <button type="button" @click="proceed()" class="rounded-full px-space-md py-2 font-label-md text-label-md font-semibold text-rose-700 ring-1 ring-rose-300 hover:bg-rose-50">Leave without saving</button>
+                    <button type="button" x-ref="stay" @click="stay()" class="rounded-full bg-primary px-space-md py-2 font-label-md text-label-md font-semibold text-on-primary hover:opacity-90">Keep editing</button>
+                </div>
+            </div>
+        </div>
     </div>
 
     <script>
@@ -86,7 +103,7 @@
             const node = (id, shape, label, x, y) => ({ id, shape, label, x, y });
             const edge = (id, source, target, label = '', sh = 'bottom', th = 'top') => ({ id, source, target, label, sh, th });
             return {
-                baseline: '', items: [], current: null, kind: 'visual', title: '', source: '', graph: null, flow: null, svg: '', problem: '', loaded: false, saving: false, sure: false, status: '', error: '', timer: null,
+                baseline: '', items: [], current: null, kind: 'visual', title: '', source: '', graph: null, flow: null, svg: '', problem: '', loaded: false, saving: false, sure: false, status: '', error: '', timer: null, confirming: false, pending: null, leaving: false,
                 templates: {
                     flow: { name: 'Workflow (flowchart)', title: 'System workflow', source: 'flowchart TD\n    A([Student logs in]) --> B{Has a team?}\n    B -- No --> C[Create or join a team]\n    B -- Yes --> D[Submit proposal]\n    C --> D\n    D --> E{Adviser decision}\n    E -- Approved --> F[Upload deliverables]\n    E -- Revisions --> D\n    F --> G([Defense])' },
                     lanes: { name: 'Roles and lanes', title: 'Who does what', source: 'flowchart LR\n    subgraph Student\n        S1[Write proposal] --> S2[Upload manuscript]\n    end\n    subgraph Adviser\n        A1[Review proposal] --> A2[Comment on manuscript]\n    end\n    subgraph Coordinator\n        C1[Schedule defense]\n    end\n    S1 --> A1\n    S2 --> A2\n    A2 --> C1' },
@@ -112,14 +129,27 @@
                     if (! this.flow) this.flow = await academyFlow(this.$refs.canvas, { graph, onChange: (g) => this.graph = g });
                     else this.flow.update(graph);
                 },
-                start(kind) { if (this.dirty() && ! confirm('Leave without saving your changes?')) return; this.fresh(kind); },
+                // Asks in a card instead of the browser's own box when there are unsaved changes, then runs what the person wanted.
+                ask(action) { if (! this.dirty()) return action(); this.pending = action; this.confirming = true; this.$nextTick(() => this.$refs.stay?.focus()); },
+                proceed() { const action = this.pending; this.pending = null; this.confirming = false; action?.(); },
+                stay() { this.pending = null; this.confirming = false; },
+                // Clicking a link elsewhere in the app (the sidebar, say) with unsaved changes asks in the same card.
+                guardLink(e) {
+                    const a = e.target.closest?.('a[href]');
+                    if (! a || ! this.dirty() || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || (a.target && a.target !== '_self')) return;
+                    const url = new URL(a.href, location.href);
+                    if (url.origin !== location.origin || (url.pathname === location.pathname && url.search === location.search)) return;
+                    e.preventDefault(); e.stopPropagation();
+                    this.ask(() => { this.leaving = true; location.href = a.href; });
+                },
+                start(kind) { this.ask(() => this.fresh(kind)); },
                 fresh(kind) {
                     this.current = null; this.kind = kind; this.title = ''; this.status = ''; this.error = ''; this.problem = ''; this.svg = '';
                     if (kind === 'visual') { this.title = 'System workflow'; this.source = ''; this.showCanvas(this.starter()); } else { this.source = ''; this.template('flow'); }
                     this.baseline = this.snap();
                 },
-                open(d) {
-                    if (this.dirty() && ! confirm('Leave without saving your changes?')) return;
+                open(d) { this.ask(() => this.openNow(d)); },
+                openNow(d) {
                     this.current = d; this.title = d.title; this.status = ''; this.error = '';
                     if (d.graph) { this.kind = 'visual'; this.source = d.source; this.showCanvas(JSON.parse(d.graph)); }
                     else { this.kind = 'text'; this.source = d.source; this.draw(); }

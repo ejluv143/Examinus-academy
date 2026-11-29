@@ -14,6 +14,7 @@
     </head>
     <body class="bg-surface font-body text-body-md text-on-surface antialiased">
         @include('partials.loader')
+        <x-confirm-dialog />
         <div class="grid min-h-screen lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
 
             @if (request()->routeIs('register'))

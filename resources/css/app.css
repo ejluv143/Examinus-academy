@@ -405,3 +405,12 @@ body {
 
 @keyframes login-slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
 @media (prefers-reduced-motion: reduce) { [style*="login-slide"] { animation: none !important; width: 100% !important; } }
+
+/* Every text field, number box, select and text area gets a visible edge, so it never melts into the card behind it
+   (it did in the dark theme). Base layer: a ring utility on the element (focus, validation) still replaces it. */
+@layer base {
+    input:where(:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"], [type="file"], [type="color"], [type="submit"], [type="button"], [type="image"])),
+    select, textarea {
+        box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-outline) 55%, transparent);
+    }
+}

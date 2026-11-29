@@ -20,12 +20,12 @@ window.academyCalendar = (el, options) => import('./calendar.js').then((m) => m.
  * `gql(query, variables)` resolves with `data`; it rejects with an Error whose message is safe to show.
  * `gqlUpload(query, file)` sends one file as the `$f` variable (GraphQL multipart request spec).
  */
-async function send(init) {
-    loadingStart();
+async function send(init, quiet = false) {
+    if (! quiet) loadingStart();   // background polling (the unread badges) must not flash the loading bar
     try {
         return await sendRequest(init);
     } finally {
-        loadingDone();
+        if (! quiet) loadingDone();
     }
 }
 
@@ -47,7 +47,7 @@ async function sendRequest(init) {
     return body.data;
 }
 
-window.gql = (query, variables = {}) => send({ headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query, variables }) });
+window.gql = (query, variables = {}, { quiet = false } = {}) => send({ headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query, variables }) }, quiet);
 
 window.gqlUpload = (query, file, variables = {}) => {
     const form = new FormData();

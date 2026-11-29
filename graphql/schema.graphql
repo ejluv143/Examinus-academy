@@ -8,7 +8,7 @@ Staff screens still run on sample data and are not exposed yet.
 scalar Date @scalar(class: "Nuwave\\Lighthouse\\Schema\\Types\\Scalars\\Date")
 "A file in a multipart request."
 scalar Upload @scalar(class: "Nuwave\\Lighthouse\\Schema\\Types\\Scalars\\Upload")
-scalar DateTime @scalar(class: "Nuwave\\Lighthouse\\Schema\\Types\\Scalars\\DateTime")
+scalar DateTime @scalar(class: "Nuwave\\Lighthouse\\Schema\\Types\\Scalars\\DateTimeTz")
 
 type Query {
     "The signed-in user."
@@ -244,6 +244,8 @@ type Conversation {
     preview: String!
     at: DateTime!
     unread: Int!
+    "Who is in the chat, the viewer first as You. A team chat is its students and its adviser."
+    members: [String!]!
 }
 
 type ChatMessage {

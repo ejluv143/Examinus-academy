@@ -145,6 +145,30 @@ class ChatService
         return $this->conversationsFor($user)->sum(fn (Conversation $c) => $this->unreadIn($c, $user));
     }
 
+    /**
+     * Who is in a chat, for the header. A team chat is the team's students and its adviser, so anyone who joins the team
+     * or is assigned as its adviser is in it from then on, and anyone who leaves is out.
+     *
+     * @return list<string> "Maria Santos", "Dr. Vance (adviser)"; the viewer is listed as "You" first
+     */
+    public function memberNames(Conversation $conversation, User $viewer): array
+    {
+        if ($conversation->isDirect()) {
+            return ['You', $this->titleFor($conversation, $viewer)];
+        }
+
+        $team = $conversation->team()->with(['activeMembers.user', 'project.staff.user'])->first();
+        $people = collect($team?->activeMembers->pluck('user') ?? [])->filter()
+            ->map(fn (User $u) => ['id' => $u->id, 'name' => $u->name]);
+        $advisers = collect($team?->project?->staff->where('type', 'adviser')->pluck('user') ?? [])->filter()
+            ->map(fn (User $u) => ['id' => $u->id, 'name' => $u->name.' (adviser)']);
+
+        $names = $people->merge($advisers)->unique('id');
+        $me = $names->firstWhere('id', $viewer->id);
+
+        return $names->reject(fn ($p) => $p['id'] === $viewer->id)->pluck('name')->prepend($me ? 'You' : null)->filter()->values()->all();
+    }
+
     /** Name shown for a conversation from this user's side. */
     public function titleFor(Conversation $conversation, User $user): string
     {

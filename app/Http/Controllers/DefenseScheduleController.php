@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\Permission;
 use App\Models\Defense;
 use App\Models\Term;
+use App\Support\FacultyMode;
 use Illuminate\Http\Request;
 
 /**
@@ -27,6 +28,7 @@ class DefenseScheduleController extends Controller
                     ->orWhereHas('team.project.staff', fn ($s) => $s->where('user_id', $user->id)->where('type', 'adviser'))))
                 ->orderBy('scheduled_at')->get()
             : collect();
+        $defenses = FacultyMode::filterDefenses($user, $defenses);
 
         $now = now();
         $upcoming = $defenses->filter(fn (Defense $d) => $d->scheduled_at->isFuture())->values();

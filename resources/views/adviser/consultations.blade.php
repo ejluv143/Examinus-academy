@@ -30,6 +30,8 @@
                                 <span class="ml-1 font-label-md text-label-md {{ $n >= $required ? 'text-emerald-700' : 'text-on-surface' }}">{{ $n }} of {{ $required }} this month</span>
                             </div>
                             <button type="button" @click="open = ! open" class="rounded-full bg-inverse-surface px-space-md py-1.5 font-label-md text-label-md text-inverse-on-surface transition-colors hover:bg-on-surface" x-text="open ? 'Close' : 'Log consultation'">Log consultation</button>
+                            <a href="{{ route('consultations.export', [$t, 'csv']) }}" data-no-loader class="font-label-md text-label-md font-semibold text-primary hover:underline">CSV</a>
+                            <a href="{{ route('consultations.export', [$t, 'pdf']) }}" data-no-loader class="font-label-md text-label-md font-semibold text-primary hover:underline">PDF</a>
                         </div>
                     </div>
 
@@ -54,16 +56,16 @@
                         <button class="rounded-lg bg-primary-container px-space-md py-space-sm font-label-md text-label-md font-medium text-on-primary transition-colors hover:bg-primary">Save consultation</button>
                     </form>
 
-                    @if ($p->consultations->isNotEmpty())
-                        <ul class="mt-space-md space-y-space-sm">
-                            @foreach ($p->consultations->take(5) as $c)
-                                <li class="flex gap-space-md">
-                                    <span class="w-24 shrink-0 font-data-tabular text-data-tabular text-secondary">{{ $c->held_on->format('M j, Y') }}</span>
-                                    <div class="min-w-0"><p class="whitespace-pre-line font-body-md text-body-md text-on-surface">{{ $c->notes }}</p><p class="font-body-sm text-body-sm text-outline">{{ count($c->attendee_ids ?? []) }} of {{ $t->activeMembers->count() }} present</p></div>
-                                </li>
-                            @endforeach
-                        </ul>
+                    @if ($live[$t->id])
+                        <p class="mt-space-sm flex items-center gap-space-xs font-body-md text-body-md font-semibold text-emerald-700"><span class="h-2.5 w-2.5 rounded-full bg-emerald-600"></span>In progress now: started {{ $live[$t->id]->started_at->timezone(config('academy.timezone'))->format('g:i A') }}{{ $live[$t->id]->topic ? ' · '.$live[$t->id]->topic : '' }} · {{ $live[$t->id]->attendances->count() }} present so far</p>
                     @endif
+
+                    <div x-data="{ details: {{ $focus === $t->id ? 'true' : 'false' }} }" class="mt-space-sm">
+                        <button type="button" @click="details = ! details" class="font-label-md text-label-md font-semibold text-primary hover:underline" x-text="details ? 'Hide attendance and consultations' : 'Show attendance and consultations ({{ $logs[$t->id]->sessions()->count() }})'">Show attendance and consultations</button>
+                        <div x-show="details" x-cloak x-transition.duration.200ms class="mt-space-sm">
+                            @include('partials.consultation-log', ['log' => $logs[$t->id], 'live' => null])
+                        </div>
+                    </div>
                 </section>
             @endforeach
         </div>

@@ -56,7 +56,7 @@
                         <header class="flex items-center gap-space-sm border-b border-outline-variant/40 px-space-md py-space-sm">
                             <button type="button" class="rounded-full p-space-xs text-on-surface-variant hover:bg-surface-container md:hidden" @click="active = null" aria-label="Back to chats"><span class="material-symbols-outlined">arrow_back</span></button>
                             <span class="flex h-10 w-10 items-center justify-center rounded-full bg-primary-container font-label-md text-label-md font-semibold text-on-primary"><span class="material-symbols-outlined text-[20px]" x-show="current()?.group">groups</span><span x-show="! current()?.group" x-text="current()?.title.charAt(0).toUpperCase()"></span></span>
-                            <div><div class="font-label-md text-label-md font-semibold text-on-surface" x-text="current()?.title"></div><div class="font-label-sm text-label-sm text-secondary" x-text="current()?.group ? 'Team chat: members and adviser' : 'Direct message'"></div></div>
+                            <div class="min-w-0"><div class="font-label-md text-label-md font-semibold text-on-surface" x-text="current()?.group ? 'Team ' + current()?.title : current()?.title"></div><div class="truncate font-label-sm text-label-sm text-secondary" :title="(current()?.members || []).join(', ')" x-text="current()?.group ? (current()?.members || []).length + ' people: ' + (current()?.members || []).join(', ') : 'Direct message'"></div></div>
                         </header>
 
                         <div x-ref="scroller" class="flex-1 space-y-1 overflow-y-auto bg-surface-container-low/50 px-space-md py-space-md">
@@ -86,7 +86,7 @@
     </div>
 
     <script>
-        const CHAT_FIELDS = 'id title group preview at unread';
+        const CHAT_FIELDS = 'id title group preview at unread members';
         const MESSAGE_FIELDS = 'id userId author body at';
 
         function chatApp(cfg) {
@@ -110,7 +110,7 @@
                 async load(scroll) {
                     const id = this.active, after = this.messages.length ? this.messages[this.messages.length - 1].id : null;
                     let fresh;
-                    try { fresh = (await gql('query($c: ID!, $a: ID) { messages(conversationId: $c, after: $a) { ' + MESSAGE_FIELDS + ' } }', { c: id, a: after })).messages; } catch (e) { return; }
+                    try { fresh = (await gql('query($c: ID!, $a: ID) { messages(conversationId: $c, after: $a) { ' + MESSAGE_FIELDS + ' } }', { c: id, a: after }, { quiet: ! scroll })).messages; } catch (e) { return; }
                     if (id !== this.active) return;
                     this.loaded = true;
                     if (fresh.length) {
@@ -121,7 +121,7 @@
                     }
                 },
                 async refreshList() {
-                    try { this.summary = (await gql('{ conversations { ' + CHAT_FIELDS + ' } }')).conversations; } catch (e) { /* keep the old list */ }
+                    try { this.summary = (await gql('{ conversations { ' + CHAT_FIELDS + ' } }', {}, { quiet: true })).conversations; } catch (e) { /* keep the old list */ }
                     this.listLoaded = true;
                 },
                 async send() {

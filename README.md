@@ -145,6 +145,8 @@ Then open:
 
 **Super admin.** Runs the system, not the capstone work. Sees only `/super-admin`, Reports and Settings: a system overview (accounts by role, this term's teams and projects, recent changes), a Roles & Permissions page (choose per role what faculty, coordinators and admins can open and do; stored as overrides of the defaults in `app/Enums/Permission.php`), a System Health page (database, queue, storage and environment checks), a Terms page (add a term, choose the current one), an Accounts page (search, create staff accounts, change roles, deactivate or reactivate, reset passwords) and a read-only Audit log. A super admin cannot change or deactivate their own account. Deactivated accounts are signed out and cannot sign in. Every change is audited.
 
+Times on consultations and exports are shown in the time zone `ACADEMY_TIMEZONE` (default `Asia/Manila`); they are stored in UTC.
+
 Passwords need 12 or more characters with a letter and a number (checked against known breaches in production). Registration, password reset and Settings show a live strength meter (Very weak to Very strong) with a checklist.
 
 Students are sent to their own dashboard after sign-in. Staff screens answer a student with 403, and the student area answers staff with 403.
@@ -176,6 +178,7 @@ php artisan academy:term 2026-2027 1
 | My Documents | `/student/documents` | Write documents in a Word-style editor ([WordCraft](https://github.com/storytold/wordcraft), embedded) or a simple text editor, keep drafts, download them as Word or PDF, or send a PDF in as a deliverable. A document that was sent in is locked (read-only, shown as "sent in as D4 v2"), so the adviser reviews exactly what was sent; to change it, make a copy to revise, or wait for the adviser to return it (which unlocks it and shows the adviser's note). Only the owner can see a document |
 | Diagrams | `/student/diagrams` | Write a Mermaid diagram or draw a flow on the visual canvas; the team's diagrams show on the project page and in the GraphQL API |
 | Journal | `/student/journal` | Write journal entries for the team |
+| Consultations | `/student/consultations` | Run a group consultation with the adviser: press **Start** and the server stamps the start time, mark who is present while it runs (each person's check-in time is kept), press **End** and the end time and duration are stamped; add optional notes. Shows an attendance table (sessions attended, rate, minutes) and the past consultations, and exports the whole log as **CSV or PDF**. One consultation can run at a time per team, a session started by mistake can be discarded, and a running session is not counted or exported until it ends |
 
 The student pages read their data through a GraphQL API at `/graphql` (schema in `graphql/schema.graphql`).
 
@@ -204,7 +207,7 @@ The home page (`/`) goes straight to the sign-in page at http://localhost:8000/l
 | Criteria | `/evaluation-criteria` | Edit the rubric criteria, load the defaults and reorder them |
 | Approvals | `/approvals` | Sign, unsign or complete the approval sheet at `/approvals/{defense}`, return it for correction or refer it back to the panel, and follow the signature chain |
 | Reports | `/reports` | Switch between results, progress, advisers and panels, and compliance; filter results by project category, and export a report |
-| Consultations | `/consultations` | Record consultations with the teams you advise |
+| Consultations | `/consultations` | Record consultations with the teams you advise, and see what the students recorded live: a banner while a consultation is running, each student's attendance (sessions attended, rate, minutes), and every consultation with its start and end time, duration, who was present or absent and the notes. The same log is on each team's project page (also for the coordinator). Export a team's log as CSV or PDF |
 | Journals | `/journals` | Read advisees' journal entries and acknowledge them |
 | Diagrams | `/diagrams` | Pick a project, then view its team's diagrams at full size, with zoom and pan; faculty, coordinators and admins only |
 
@@ -224,15 +227,45 @@ Which of these screens a role can open is set by a super admin on **Roles & Perm
 
 Panelists see the documents and project page of each team whose defense they sit on, and can request revisions on them. They cannot open other teams. Evaluation pages ask for "Request a revision" wording.
 
+**Adviser mode and panel mode.** A teacher is often the adviser of some teams and a panelist on other teams' defenses, so the top bar has an **Adviser | Panel** switch (with a count on each side). *Adviser mode* is the adviser menu: only the teams you advise (Overview, My Teams, Document Reviews, Journals, Consultations, Defense Schedule, Evaluations). *Panel mode* shows only the defenses you sit on and the teams behind them: a Panel Overview (defenses and your role, score sheets you have not started, verdicts you can issue as chair, hearings within a week with a prompt to read the manuscript, latest uploads), Panel Teams, Document Reviews, Diagrams, Defense Schedule and Score Sheets. The choice is kept for the session. A teacher who advises nobody but sits on a panel starts in panel mode. Either kind of team still opens by its address in both modes, and coordinators and admins are not affected.
+
 These interactions change only what is on the screen. Nothing is saved until phase 1 and later phases land.
+
+### Notifications
+
+The bell in the top bar shows a red count of unread notifications, a short list (newest first, unread in bold with a dot), **Mark all as read**, and a **See all notifications** page (`/notifications`, with an "Only unread" filter). Clicking one marks it read and opens the page it is about. The count refreshes every 30 seconds while a tab is open.
+
+Notifications are made from what happens in the app, for the people it concerns, and never for the person who did it:
+
+| What happens | Who is told |
+|---|---|
+| A proposal is submitted | The adviser |
+| The adviser approves a proposal or sends it back (with the note) | The team |
+| An adviser is assigned | The adviser and the team |
+| A deliverable is sent in | The adviser |
+| A review comment or reply | The other side (team to adviser, adviser to team) |
+| A deliverable is approved or changes are requested | The team |
+| A defense is scheduled or changed | The team, the adviser and the panel |
+| A panelist is added to or removed from a panel | That panelist |
+| A verdict is issued or the approval sheet is complete | The team (and the adviser) |
+| A team starts or finishes a consultation | The adviser |
+| The adviser logs a consultation or acknowledges a journal entry | The team, or the student whose entry it is |
+| Someone joins a team | The other members |
+
+They are Laravel database notifications (the `notifications` table), created from the audit events in `app/Services/Notifier.php`, so a problem there can never block the action itself.
 
 ### Messages
 
-Students and faculty exchange messages at `/messages`.
+Students and advisers exchange messages at `/messages`, and the messages icon in the top bar opens a tray of the latest chats with unread counts.
+
+- **Team chat:** every team has one group chat made of its students and its adviser. It follows the team: a student who joins, or an adviser who is assigned, is in the chat from then on and sees the earlier messages; someone who leaves the team, or an adviser who is replaced, loses access. The chat header lists who is in it ("4 people: You, Maria, Juan, Dr. Vance (adviser)"), and each message shows who wrote it.
+- **Direct chats:** between teammates, or with the adviser, one per pair. You cannot message people outside your team.
 
 ### Profile and settings
 
 Account details and password are at `/profile`. The theme and active sessions are at `/settings`. The page has two columns with a section list. Each theme option shows a preview. Faculty also see the AI assistant and connector sections there.
+
+**Profile photo.** On `/profile` a person can upload a photo (JPG, PNG or GIF, up to 5 MB). It is decoded and redrawn as a 256 x 256 square JPEG (centered crop, phone rotation applied, metadata dropped), kept on the private disk and served at `/avatars/{user}` to the owner, staff and teammates only. It replaces the initial in the top bar, the profile page and the super admin's Accounts list. A photo can be changed or removed at any time.
 
 ### Sign-in, registration and feel
 
@@ -240,6 +273,7 @@ Account details and password are at `/profile`. The theme and active sessions ar
 - **Sign-in** (`/login`): the ID card starts face down and turns over once a school email is typed. After you press Log in, a full-screen "Welcome back" page stays up until the dashboard has loaded; it clears at once if the sign-in fails.
 - **Passwords:** 12 or more characters with a letter and a number, plus a breach check in production. A strength bar (Very weak to Very strong), a checklist and a "passwords match" hint show while typing. Passwords are stored with bcrypt (12 rounds).
 - **Loading and motion:** a thin bar at the top for every page change, form submit and data request, a skeleton if a page is slow, and a spinner on the pressed button. Pages, lists and banners ease in, and the theme fades when switched. All motion stops for people who ask their system to reduce motion.
+- **Confirmations** (log out, remove a photo or an AI connection, revoke a token, leave a diagram with unsaved changes) all use one in-app card instead of the browser's own boxes. Every text box has a visible edge, so fields never melt into the card behind them in the dark theme.
 - **Log out** asks "Log out of Examinus Academy?" before signing you out.
 
 Faculty can connect their own AI account under settings to draft revision comments from an uploaded PDF. The assistant only suggests comments. The reviewer reads, edits and posts each one. Keys are stored encrypted, and the PDF text is read with smalot/pdfparser, which `composer install` adds.
@@ -436,7 +470,7 @@ Not chosen yet. The choice depends on the school's intellectual property policy 
 
 **Pre-alpha, in active development.**
 
-- **Done:** the super admin module with editable role permissions, student and adviser registration with a strong-password rule, redesigned sign-in and registration pages, loading states, motion and a log-out confirmation ([#78](https://github.com/ejluv143/Examinus-academy/issues/78), [#79](https://github.com/ejluv143/Examinus-academy/issues/79)), the app shell and the ten staff screens on sample data, the student area on real data (accounts, dashboard, teams, proposal, submissions, My Documents with a Word-style editor), the adviser's return for revision or approval of a deliverable, a Render deployment blueprint, Docker setup, CI, the test suite, the design document and the hosting request.
+- **Done:** student consultations with automatic start and end times, attendance and CSV/PDF export, panel mode for teachers, profile photos, the notification bell and the messages tray with team group chat ([#81](https://github.com/ejluv143/Examinus-academy/issues/81), [#82](https://github.com/ejluv143/Examinus-academy/issues/82), [#83](https://github.com/ejluv143/Examinus-academy/issues/83)); the super admin module with editable role permissions, student and adviser registration with a strong-password rule, redesigned sign-in and registration pages, loading states, motion and a log-out confirmation ([#78](https://github.com/ejluv143/Examinus-academy/issues/78), [#79](https://github.com/ejluv143/Examinus-academy/issues/79)), the app shell and the ten staff screens on sample data, the student area on real data (accounts, dashboard, teams, proposal, submissions, My Documents with a Word-style editor), the adviser's return for revision or approval of a deliverable, a Render deployment blueprint, Docker setup, CI, the test suite, the design document and the hosting request.
 - **Next:** the rest of phase 1: the staff screens on real data, then notifications when an adviser decides or a team sends something in ([#2](https://github.com/ejluv143/Examinus-academy/issues/2)).
 - **Waiting on others:** answers from the school IT office ([#9](https://github.com/ejluv143/Examinus-academy/issues/9)) and the official evaluation forms ([#8](https://github.com/ejluv143/Examinus-academy/issues/8)).
 - **Deployment:** a Render blueprint exists (`render.yaml`, `docs/deploy-render.md`), but it is not confirmed live yet (the deploy log from 28 Nov ended in a health-check timeout).

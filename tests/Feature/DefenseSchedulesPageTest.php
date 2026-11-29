@@ -69,7 +69,7 @@ test('an incomplete panel within two weeks is flagged for attention', function (
     expect($attention)->toHaveCount(1);
 });
 
-test('an adviser sees only the defenses of their teams and panels they sit on', function () {
+test('an adviser sees the defenses of their teams, and in panel mode the panels they sit on', function () {
     $mine = scheduleDefense($this->team);
     $theirs = teamWith($this->term, 3);
     scheduleDefense($theirs, now()->addDays(11)->setTime(9, 0), 'Hidden Room');
@@ -78,10 +78,13 @@ test('an adviser sees only the defenses of their teams and panels they sit on', 
     app(PanelService::class)->assign($onPanel, $this->adviser, 'member', $this->coordinator);
 
     $response = $this->actingAs($this->adviser)->get('/defense-schedules')
-        ->assertOk()->assertSee('Team '.$this->team->alias)->assertSee('Panel Room')->assertDontSee('Hidden Room')->assertDontSee('Panels and scheduling');
+        ->assertOk()->assertSee('Team '.$this->team->alias)->assertDontSee('Panel Room')->assertDontSee('Hidden Room')->assertDontSee('Panels and scheduling');
+    expect(collect($response->viewData('events')))->toHaveCount(1);
 
+    $response = $this->actingAs($this->adviser)->withSession(['faculty_mode' => 'panel'])->get('/defense-schedules')
+        ->assertOk()->assertSee('Panel Room')->assertDontSee('Hidden Room');
     $events = collect($response->viewData('events'));
-    expect($events)->toHaveCount(2)->and($events->pluck('extendedProps.url')->filter()->all())->toBe([])
+    expect($events)->toHaveCount(1)->and($events->pluck('extendedProps.url')->filter()->all())->toBe([])
         ->and($events->firstWhere('id', (string) $onPanel->id)['extendedProps']['panel'][0]['me'])->toBeTrue();
 });
 

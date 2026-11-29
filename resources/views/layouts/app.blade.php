@@ -23,6 +23,7 @@
         toggleFullscreen() { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}); },
     }" x-init="$watch('collapsed', v => localStorage.setItem('sidebarCollapsed', v ? '1' : '0'))" @fullscreenchange.window="fullscreen = !! document.fullscreenElement">
         @include('partials.loader')
+        <x-confirm-dialog />
 
         @if (auth()->user()->isStudent())
             <x-student-sidebar />
