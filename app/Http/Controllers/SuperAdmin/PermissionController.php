@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\SuperAdmin;
 
 use App\Enums\Permission;
+use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Services\Permissions;
 use Illuminate\Http\RedirectResponse;
@@ -19,7 +20,7 @@ class PermissionController extends Controller
             'matrix' => $this->permissions->matrix(),
             'roles' => Permission::editableRoles(),
             'groups' => collect(Permission::cases())->groupBy(fn (Permission $p) => $p->group()),
-            'locked' => Permission::defaultsFor(\App\Enums\UserRole::SuperAdmin),
+            'locked' => Permission::defaultsFor(UserRole::SuperAdmin),
         ]);
     }
 

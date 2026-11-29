@@ -51,12 +51,12 @@ test('every layout carries the loading bar, and signed-in pages carry the skelet
     $this->get('/login')->assertSee('id="page-loader"', false);
     $this->get('/register?role=student')->assertSee('id="page-loader"', false);
 
-    $this->actingAs(App\Models\User::factory()->student()->create())->get('/student')
+    $this->actingAs(User::factory()->student()->create())->get('/student')
         ->assertSee('id="page-loader"', false)->assertSee('id="page-skeleton"', false)->assertSee('id="app-main"', false);
 });
 
 test('logging out asks first, and confirming signs the person out', function () {
-    $user = App\Models\User::factory()->student()->create();
+    $user = User::factory()->student()->create();
 
     $this->actingAs($user)->get('/student')
         ->assertSee('Log out of Examinus Academy?')->assertSee('confirm-logout', false)->assertSee('Cancel');

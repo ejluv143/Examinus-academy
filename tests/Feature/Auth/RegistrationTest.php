@@ -78,7 +78,6 @@ test('registration cannot create a staff account', function () {
     expect(User::where('email', 'test.student@sic.edu.ph')->first()->role)->toBe(UserRole::Student);
 });
 
-
 test('the form offers student and teacher / adviser', function () {
     $this->get('/register?role=student')->assertSee('Teacher / Adviser')->assertSee('Student');
 });

@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Enums\Permission;
-use App\Enums\UserRole;
 use App\Models\Defense;
 use App\Models\Term;
 use Illuminate\Http\Request;

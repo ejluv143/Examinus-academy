@@ -68,7 +68,6 @@ test('users can logout', function () {
     $this->assertGuest();
 });
 
-
 test('a failed login tells the page to take the signing-in screen down', function () {
     $user = User::factory()->create();
 

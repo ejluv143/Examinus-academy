@@ -3,9 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Enums\Deliverable;
-use App\Enums\ProjectStatus;
 use App\Enums\Permission;
-use App\Enums\UserRole;
+use App\Enums\ProjectStatus;
 use App\Exceptions\RuleViolation;
 use App\Models\DocumentVersion;
 use App\Models\Event;

@@ -1,9 +1,12 @@
 <?php
 
+use App\Enums\Permission;
 use App\Enums\UserRole;
 use App\Models\Event;
+use App\Models\Term;
 use App\Models\User;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rules\Password;
 use Livewire\Volt\Volt;
 
 beforeEach(function () {
@@ -139,11 +142,11 @@ test('a failed job is flagged on the dashboard', function () {
 });
 
 test('a super admin opens a term and makes it current', function () {
-    $old = \App\Models\Term::current();
+    $old = Term::current();
 
     $this->actingAs($this->boss)->post('/super-admin/terms', ['school_year' => '2031-2032', 'semester' => 1, 'make_current' => 1])->assertSessionHas('status');
 
-    $term = \App\Models\Term::where('school_year', '2031-2032')->first();
+    $term = Term::where('school_year', '2031-2032')->first();
     expect($term->is_current)->toBeTrue()->and($old->fresh()->is_current)->toBeFalse()->and($term->label)->toBe('AY 2031–2032 • Term 1');
 
     $this->actingAs($this->boss)->post("/super-admin/terms/{$old->id}/current");
@@ -177,7 +180,7 @@ test('defaults keep today\'s behaviour: coordinators and admins manage, faculty 
 
 test('removing a permission from a role blocks it at once, and the menu hides it', function () {
     $coordinator = User::factory()->coordinator()->create();
-    $grants = collect(\App\Enums\Permission::editableRoles())->mapWithKeys(fn ($r) => [$r->value => collect(\App\Enums\Permission::defaultsFor($r))->map->value->all()])->all();
+    $grants = collect(Permission::editableRoles())->mapWithKeys(fn ($r) => [$r->value => collect(Permission::defaultsFor($r))->map->value->all()])->all();
     $grants['coordinator'] = array_values(array_diff($grants['coordinator'], ['advisers.assign']));
 
     $this->actingAs($this->boss)->put('/super-admin/permissions', ['grants' => $grants])->assertSessionHas('status', '1 permission changed.');
@@ -190,8 +193,8 @@ test('removing a permission from a role blocks it at once, and the menu hides it
 
 test('granting a permission to faculty opens it, and see-every-team widens what they see', function () {
     $faculty = User::factory()->faculty()->create();
-    $team = teamWith(\App\Models\Term::current(), 3);
-    $grants = collect(\App\Enums\Permission::editableRoles())->mapWithKeys(fn ($r) => [$r->value => collect(\App\Enums\Permission::defaultsFor($r))->map->value->all()])->all();
+    $team = teamWith(Term::current(), 3);
+    $grants = collect(Permission::editableRoles())->mapWithKeys(fn ($r) => [$r->value => collect(Permission::defaultsFor($r))->map->value->all()])->all();
 
     $this->actingAs($faculty)->get('/reports')->assertForbidden();
     expect($faculty->can('view', $team))->toBeFalse();
@@ -224,7 +227,7 @@ test('a super admin keeps only reports and cannot be edited out of it', function
 });
 
 test('the password rule needs 12 characters with letters and a number, and accepts a passphrase', function () {
-    $rule = fn (string $pw) => validator(['password' => $pw], ['password' => [Illuminate\Validation\Rules\Password::defaults()]])->passes();
+    $rule = fn (string $pw) => validator(['password' => $pw], ['password' => [Password::defaults()]])->passes();
 
     expect($rule('short1'))->toBeFalse()
         ->and($rule('onlylettersnonumber'))->toBeFalse()

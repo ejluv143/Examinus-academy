@@ -2,9 +2,10 @@
 
 namespace App\Providers;
 
+use App\Services\Permissions;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Validation\Rules\Password;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Validation\Rules\Password;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -13,7 +14,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        $this->app->singleton(\App\Services\Permissions::class);
+        $this->app->singleton(Permissions::class);
     }
 
     /**
