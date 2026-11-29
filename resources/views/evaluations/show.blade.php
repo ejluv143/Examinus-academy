@@ -79,13 +79,16 @@
                                 @endforeach
                             </div>
                         @elseif ($part['shared'])
-                            <input type="number" name="scores[{{ $part['key'] }}]" min="0" max="{{ $part['max'] }}" step="0.25" value="{{ old('scores.'.$part['key'], $values[$part['key'].'||0'] ?? '') }}" aria-label="{{ $part['label'] }}" class="mt-space-sm w-32 rounded-lg border-0 bg-surface-container-lowest px-space-sm py-space-sm font-data-tabular text-data-tabular text-on-surface focus:outline-none focus:ring-2 focus:ring-primary">
+                            <div class="mt-space-sm flex items-center justify-between gap-space-sm py-space-xs">
+                                <label for="s-{{ $part['key'] }}-team" class="font-body-md text-body-md text-on-surface">Score for the whole team</label>
+                                <input id="s-{{ $part['key'] }}-team" type="number" name="scores[{{ $part['key'] }}]" min="0" max="{{ $part['max'] }}" step="0.25" placeholder="0 to {{ $part['max'] }}" value="{{ old('scores.'.$part['key'], $values[$part['key'].'||0'] ?? '') }}" class="placeholder:font-body-sm placeholder:text-outline w-28 rounded-lg border-0 bg-surface-container-lowest px-space-sm py-space-xs text-right font-data-tabular text-data-tabular text-on-surface focus:outline-none focus:ring-2 focus:ring-primary">
+                            </div>
                         @else
                             <ul class="mt-space-sm divide-y divide-outline-variant/40">
                                 @foreach ($team->activeMembers as $m)
                                     <li class="flex items-center justify-between gap-space-sm py-space-xs">
                                         <label for="s-{{ $part['key'] }}-{{ $m->id }}" class="font-body-md text-body-md text-on-surface">{{ $m->user->name }} <span class="text-secondary">· {{ $m->role->label() }}</span></label>
-                                        <input id="s-{{ $part['key'] }}-{{ $m->id }}" type="number" name="scores[{{ $part['key'] }}][{{ $m->id }}]" min="0" max="{{ $part['max'] }}" step="0.25" value="{{ old('scores.'.$part['key'].'.'.$m->id, $values[$part['key'].'||'.$m->id] ?? '') }}" class="w-28 rounded-lg border-0 bg-surface-container-lowest px-space-sm py-space-xs font-data-tabular text-data-tabular text-on-surface focus:outline-none focus:ring-2 focus:ring-primary">
+                                        <input id="s-{{ $part['key'] }}-{{ $m->id }}" type="number" name="scores[{{ $part['key'] }}][{{ $m->id }}]" min="0" max="{{ $part['max'] }}" step="0.25" placeholder="0 to {{ $part['max'] }}" aria-label="{{ $part['label'] }}: {{ $m->user->name }}" value="{{ old('scores.'.$part['key'].'.'.$m->id, $values[$part['key'].'||'.$m->id] ?? '') }}" class="placeholder:font-body-sm placeholder:text-outline w-28 rounded-lg border-0 bg-surface-container-lowest px-space-sm py-space-xs text-right font-data-tabular text-data-tabular text-on-surface focus:outline-none focus:ring-2 focus:ring-primary">
                                     </li>
                                 @endforeach
                             </ul>

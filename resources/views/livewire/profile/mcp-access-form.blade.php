@@ -73,7 +73,7 @@ new class extends Component
                 <li class="flex items-center justify-between gap-space-md py-space-sm">
                     <div><div class="font-label-md text-label-md text-on-surface">{{ $t->name }} <span class="font-data-tabular text-data-tabular text-outline">…{{ $t->hint }}</span></div>
                         <div class="font-body-sm text-body-sm text-secondary">{{ $t->last_used_at ? 'Last used '.$t->last_used_at->diffForHumans() : 'Never used' }}</div></div>
-                    <button type="button" wire:click="revoke({{ $t->id }})" wire:confirm="Revoke this token? Claude will stop working with it." class="font-label-md text-label-md text-rose-700 hover:underline">Revoke</button>
+                    <button type="button" @click="$dispatch('confirm-action', { title: 'Revoke this token?', text: 'Claude will stop working with it until you make a new one.', confirm: 'Revoke', icon: 'key_off', run: () => $wire.revoke({{ $t->id }}) })" class="font-label-md text-label-md text-rose-700 hover:underline">Revoke</button>
                 </li>
             @endforeach
         </ul>

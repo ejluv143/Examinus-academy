@@ -91,7 +91,7 @@ new class extends Component
             <button type="submit" class="rounded-lg bg-primary px-4 py-2 font-label-md text-label-md text-on-primary hover:opacity-90">Save connection</button>
             @if ($saved)
                 <button type="button" wire:click="test" wire:loading.attr="disabled" class="rounded-lg px-4 py-2 font-label-md text-label-md text-secondary ring-1 ring-inset ring-outline-variant hover:bg-surface-container">Test connection</button>
-                <button type="button" wire:click="remove" wire:confirm="Remove your AI connection and key?" class="rounded-lg px-4 py-2 font-label-md text-label-md text-rose-700 hover:bg-rose-50">Remove</button>
+                <button type="button" @click="$dispatch('confirm-action', { title: 'Remove your AI connection?', text: 'Your saved key is deleted. You can connect again at any time.', confirm: 'Remove', icon: 'link_off', run: () => $wire.remove() })" class="rounded-lg px-4 py-2 font-label-md text-label-md text-rose-700 hover:bg-rose-50">Remove</button>
             @endif
         </div>
     </form>
