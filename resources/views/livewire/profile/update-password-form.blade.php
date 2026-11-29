@@ -48,11 +48,13 @@ new class extends Component
         <div>
             <label for="update_password_password" class="font-label-md text-label-md text-on-surface">New password</label>
             <input wire:model="password" id="update_password_password" type="password" class="mt-1 block w-full rounded-lg border-0 bg-surface-container-lowest px-3 py-2 font-body-md text-body-md text-on-surface ring-1 ring-inset ring-outline-variant focus:ring-2 focus:ring-primary" autocomplete="new-password" >
+            <x-password-strength for="update_password_password" />
             @error('password')<p class="mt-1 font-body-sm text-body-sm text-rose-600">{{ $message }}</p>@enderror
         </div>
         <div>
             <label for="update_password_password_confirmation" class="font-label-md text-label-md text-on-surface">Confirm new password</label>
             <input wire:model="password_confirmation" id="update_password_password_confirmation" type="password" class="mt-1 block w-full rounded-lg border-0 bg-surface-container-lowest px-3 py-2 font-body-md text-body-md text-on-surface ring-1 ring-inset ring-outline-variant focus:ring-2 focus:ring-primary" autocomplete="new-password" >
+            <x-password-match for="update_password_password" confirm="update_password_password_confirmation" />
             @error('password_confirmation')<p class="mt-1 font-body-sm text-body-sm text-rose-600">{{ $message }}</p>@enderror
         </div>
 

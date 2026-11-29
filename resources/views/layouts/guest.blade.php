@@ -13,8 +13,14 @@
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
     <body class="bg-surface font-body text-body-md text-on-surface antialiased">
+        @include('partials.loader')
         <div class="grid min-h-screen lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
 
+            @if (request()->routeIs('register'))
+                <x-register-aside />
+            @elseif (request()->routeIs('login'))
+                <x-login-aside />
+            @else
             {{-- Brand panel: always navy, whatever the theme --}}
             <aside class="relative hidden overflow-hidden bg-[#213145] p-space-xl text-white lg:flex lg:flex-col lg:justify-between" aria-hidden="true">
                 <div class="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-primary/20 blur-3xl"></div>
@@ -43,10 +49,11 @@
 
                 <div class="relative font-label-sm text-label-sm text-white/50">San Isidro College · School of Information Technology</div>
             </aside>
+            @endif
 
             {{-- Form --}}
             <main class="flex min-h-screen flex-col items-center justify-center px-space-lg py-space-xl">
-                <div class="w-full max-w-sm">
+                <div @class(['auth-enter w-full', 'max-w-sm' => ! request()->routeIs('register', 'login'), 'max-w-md' => request()->routeIs('register', 'login')])>
                     <a href="/" class="mb-space-xl flex items-center gap-space-sm lg:hidden" aria-label="Examinus Academy">
                         <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-primary-container text-on-primary"><span class="material-symbols-outlined text-[20px]">school</span></span>
                         <span class="font-heading text-[18px] font-semibold text-on-surface">Examinus Academy</span>

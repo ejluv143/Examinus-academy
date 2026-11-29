@@ -82,6 +82,7 @@ new #[Layout('layouts.guest')] class extends Component
         <div class="mt-4">
             <x-input-label for="password" :value="__('Password')" />
             <x-text-input wire:model="password" id="password" class="block mt-1 w-full" type="password" name="password" required autocomplete="new-password" />
+            <x-password-strength for="password" />
             <x-input-error :messages="$errors->get('password')" class="mt-2" />
         </div>
 
@@ -93,6 +94,7 @@ new #[Layout('layouts.guest')] class extends Component
                           type="password"
                           name="password_confirmation" required autocomplete="new-password" />
 
+            <x-password-match for="password" confirm="password_confirmation" />
             <x-input-error :messages="$errors->get('password_confirmation')" class="mt-2" />
         </div>
 

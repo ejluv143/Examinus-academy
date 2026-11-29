@@ -1,4 +1,15 @@
+import './password-strength.js';
+import { start as loadingStart, done as loadingDone } from './loading.js';
+
 // Heavy widgets load on demand so ordinary pages stay light.
+// Switching theme fades the colours: a class on <html> turns the transitions on for a third of a second.
+new MutationObserver(() => {
+    const root = document.documentElement;
+    root.classList.add('theme-fade');
+    clearTimeout(window.__themeFade);
+    window.__themeFade = setTimeout(() => root.classList.remove('theme-fade'), 350);
+}).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
 window.academyEditor = (el, options) => import('./editor.jsx').then((m) => m.mount(el, options));
 window.academyDiagram = (source) => import('./mermaid.js').then((m) => m.render(source));
 window.academyFlow = (el, options) => import('./flow.jsx').then((m) => m.mount(el, options));
@@ -10,6 +21,15 @@ window.academyCalendar = (el, options) => import('./calendar.js').then((m) => m.
  * `gqlUpload(query, file)` sends one file as the `$f` variable (GraphQL multipart request spec).
  */
 async function send(init) {
+    loadingStart();
+    try {
+        return await sendRequest(init);
+    } finally {
+        loadingDone();
+    }
+}
+
+async function sendRequest(init) {
     const token = document.querySelector('meta[name="csrf-token"]')?.content ?? '';
     const res = await fetch('/graphql', {
         method: 'POST',

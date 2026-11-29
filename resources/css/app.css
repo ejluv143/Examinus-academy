@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/inter';
+@import '@fontsource-variable/plus-jakarta-sans';
 
 @plugin '@tailwindcss/forms';
 
@@ -274,6 +275,7 @@ body {
 :root.dark .bg-amber-50 { background-color: color-mix(in srgb, #f59e0b 14%, transparent); }
 :root.dark .bg-amber-100 { background-color: color-mix(in srgb, #f59e0b 22%, transparent); }
 :root.dark .text-amber-700, :root.dark .text-amber-800, :root.dark .text-amber-900 { color: #fcd34d; }
+:root.dark .text-amber-900\/90 { color: #fde68a; }
 :root.dark .ring-amber-200 { --tw-ring-color: color-mix(in srgb, #f59e0b 35%, transparent); }
 
 :root.dark .bg-rose-50 { background-color: color-mix(in srgb, #f43f5e 14%, transparent); }
@@ -329,3 +331,77 @@ body {
 .doc-sheet { background: #fff; color: #111; box-shadow: 0 1px 3px rgba(0,0,0,.12), 0 8px 24px rgba(0,0,0,.08); }
 .doc-sheet .bn-container, .doc-sheet .bn-editor { background: transparent; color: #111; }
 .doc-sheet .bn-editor { padding-inline: 0; font-size: 1rem; line-height: 1.65; min-height: 30rem; }
+
+
+/* Registration ID card: flips when the role changes. Answers a click, so it is the only motion on the page. */
+@keyframes id-card-flip { from { transform: rotateY(88deg); opacity: .4; } to { transform: rotateY(0); opacity: 1; } }
+.id-card-flip { animation: id-card-flip .45s cubic-bezier(.2, .8, .2, 1); }
+@media (prefers-reduced-motion: reduce) { .id-card-flip { animation: none; } }
+
+
+/* Loading skeleton: soft blocks with a slow shimmer. Still when motion is reduced. */
+@keyframes skeleton-shimmer { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
+.skeleton {
+    border-radius: .5rem;
+    background: linear-gradient(100deg, var(--color-surface-container-high) 30%, var(--color-surface-container-low) 50%, var(--color-surface-container-high) 70%);
+    background-size: 200% 100%;
+    animation: skeleton-shimmer 1.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }
+
+
+/* ---- Motion ---------------------------------------------------------------------------------
+   Small and quick: it explains what changed, it never makes people wait. Everything here is
+   switched off by the reduced-motion block at the end. Base layer, so Tailwind's own
+   transition-* and animate-* classes on an element still win. */
+@keyframes page-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes row-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes flash-in { from { opacity: 0; transform: translateY(-6px) scale(.99); } to { opacity: 1; transform: none; } }
+@keyframes auth-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+@layer base {
+    /* Every control eases between its states instead of snapping. */
+    a, button, summary, input, select, textarea, [role="button"], [role="tab"] {
+        transition-property: color, background-color, border-color, box-shadow, outline-color, opacity, transform;
+        transition-duration: 160ms;
+        transition-timing-function: cubic-bezier(.2, .8, .2, 1);
+    }
+    button:not(:disabled):active, [role="button"]:active, a[class*="rounded-full"]:active { transform: scale(.97); }
+    tbody > tr { transition: background-color 160ms ease; }
+    tbody > tr:hover { background-color: color-mix(in srgb, var(--color-surface-container-low) 70%, transparent); }
+
+    /* A page eases in when it arrives. backwards: nothing is left on the element afterwards, so fixed children are not trapped. */
+    #app-main > :not(#page-skeleton) { animation: page-in .32s cubic-bezier(.2, .8, .2, 1) backwards; }
+
+    /* Lists and tables: rows follow one another in, the first ten only. */
+    #app-main :is(ul, ol).divide-y > li, #app-main tbody > tr { animation: row-in .38s cubic-bezier(.2, .8, .2, 1) backwards; }
+  #app-main :is(ul, ol).divide-y > li:nth-child(1), #app-main tbody > tr:nth-child(1) { animation-delay: 0ms; }
+  #app-main :is(ul, ol).divide-y > li:nth-child(2), #app-main tbody > tr:nth-child(2) { animation-delay: 35ms; }
+  #app-main :is(ul, ol).divide-y > li:nth-child(3), #app-main tbody > tr:nth-child(3) { animation-delay: 70ms; }
+  #app-main :is(ul, ol).divide-y > li:nth-child(4), #app-main tbody > tr:nth-child(4) { animation-delay: 105ms; }
+  #app-main :is(ul, ol).divide-y > li:nth-child(5), #app-main tbody > tr:nth-child(5) { animation-delay: 140ms; }
+  #app-main :is(ul, ol).divide-y > li:nth-child(6), #app-main tbody > tr:nth-child(6) { animation-delay: 175ms; }
+  #app-main :is(ul, ol).divide-y > li:nth-child(7), #app-main tbody > tr:nth-child(7) { animation-delay: 210ms; }
+  #app-main :is(ul, ol).divide-y > li:nth-child(8), #app-main tbody > tr:nth-child(8) { animation-delay: 245ms; }
+  #app-main :is(ul, ol).divide-y > li:nth-child(9), #app-main tbody > tr:nth-child(9) { animation-delay: 280ms; }
+  #app-main :is(ul, ol).divide-y > li:nth-child(10), #app-main tbody > tr:nth-child(10) { animation-delay: 315ms; }
+  #app-main :is(ul, ol).divide-y > li:nth-child(11), #app-main tbody > tr:nth-child(11) { animation-delay: 315ms; }
+
+    /* Status and error banners drop in so a result is noticed. */
+    #app-main .bg-secondary-container, #app-main .bg-error-container, #app-main [role="alert"] { animation: flash-in .35s cubic-bezier(.2, .8, .2, 1) backwards; }
+
+    /* Sign in, register, reset: the form rises in. */
+    .auth-enter { animation: auth-in .45s cubic-bezier(.2, .8, .2, 1) backwards; }
+
+    /* Switching theme fades the colours instead of flashing (class is added for a moment by app.js). */
+    html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *::after {
+        transition: background-color .3s ease, color .3s ease, border-color .3s ease, fill .3s ease, box-shadow .3s ease !important;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+
+@keyframes login-slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
+@media (prefers-reduced-motion: reduce) { [style*="login-slide"] { animation: none !important; width: 100% !important; } }

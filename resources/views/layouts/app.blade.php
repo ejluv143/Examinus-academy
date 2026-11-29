@@ -22,6 +22,8 @@
         toggleMenu() { window.matchMedia('(min-width: 1024px)').matches ? this.collapsed = ! this.collapsed : this.nav = ! this.nav; },
         toggleFullscreen() { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}); },
     }" x-init="$watch('collapsed', v => localStorage.setItem('sidebarCollapsed', v ? '1' : '0'))" @fullscreenchange.window="fullscreen = !! document.fullscreenElement">
+        @include('partials.loader')
+
         @if (auth()->user()->isStudent())
             <x-student-sidebar />
         @else
@@ -34,7 +36,8 @@
         <div class="transition-[padding] duration-200" :class="(collapsed || fullscreen) ? 'lg:pl-0' : 'lg:pl-64'">
             <x-topbar />
 
-            <main class="relative min-h-screen bg-surface" :class="fullscreen ? 'pt-0' : 'pt-16'">
+            <main id="app-main" class="relative min-h-screen bg-surface" :class="fullscreen ? 'pt-0' : 'pt-16'">
+                @include('partials.skeleton')
                 @if (isset($header))
                     <div class="mx-auto w-full max-w-7xl px-space-lg pt-space-lg">
                         {{ $header }}
