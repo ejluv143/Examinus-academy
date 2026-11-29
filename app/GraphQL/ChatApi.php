@@ -23,7 +23,7 @@ class ChatApi
             return [
                 'id' => $c->id, 'title' => $this->chat->titleFor($c, $user), 'group' => ! $c->isDirect(),
                 'preview' => $last ? ($last->user_id === $user->id ? 'You: ' : '').mb_strimwidth($last->body, 0, 60, '…') : 'No messages yet',
-                'at' => $last?->created_at ?? $c->created_at, 'unread' => $this->chat->unreadIn($c, $user),
+                'at' => $last?->created_at ?? $c->created_at, 'unread' => $this->chat->unreadIn($c, $user), 'members' => $this->chat->memberNames($c, $user),
             ];
         })->sortByDesc('at')->values()->all();
     }
@@ -76,7 +76,7 @@ class ChatApi
             throw new Error($e->getMessage(), previous: $e);
         }
 
-        return ['id' => $conversation->id, 'title' => $other->name, 'group' => false, 'preview' => 'No messages yet', 'at' => $conversation->created_at, 'unread' => 0];
+        return ['id' => $conversation->id, 'title' => $other->name, 'group' => false, 'preview' => 'No messages yet', 'at' => $conversation->created_at, 'unread' => 0, 'members' => $this->chat->memberNames($conversation, $user)];
     }
 
     private function user(): User

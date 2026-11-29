@@ -1,11 +1,13 @@
 <?php
 
+use App\Enums\TeamRole;
 use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\ProjectStaff;
 use App\Models\User;
 use App\Services\ChatService;
 use App\Services\ProjectService;
+use App\Services\TeamService;
 
 beforeEach(function () {
     $this->term = openTerm();
@@ -152,4 +154,65 @@ test('the chat page renders for students and advisers', function () {
     foreach ([$this->a, $this->adviser] as $user) {
         $this->actingAs($user)->get(route('chat.index'))->assertOk()->assertSee('Chats');
     }
+});
+
+test('the messages icon opens a tray of recent chats for students and advisers, and is absent for others', function () {
+    $student = User::factory()->student()->create();
+    $coordinator = User::factory()->coordinator()->create();
+
+    $this->actingAs($student)->get('/student')->assertSee('Open messages')->assertSee('New message');
+    $this->actingAs(User::factory()->faculty()->create())->get('/dashboard')->assertSee('Open messages');
+    $this->actingAs($coordinator)->get('/dashboard')->assertDontSee('Open messages');
+});
+
+test('a team chat is its students and its adviser, and whoever is added later is in it from then on', function () {
+    $term = openTerm();
+    $team = teamWith($term, 3);
+    $project = app(ProjectService::class)->forTeam($team);
+    $first = User::factory()->faculty()->create(['name' => 'Dr. First']);
+    $staff = ProjectStaff::create(['project_id' => $project->id, 'user_id' => $first->id, 'type' => 'adviser']);
+    $members = $team->activeMembers()->with('user')->get();
+    $chat = app(ChatService::class);
+    $conversation = $chat->conversationsFor($members[0]->user)->firstWhere('team_id', $team->id);
+
+    $chat->send($conversation, $members[0]->user, 'Hello team, meeting at 3?');
+
+    // All three students and the adviser are in it, and see the same chat.
+    foreach ([$members[0]->user, $members[1]->user, $members[2]->user, $first] as $person) {
+        expect($chat->canAccess($person, $conversation))->toBeTrue()->and($chat->conversationsFor($person)->pluck('id'))->toContain($conversation->id);
+    }
+    $names = $chat->memberNames($conversation, $members[0]->user);
+    expect($names)->toHaveCount(4)->and($names[0])->toBe('You')->and($names)->toContain('Dr. First (adviser)')->toContain($members[1]->user->name);
+
+    // A new teammate joins: in the chat, with the earlier messages.
+    $newcomer = User::factory()->student()->create();
+    app(TeamService::class)->join($newcomer, $term, $team->join_code, TeamRole::cases()[3]);
+    expect($chat->canAccess($newcomer, $conversation))->toBeTrue();
+    expect($this->actingAs($newcomer)->postJson('/graphql', ['query' => '{ messages(conversationId: '.$conversation->id.') { body } }'])->json('data.messages.0.body'))->toBe('Hello team, meeting at 3?');
+    expect($chat->memberNames($conversation, $members[0]->user))->toHaveCount(5);
+
+    // The coordinator changes the adviser: the new one is in, the old one is out.
+    $second = User::factory()->faculty()->create(['name' => 'Dr. Second']);
+    $staff->update(['user_id' => $second->id]);
+    expect($chat->canAccess($second, $conversation))->toBeTrue()->and($chat->canAccess($first, $conversation))->toBeFalse();
+    expect($chat->memberNames($conversation, $members[0]->user))->toContain('Dr. Second (adviser)')->not->toContain('Dr. First (adviser)');
+
+    // And everybody can write to it.
+    foreach ([$members[1]->user, $newcomer, $second] as $writer) {
+        expect($chat->send($conversation, $writer, 'Reply from '.$writer->id)->body)->toContain('Reply from');
+    }
+    expect($conversation->messages()->count())->toBe(4);
+});
+
+test('the conversations query lists who is in each chat', function () {
+    $term = openTerm();
+    $team = teamWith($term, 3);
+    $project = app(ProjectService::class)->forTeam($team);
+    $adviser = User::factory()->faculty()->create(['name' => 'Dr. Vance']);
+    ProjectStaff::create(['project_id' => $project->id, 'user_id' => $adviser->id, 'type' => 'adviser']);
+    $student = $team->activeMembers()->first()->user;
+
+    $members = $this->actingAs($student)->postJson('/graphql', ['query' => '{ conversations { title group members } }'])->json('data.conversations.0');
+
+    expect($members['group'])->toBeTrue()->and($members['members'])->toHaveCount(4)->and($members['members'][0])->toBe('You')->and($members['members'])->toContain('Dr. Vance (adviser)');
 });

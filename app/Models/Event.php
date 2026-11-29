@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Notifier;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use LogicException;
@@ -24,6 +25,8 @@ class Event extends Model
     {
         static::updating(fn () => throw new LogicException('Audit events cannot be changed.'));
         static::deleting(fn () => throw new LogicException('Audit events cannot be deleted.'));
+        // What happened becomes a notification for the people it concerns.
+        static::created(fn (self $event) => app(Notifier::class)->fromEvent($event));
     }
 
     public static function record(string $type, Model $subject, ?User $actor = null, ?array $before = null, ?array $after = null): self

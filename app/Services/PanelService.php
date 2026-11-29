@@ -86,7 +86,7 @@ class PanelService
             }
 
             $seat = PanelMember::create(['defense_id' => $defense->id, 'user_id' => $user->id, 'role' => $role]);
-            Event::record('panel.assigned', $defense, $actor, null, ['user' => $user->name, 'role' => $role]);
+            Event::record('panel.assigned', $defense, $actor, null, ['user' => $user->name, 'user_id' => $user->id, 'role' => $role]);
 
             return $seat;
         });
@@ -97,7 +97,7 @@ class PanelService
         DB::transaction(function () use ($seat, $actor) {
             $defense = $seat->defense;
             $seat->delete();
-            Event::record('panel.removed', $defense, $actor, ['user' => $seat->user->name, 'role' => $seat->role], null);
+            Event::record('panel.removed', $defense, $actor, ['user' => $seat->user->name, 'user_id' => $seat->user_id, 'role' => $seat->role], null);
         });
     }
 
