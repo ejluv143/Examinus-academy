@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Consultation;
 use App\Models\Team;
 use App\Models\Term;
+use App\Services\ConsultationLog;
 use App\Services\ConsultationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -32,6 +33,8 @@ class ConsultationController extends Controller
             'month' => now(),
             'required' => Consultation::PER_MONTH,
             'counts' => $teams->mapWithKeys(fn (Team $t) => [$t->id => $this->consultations->countInMonth($t->project, now())]),
+            'logs' => $teams->mapWithKeys(fn (Team $t) => [$t->id => new ConsultationLog($t)]),
+            'live' => $teams->mapWithKeys(fn (Team $t) => [$t->id => $this->consultations->liveFor($t->project)]),
             'focus' => $request->integer('team'),
         ]);
     }
@@ -55,5 +58,14 @@ class ConsultationController extends Controller
         }
 
         return redirect()->route('consultations.index', ['team' => $team->id])->with('status', 'Consultation logged for '.$team->alias.'.');
+    }
+
+    /** The adviser downloads a team's consultation log, for the teams they advise. */
+    public function export(Request $request, Team $team, string $format)
+    {
+        $project = $team->project ?? abort(404);
+        abort_unless($project->isAdvisedBy($request->user()), 403);
+
+        return \App\Http\Controllers\Student\ConsultationController::download(new ConsultationLog($team), $format);
     }
 }

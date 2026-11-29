@@ -167,6 +167,18 @@
             </aside>
         </div>
 
+        @if ($consultationLog)
+            <section class="mt-space-xl" aria-label="Consultations and attendance">
+                <div class="flex flex-wrap items-baseline justify-between gap-space-sm">
+                    <h2 class="font-headline-sm text-headline-sm text-on-surface">Consultations and attendance</h2>
+                    @if ($adviser && $adviser->is(auth()->user()))
+                        <span class="flex gap-space-sm"><a href="{{ route('consultations.export', [$team, 'csv']) }}" data-no-loader class="font-label-md text-label-md font-semibold text-primary hover:underline">Export CSV</a><a href="{{ route('consultations.export', [$team, 'pdf']) }}" data-no-loader class="font-label-md text-label-md font-semibold text-primary hover:underline">Export PDF</a></span>
+                    @endif
+                </div>
+                @include('partials.consultation-log', ['log' => $consultationLog, 'live' => $liveConsultation])
+            </section>
+        @endif
+
         @if ($diagrams->isNotEmpty())
             <section class="mt-space-xl" aria-label="Diagrams">
                 <div class="flex items-baseline justify-between"><h2 class="font-headline-sm text-headline-sm text-on-surface">Diagrams</h2><a href="{{ route('diagrams.index', ['team' => $team->id]) }}" class="font-label-md text-label-md font-semibold text-primary hover:underline">Open full size</a></div>

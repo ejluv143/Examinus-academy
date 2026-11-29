@@ -12,7 +12,7 @@ class EventLabels
         'team.disbanded' => 'disbanded the team', 'team.role_changed' => 'changed role',
         'project.saved' => 'saved the proposal draft', 'project.adviser_chosen' => 'changed the adviser',
         'project.submitted' => 'submitted the proposal', 'document.uploaded' => 'uploaded a file', 'project.approved' => 'approved the proposal', 'project.revision_requested' => 'asked for revisions',
-        'consultation.logged' => 'logged a consultation', 'journal.acknowledged' => 'acknowledged a journal entry',
+        'consultation.logged' => 'logged a consultation', 'consultation.started' => 'started a consultation', 'consultation.ended' => 'ended a consultation', 'consultation.cancelled' => 'cancelled a consultation', 'journal.acknowledged' => 'acknowledged a journal entry',
         'defense.scheduled' => 'scheduled a defense', 'defense.updated' => 'changed a defense date or venue', 'panel.assigned' => 'added a panelist', 'panel.removed' => 'removed a panelist',
         'evaluation.scored' => 'saved evaluation scores', 'evaluation.issued' => 'issued the verdict',
         'criteria.added' => 'added an evaluation criterion', 'criteria.updated' => 'changed an evaluation criterion', 'criteria.removed' => 'removed an evaluation criterion',

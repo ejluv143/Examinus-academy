@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Team;
 use App\Models\Term;
+use App\Support\FacultyMode;
 use Illuminate\Http\Request;
 
 /**
@@ -21,6 +22,7 @@ class DiagramBrowserController extends Controller
             ? Team::query()->where('term_id', $term->id)->with(['diagrams.editor', 'project'])->orderBy('alias')->get()
                 ->filter(fn (Team $t) => $user->can('view', $t))->values()
             : collect();
+        $teams = FacultyMode::filterTeams($user, $teams);
 
         $only = $teams->firstWhere('id', $request->integer('team'));
 

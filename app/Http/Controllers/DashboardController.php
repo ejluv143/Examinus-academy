@@ -12,6 +12,7 @@ use App\Models\Project;
 use App\Models\Team;
 use App\Models\Term;
 use App\Services\ConsultationService;
+use App\Support\FacultyMode;
 use Illuminate\Http\Request;
 
 /** One entry point: students go to their dashboard, staff to the overview of the teams they may see. */
@@ -27,6 +28,10 @@ class DashboardController extends Controller
 
         if ($user->isSuperAdmin()) {
             return redirect()->route('super-admin.dashboard');
+        }
+
+        if ($user->hasRole(UserRole::Faculty) && FacultyMode::isPanel($user)) {
+            return app(Panel\DashboardController::class)($request);
         }
 
         if ($user->hasRole(UserRole::Faculty)) {

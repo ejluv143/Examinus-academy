@@ -8,6 +8,7 @@ use App\Models\Finding;
 use App\Models\Term;
 use App\Services\FindingService;
 use App\Services\GradingService;
+use App\Support\FacultyMode;
 use App\Support\IsoQualityCriteria;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -30,6 +31,7 @@ class EvaluationController extends Controller
                 ->with(['team.project.staff', 'team.activeMembers', 'panel.user', 'grades'])->orderBy('scheduled_at')->get()
                 ->filter(fn (Defense $d) => $user->can('evaluate', $d))->values()
             : collect();
+        $defenses = FacultyMode::filterDefenses($user, $defenses);
 
         $rows = $defenses->map(function (Defense $d) use ($user) {
             $summary = $this->grading->summary($d);

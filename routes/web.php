@@ -13,7 +13,11 @@ use App\Http\Controllers\DefenseScheduleController;
 use App\Http\Controllers\DiagramBrowserController;
 use App\Http\Controllers\DocumentReviewController;
 use App\Http\Controllers\EvaluationController;
+use App\Http\Controllers\ModeController;
+use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\ProfilePhotoController;
 use App\Http\Controllers\ProjectRegistryController;
+use App\Http\Controllers\Student\ConsultationController as StudentConsultationController;
 use App\Http\Controllers\Student\DashboardController as StudentDashboardController;
 use App\Http\Controllers\Student\DiagramController;
 use App\Http\Controllers\Student\DocumentController as StudentDocumentController;
@@ -27,6 +31,10 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/login');
+
+Route::post('mode', [ModeController::class, 'update'])
+    ->middleware(['auth', 'verified', 'role:faculty'])
+    ->name('mode.update');
 
 Route::get('dashboard', DashboardController::class)
     ->middleware(['auth', 'verified'])
@@ -46,6 +54,14 @@ Route::middleware(['auth', 'verified', 'role:student'])->prefix('student')->name
     Route::get('proposal', [ProjectController::class, 'show'])->name('project.show');
 
     Route::get('journal', [JournalController::class, 'index'])->name('journal.index');
+
+    Route::get('consultations', [StudentConsultationController::class, 'index'])->name('consultations.index');
+    Route::post('consultations/start', [StudentConsultationController::class, 'start'])->name('consultations.start');
+    Route::get('consultations/export/{format}', [StudentConsultationController::class, 'export'])->whereIn('format', ['csv', 'pdf'])->name('consultations.export');
+    Route::post('consultations/{consultation}/present', [StudentConsultationController::class, 'present'])->name('consultations.present');
+    Route::delete('consultations/{consultation}/present', [StudentConsultationController::class, 'absent'])->name('consultations.absent');
+    Route::post('consultations/{consultation}/end', [StudentConsultationController::class, 'end'])->name('consultations.end');
+    Route::delete('consultations/{consultation}', [StudentConsultationController::class, 'cancel'])->name('consultations.cancel');
 
     Route::get('diagrams', [DiagramController::class, 'index'])->name('diagrams.index');
 
@@ -101,6 +117,7 @@ Route::middleware(['auth', 'verified', 'permission:reviews.view'])->prefix('docu
 Route::middleware(['auth', 'verified', 'role:faculty'])->group(function () {
     Route::get('consultations', [Adviser\ConsultationController::class, 'index'])->name('consultations.index');
     Route::post('consultations/{team}', [Adviser\ConsultationController::class, 'store'])->name('consultations.store');
+    Route::get('consultations/{team}/export/{format}', [Adviser\ConsultationController::class, 'export'])->whereIn('format', ['csv', 'pdf'])->name('consultations.export');
     Route::get('journals', [Adviser\JournalController::class, 'index'])->name('journals.index');
     Route::post('journals/{journal}/acknowledge', [Adviser\JournalController::class, 'acknowledge'])->name('journals.acknowledge');
 });
@@ -165,6 +182,13 @@ Route::middleware(['auth', 'verified', 'permission:reports.view'])->group(functi
 });
 
 Route::middleware(['auth'])->group(function () {
+    Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::get('notifications/feed', [NotificationController::class, 'feed'])->name('notifications.feed');
+    Route::post('notifications/read-all', [NotificationController::class, 'readAll'])->name('notifications.read-all');
+    Route::get('notifications/{id}/open', [NotificationController::class, 'open'])->name('notifications.open');
+    Route::get('avatars/{user}', [ProfilePhotoController::class, 'show'])->name('avatar');
+    Route::post('profile/photo', [ProfilePhotoController::class, 'store'])->name('profile.photo.store');
+    Route::delete('profile/photo', [ProfilePhotoController::class, 'destroy'])->name('profile.photo.destroy');
     Route::get('profile', [AccountController::class, 'profile'])->name('profile');
     Route::get('settings', [AccountController::class, 'settings'])->name('settings');
 });

@@ -14,28 +14,32 @@
             <span class="font-data-tabular text-data-tabular">{{ \App\Models\Term::current()?->label ?? config('academy.term_label') }}</span>
         </div>
 
+        {{-- A teacher is often an adviser and a panelist: switch between the two views. --}}
+        @if (auth()->user()->hasRole(\App\Enums\UserRole::Faculty))
+            @php $mode = \App\Support\FacultyMode::current(auth()->user()); $modeCounts = \App\Support\FacultyMode::counts(auth()->user()); @endphp
+            <form method="POST" action="{{ route('mode.update') }}" data-no-spinner class="flex rounded-full bg-surface-container-low p-0.5 ring-1 ring-outline-variant/40" role="group" aria-label="Working as">
+                @csrf
+                @foreach (['adviser' => ['Adviser', 'supervisor_account'], 'panel' => ['Panel', 'gavel']] as $value => [$label, $icon])
+                    <button type="submit" name="mode" value="{{ $value }}" @if ($mode === $value) aria-pressed="true" @else aria-pressed="false" @endif title="{{ $value === 'adviser' ? $modeCounts['adviser'].' teams you advise' : $modeCounts['panel'].' defenses on your panel' }}"
+                        @class(['flex items-center gap-1 rounded-full px-space-sm py-1 font-label-md text-label-md font-semibold transition-colors', 'bg-primary text-on-primary' => $mode === $value, 'text-secondary hover:text-on-surface' => $mode !== $value])>
+                        <span class="material-symbols-outlined text-[16px]">{{ $icon }}</span><span class="hidden sm:inline">{{ $label }}</span><span class="rounded-full bg-black/10 px-1.5 text-[11px] leading-4">{{ $modeCounts[$value] }}</span>
+                    </button>
+                @endforeach
+            </form>
+        @endif
+
         {{-- Light, dark or system (awcodes/dimmer) --}}
         <div class="rounded-lg bg-surface-container-low p-0.5 text-on-surface-variant"><x-dimmer::controls /></div>
 
         @if (app(\App\Services\ChatService::class)->canChat(auth()->user()))
-            <a href="{{ route('chat.index') }}" aria-label="Messages" title="Messages"
-                x-data="{ unread: {{ request()->routeIs('chat.index') ? 0 : app(\App\Services\ChatService::class)->unreadTotal(auth()->user()) }} }"
-                x-init="@if (! request()->routeIs('chat.index')) setInterval(() => { if (! document.hidden) gql('{ unreadMessages }').then(d => unread = d.unreadMessages).catch(() => {}) }, 15000) @endif"
-                class="relative rounded-full p-space-xs text-on-surface-variant transition-colors hover:bg-surface-container">
-                <span class="material-symbols-outlined text-[22px]">chat</span>
-                <span x-show="unread > 0" x-cloak x-text="unread > 99 ? '99+' : unread" class="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-error px-1 font-label-sm text-[10px] font-bold text-on-error"></span>
-            </a>
+            <x-message-tray />
         @endif
 
-        <button type="button" aria-label="Notifications" class="relative rounded-full p-space-xs text-on-surface-variant transition-colors hover:bg-surface-container">
-            <span class="material-symbols-outlined text-[22px]">notifications</span>
-        </button>
+        <x-notification-bell />
 
         <div class="relative" x-data="{ open: false }" @click.outside="open = false">
             <button type="button" class="flex items-center gap-space-sm rounded-lg pl-space-xs hover:bg-surface-container" @click="open = ! open">
-                <span class="flex h-8 w-8 items-center justify-center rounded-full bg-primary-container font-label-md text-label-md text-on-primary">
-                    {{ mb_strtoupper(mb_substr(auth()->user()->name, 0, 1)) }}
-                </span>
+                <x-avatar :user="auth()->user()" size="h-8 w-8" />
                 <span class="hidden flex-col text-left lg:flex">
                     <span class="font-label-md text-label-md font-semibold text-on-surface">{{ auth()->user()->name }}</span>
                     <span class="font-label-sm text-label-sm text-outline">{{ auth()->user()->email }}</span>

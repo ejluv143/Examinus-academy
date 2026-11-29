@@ -30,8 +30,22 @@
         ];
     }
 
+    // A teacher in panel mode: the defenses they sit on, the teams behind them and the score sheets.
+    $panelMode = \App\Support\FacultyMode::isPanel(auth()->user());
+    if ($panelMode) {
+        $items = [
+            ['label' => 'Panel Overview',   'icon' => 'dashboard',      'route' => 'dashboard'],
+            ['label' => 'Panel Teams',      'icon' => 'groups',         'route' => 'projects.index', 'match' => 'projects.*', 'permission' => 'projects.view'],
+            ['label' => 'Document Reviews', 'icon' => 'find_in_page',   'route' => 'reviews.index', 'match' => 'reviews.*', 'permission' => 'reviews.view'],
+            ['label' => 'Diagrams',         'icon' => 'account_tree',   'route' => 'diagrams.index', 'match' => 'diagrams.*', 'permission' => 'diagrams.view'],
+            ['label' => 'Defense Schedule', 'icon' => 'calendar_today', 'route' => 'schedule.index', 'permission' => 'schedule.view'],
+            ['label' => 'Score Sheets',     'icon' => 'assignment_turned_in', 'route' => 'evaluations.index', 'match' => 'evaluations.*', 'permission' => 'evaluations.view'],
+            ['label' => 'Settings',         'icon' => 'settings',       'route' => 'settings'],
+        ];
+    }
+
     // An adviser works with their own teams only: no coordinator tools and none of the mockup screens.
-    if (auth()->user()->role->value === 'faculty') {
+    if (auth()->user()->role->value === 'faculty' && ! $panelMode) {
         $items = [
             ['label' => 'Overview',         'icon' => 'dashboard',      'route' => 'dashboard'],
             ['label' => 'My Teams',         'icon' => 'groups',         'route' => 'projects.index', 'match' => 'projects.*', 'permission' => 'projects.view'],
@@ -68,7 +82,7 @@
         </div>
 
         <div class="px-space-md pb-space-xs pt-space-lg">
-            <p class="font-label-sm text-label-sm uppercase tracking-wider text-outline-variant">{{ $roleValue === 'faculty' ? 'Adviser' : ($roleValue === 'super_admin' ? 'Administration' : 'Capstone Management') }}</p>
+            <p class="font-label-sm text-label-sm uppercase tracking-wider text-outline-variant">{{ $roleValue === 'faculty' ? ($panelMode ? 'Panel' : 'Adviser') : ($roleValue === 'super_admin' ? 'Administration' : 'Capstone Management') }}</p>
         </div>
 
         <nav class="flex flex-col space-y-space-xs px-space-sm">
