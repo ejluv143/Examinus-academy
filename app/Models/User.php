@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use App\Enums\Permission;
 use App\Enums\UserRole;
+use App\Services\Permissions;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -27,6 +29,7 @@ class User extends Authenticatable implements MustVerifyEmail
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'deactivated_at' => 'datetime',
             'role' => UserRole::class,
         ];
     }
@@ -41,9 +44,25 @@ class User extends Authenticatable implements MustVerifyEmail
         return in_array($this->role, UserRole::staff(), true);
     }
 
+    public function isSuperAdmin(): bool
+    {
+        return $this->role === UserRole::SuperAdmin;
+    }
+
     public function hasRole(UserRole ...$roles): bool
     {
         return in_array($this->role, $roles, true);
+    }
+
+    /** What this role may do, as set on the super admin's Permissions page. */
+    public function hasPermission(Permission $permission): bool
+    {
+        return app(Permissions::class)->allows($this->role, $permission);
+    }
+
+    public function isActive(): bool
+    {
+        return $this->deactivated_at === null;
     }
 
     public function aiSetting(): HasOne
@@ -72,8 +91,8 @@ class User extends Authenticatable implements MustVerifyEmail
      */
     public function deletionBlocker(): ?string
     {
-        if ($this->hasRole(UserRole::Coordinator, UserRole::Admin)) {
-            return 'Coordinator and admin accounts can only be removed by another administrator.';
+        if ($this->hasRole(UserRole::Coordinator, UserRole::Admin, UserRole::SuperAdmin)) {
+            return 'Coordinator, admin and super admin accounts can only be removed by another administrator.';
         }
 
         $hasRecords = DB::table('team_members')->where('user_id', $this->id)->exists()

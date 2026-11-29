@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\UserRole;
+use App\Enums\Permission;
 use App\Models\Defense;
 use App\Models\Term;
 use Illuminate\Http\Request;
@@ -17,7 +17,7 @@ class DefenseScheduleController extends Controller
     {
         $user = $request->user();
         $term = Term::current();
-        $manage = $user->hasRole(UserRole::Coordinator, UserRole::Admin);
+        $manage = $user->hasPermission(Permission::TeamsViewAll);
 
         $defenses = $term
             ? Defense::query()->whereHas('team', fn ($q) => $q->where('term_id', $term->id))

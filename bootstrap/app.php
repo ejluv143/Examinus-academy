@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Middleware\EnsureAccountIsActive;
+use App\Http\Middleware\EnsureUserHasPermission;
 use App\Http\Middleware\EnsureUserHasRole;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -15,7 +17,10 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
             'role' => EnsureUserHasRole::class,
+            'permission' => EnsureUserHasPermission::class,
         ]);
+
+        $middleware->appendToGroup('web', EnsureAccountIsActive::class);
 
         // Behind a host's load balancer (Render, Laravel Cloud...) the request arrives as http. Set TRUSTED_PROXIES=* there
         // so Laravel reads X-Forwarded-Proto and builds https links; leave it unset on a plain server.

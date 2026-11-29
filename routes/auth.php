@@ -1,11 +1,14 @@
 <?php
 
 use App\Http\Controllers\Auth\VerifyEmailController;
+use App\Http\Middleware\EnsureRegisterRole;
 use Illuminate\Support\Facades\Route;
 use Livewire\Volt\Volt;
 
 Route::middleware('guest')->group(function () {
+    // The chosen role is part of the address: /register?role=student or /register?role=adviser.
     Volt::route('register', 'pages.auth.register')
+        ->middleware(EnsureRegisterRole::class)
         ->name('register');
 
     Volt::route('login', 'pages.auth.login')

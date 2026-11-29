@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Enums\Permission;
 use App\Enums\UserRole;
 use App\Models\Defense;
 use App\Models\Team;
@@ -12,7 +13,7 @@ class TeamPolicy
     /** Members see their team. Coordinators and admins see all. Faculty see the teams they advise or sit on the panel of. */
     public function view(User $user, Team $team): bool
     {
-        if ($user->hasRole(UserRole::Coordinator, UserRole::Admin)) {
+        if ($user->hasPermission(Permission::TeamsViewAll)) {
             return true;
         }
 

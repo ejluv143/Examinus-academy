@@ -3,6 +3,7 @@
 use App\Livewire\Forms\LoginForm;
 use Illuminate\Support\Facades\Session;
 use Livewire\Attributes\Layout;
+use Illuminate\Validation\ValidationException;
 use Livewire\Volt\Component;
 
 new #[Layout('layouts.guest')] class extends Component
@@ -14,9 +15,16 @@ new #[Layout('layouts.guest')] class extends Component
      */
     public function login(): void
     {
-        $this->validate();
+        try {
+            $this->validate();
 
-        $this->form->authenticate();
+            $this->form->authenticate();
+        } catch (ValidationException $e) {
+            // Tells the page to take the "signing you in" screen down so the error can be read.
+            $this->dispatch('login-failed');
+
+            throw $e;
+        }
 
         Session::regenerate();
 
@@ -24,14 +32,25 @@ new #[Layout('layouts.guest')] class extends Component
     }
 }; ?>
 
-<div>
-    <div class="font-label-sm text-label-sm uppercase tracking-[0.14em] text-outline">Welcome back</div>
-    <h1 class="mt-space-xs font-heading text-[28px] font-semibold leading-[1.2] tracking-tight text-on-surface">Sign in to <span class="text-primary">Examinus</span></h1>
-    <p class="mt-space-xs font-body-md text-body-md text-secondary">Use your school account to continue.</p>
+<div x-data="{ signingIn: false, timer: null, who: '', start() { const v = (document.getElementById('email')?.value ?? '').split('@')[0].split(/[._\-+\s0-9]+/)[0] ?? ''; this.who = v ? v[0].toUpperCase() + v.slice(1).toLowerCase() : ''; this.signingIn = true; clearTimeout(this.timer); this.timer = setTimeout(() => this.signingIn = false, 20000); } }"
+     x-on:login-failed.window="signingIn = false; clearTimeout(timer)">
+    {{-- Full-screen wait while the server checks the password and the dashboard loads. It stays up through the redirect. --}}
+    <div x-show="signingIn" x-cloak x-transition.opacity.duration.200ms class="fixed inset-0 z-[95] flex flex-col items-center justify-center bg-[#16233A] px-space-lg text-center text-white" role="status" aria-live="polite">
+        <div class="relative flex h-24 w-24 items-center justify-center">
+            <span class="absolute inset-0 animate-ping rounded-3xl bg-primary-container/40 motion-reduce:animate-none"></span>
+            <span class="relative flex h-20 w-20 items-center justify-center rounded-3xl bg-primary-container text-on-primary"><span class="material-symbols-outlined text-[44px]">school</span></span>
+        </div>
+        <p class="mt-space-lg text-[24px] font-extrabold tracking-tight" style="font-family: 'Plus Jakarta Sans Variable', sans-serif" x-text="who ? 'Welcome back, ' + who : 'Signing you in'"></p>
+        <p class="mt-1 font-body-md text-body-md text-white/60">Getting your teams, files and schedule ready…</p>
+        <div class="mt-space-lg h-1 w-48 overflow-hidden rounded-full bg-white/15"><div class="h-full w-1/3 rounded-full bg-sky-300" style="animation: login-slide 1.2s ease-in-out infinite"></div></div>
+    </div>
+
+    <h1 class="font-heading text-[32px] font-extrabold leading-[1.1] tracking-tight text-on-surface" style="font-family: 'Plus Jakarta Sans Variable', var(--font-heading)">Welcome back</h1>
+    <p class="mt-space-xs font-body-md text-body-md text-secondary">Sign in with your school email.</p>
 
     <x-auth-session-status class="mt-space-md" :status="session('status')" />
 
-    <form wire:submit="login" class="mt-space-lg space-y-space-md" x-data="{ show: false }">
+    <form wire:submit="login" class="mt-space-lg space-y-space-md" x-data="{ show: false }" x-on:submit="start()">
         <div>
             <x-input-label for="email" :value="__('Email')" />
             <x-text-input wire:model="form.email" id="email" class="mt-1" type="email" name="email" placeholder="you@sic.edu.ph" required autofocus autocomplete="username" />
@@ -66,6 +85,8 @@ new #[Layout('layouts.guest')] class extends Component
     </form>
 
     <p class="mt-space-lg border-t border-outline-variant/40 pt-space-md font-body-md text-body-md text-secondary">
-        New student? <a href="{{ route('register') }}" wire:navigate class="font-semibold text-primary hover:underline">Create your account</a>
+        New here? Create an account as a
+        <a href="{{ route('register', ['role' => 'student']) }}" wire:navigate class="font-semibold text-primary hover:underline">student</a> or a
+        <a href="{{ route('register', ['role' => 'adviser']) }}" wire:navigate class="font-semibold text-primary hover:underline">teacher / adviser</a>.
     </p>
 </div>

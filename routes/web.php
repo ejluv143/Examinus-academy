@@ -21,6 +21,7 @@ use App\Http\Controllers\Student\JournalController;
 use App\Http\Controllers\Student\ProjectController;
 use App\Http\Controllers\Student\SubmissionController;
 use App\Http\Controllers\Student\TeamController;
+use App\Http\Controllers\SuperAdmin;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -58,7 +59,7 @@ Route::middleware(['auth', 'verified', 'role:student'])->prefix('student')->name
     Route::get('submissions/files/{version}', [SubmissionController::class, 'download'])->name('submissions.download');
 });
 
-Route::middleware(['auth', 'verified', 'role:faculty,coordinator,admin'])->prefix('projects')->name('projects.')->group(function () {
+Route::middleware(['auth', 'verified', 'permission:projects.view'])->prefix('projects')->name('projects.')->group(function () {
     Route::get('/', [ProjectRegistryController::class, 'index'])->name('index');
     Route::get('files/{version}', [ProjectRegistryController::class, 'download'])->name('download');
     Route::get('{team}', [ProjectRegistryController::class, 'show'])->name('show');
@@ -66,14 +67,14 @@ Route::middleware(['auth', 'verified', 'role:faculty,coordinator,admin'])->prefi
 });
 
 Route::get('diagrams', DiagramBrowserController::class.'@index')
-    ->middleware(['auth', 'verified', 'role:faculty,coordinator,admin'])
+    ->middleware(['auth', 'verified', 'permission:diagrams.view'])
     ->name('diagrams.index');
 
 Route::get('defense-schedules', DefenseScheduleController::class)
-    ->middleware(['auth', 'verified', 'role:faculty,coordinator,admin'])
+    ->middleware(['auth', 'verified', 'permission:schedule.view'])
     ->name('schedule.index');
 
-Route::middleware(['auth', 'verified', 'role:faculty,coordinator,admin'])->prefix('evaluations')->name('evaluations.')->group(function () {
+Route::middleware(['auth', 'verified', 'permission:evaluations.view'])->prefix('evaluations')->name('evaluations.')->group(function () {
     Route::get('/', [EvaluationController::class, 'index'])->name('index');
     Route::get('{defense}', [EvaluationController::class, 'show'])->name('show');
     Route::post('{defense}/scores', [EvaluationController::class, 'save'])->name('save');
@@ -82,7 +83,7 @@ Route::middleware(['auth', 'verified', 'role:faculty,coordinator,admin'])->prefi
     Route::post('findings/{finding}/verify', [EvaluationController::class, 'verifyFinding'])->name('findings.verify');
 });
 
-Route::middleware(['auth', 'verified', 'role:faculty,coordinator,admin'])->prefix('document-reviews')->name('reviews.')->group(function () {
+Route::middleware(['auth', 'verified', 'permission:reviews.view'])->prefix('document-reviews')->name('reviews.')->group(function () {
     Route::get('/', [DocumentReviewController::class, 'index'])->name('index');
     Route::post('comments/{comment}/reply', [DocumentReviewController::class, 'reply'])->name('reply');
     Route::post('comments/{comment}/resolve', [DocumentReviewController::class, 'resolve'])->name('resolve');
@@ -104,32 +105,63 @@ Route::middleware(['auth', 'verified', 'role:faculty'])->group(function () {
     Route::post('journals/{journal}/acknowledge', [Adviser\JournalController::class, 'acknowledge'])->name('journals.acknowledge');
 });
 
-Route::middleware(['auth', 'verified', 'role:coordinator,admin'])->group(function () {
+Route::middleware(['auth', 'verified', 'permission:advisers.assign'])->group(function () {
     Route::get('advisers', [AdviserController::class, 'index'])->name('advisers.index');
     Route::post('advisers/{team}', [AdviserController::class, 'update'])->name('advisers.update');
+});
 
-    Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
-    Route::get('reports/export/{type}', [ReportController::class, 'export'])->name('reports.export');
-
+Route::middleware(['auth', 'verified', 'permission:approvals.manage'])->group(function () {
     Route::get('approvals', [ApprovalController::class, 'index'])->name('approvals.index');
     Route::get('approvals/{defense}', [ApprovalController::class, 'show'])->name('approvals.show');
     Route::post('approvals/{defense}/sign', [ApprovalController::class, 'sign'])->name('approvals.sign');
     Route::post('approvals/{defense}/unsign', [ApprovalController::class, 'unsign'])->name('approvals.unsign');
     Route::post('approvals/{defense}/complete', [ApprovalController::class, 'complete'])->name('approvals.complete');
+});
 
+Route::middleware(['auth', 'verified', 'permission:criteria.manage'])->group(function () {
     Route::get('evaluation-criteria', [CriteriaController::class, 'index'])->name('criteria.index');
     Route::post('evaluation-criteria', [CriteriaController::class, 'store'])->name('criteria.store');
     Route::post('evaluation-criteria/defaults', [CriteriaController::class, 'defaults'])->name('criteria.defaults');
     Route::put('evaluation-criteria/{criterion}', [CriteriaController::class, 'update'])->name('criteria.update');
     Route::delete('evaluation-criteria/{criterion}', [CriteriaController::class, 'destroy'])->name('criteria.destroy');
     Route::post('evaluation-criteria/{criterion}/move', [CriteriaController::class, 'move'])->name('criteria.move');
+});
 
+Route::middleware(['auth', 'verified', 'permission:panels.manage'])->group(function () {
     Route::get('panel-assignments', [PanelController::class, 'index'])->name('panels.index');
     Route::post('panel-assignments', [PanelController::class, 'store'])->name('panels.store');
     Route::delete('panel-assignments/seats/{seat}', [PanelController::class, 'remove'])->name('panels.remove');
     Route::get('panel-assignments/{defense}', [PanelController::class, 'show'])->name('panels.show');
     Route::put('panel-assignments/{defense}', [PanelController::class, 'update'])->name('panels.update');
     Route::post('panel-assignments/{defense}/assign', [PanelController::class, 'assign'])->name('panels.assign');
+});
+
+// Super admin: system overview, accounts and the audit log
+Route::middleware(['auth', 'verified', 'role:super_admin'])->prefix('super-admin')->name('super-admin.')->group(function () {
+    Route::get('/', SuperAdmin\DashboardController::class)->name('dashboard');
+
+    Route::get('users', [SuperAdmin\UserController::class, 'index'])->name('users.index');
+    Route::post('users', [SuperAdmin\UserController::class, 'store'])->name('users.store');
+    Route::put('users/{user}', [SuperAdmin\UserController::class, 'update'])->name('users.update');
+    Route::post('users/{user}/toggle', [SuperAdmin\UserController::class, 'toggle'])->name('users.toggle');
+    Route::put('users/{user}/password', [SuperAdmin\UserController::class, 'password'])->name('users.password');
+
+    Route::get('permissions', [SuperAdmin\PermissionController::class, 'index'])->name('permissions.index');
+    Route::put('permissions', [SuperAdmin\PermissionController::class, 'update'])->name('permissions.update');
+    Route::post('permissions/reset', [SuperAdmin\PermissionController::class, 'reset'])->name('permissions.reset');
+
+    Route::get('audit-log', [SuperAdmin\AuditLogController::class, 'index'])->name('audit.index');
+
+    Route::get('system', SuperAdmin\SystemController::class)->name('system');
+
+    Route::get('terms', [SuperAdmin\TermController::class, 'index'])->name('terms.index');
+    Route::post('terms', [SuperAdmin\TermController::class, 'store'])->name('terms.store');
+    Route::post('terms/{term}/current', [SuperAdmin\TermController::class, 'current'])->name('terms.current');
+});
+
+Route::middleware(['auth', 'verified', 'permission:reports.view'])->group(function () {
+    Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
+    Route::get('reports/export/{type}', [ReportController::class, 'export'])->name('reports.export');
 });
 
 Route::middleware(['auth'])->group(function () {

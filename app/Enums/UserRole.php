@@ -8,6 +8,7 @@ enum UserRole: string
     case Faculty = 'faculty';
     case Coordinator = 'coordinator';
     case Admin = 'admin';
+    case SuperAdmin = 'super_admin';
 
     public function label(): string
     {
@@ -16,12 +17,13 @@ enum UserRole: string
             self::Faculty => 'Faculty',
             self::Coordinator => 'Coordinator',
             self::Admin => 'Admin',
+            self::SuperAdmin => 'Super Admin',
         };
     }
 
     /** Roles that see the staff screens. */
     public static function staff(): array
     {
-        return [self::Faculty, self::Coordinator, self::Admin];
+        return [self::Faculty, self::Coordinator, self::Admin, self::SuperAdmin];
     }
 }

@@ -46,3 +46,21 @@ test('the light theme has its own light sidebar and the default theme keeps the 
     expect($css)->toContain(':root[data-theme="light"] aside[aria-label$="navigation"]')->toContain('--color-inverse-surface: #ffffff')
         ->and($css)->toContain('--color-inverse-surface: #213145');   // the default (and dark) sidebar stays navy
 });
+
+test('every layout carries the loading bar, and signed-in pages carry the skeleton', function () {
+    $this->get('/login')->assertSee('id="page-loader"', false);
+    $this->get('/register?role=student')->assertSee('id="page-loader"', false);
+
+    $this->actingAs(User::factory()->student()->create())->get('/student')
+        ->assertSee('id="page-loader"', false)->assertSee('id="page-skeleton"', false)->assertSee('id="app-main"', false);
+});
+
+test('logging out asks first, and confirming signs the person out', function () {
+    $user = User::factory()->student()->create();
+
+    $this->actingAs($user)->get('/student')
+        ->assertSee('Log out of Examinus Academy?')->assertSee('confirm-logout', false)->assertSee('Cancel');
+
+    $this->post('/logout')->assertRedirect('/');
+    $this->assertGuest();
+});

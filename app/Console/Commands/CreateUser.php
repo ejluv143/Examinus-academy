@@ -10,15 +10,15 @@ use Illuminate\Validation\Rules\Password;
 
 class CreateUser extends Command
 {
-    protected $signature = 'academy:user {email} {name} {role : coordinator, admin or faculty} {--password= : Leave out to be asked (recommended; it stays out of shell history)}';
+    protected $signature = 'academy:user {email} {name} {role : coordinator, admin, super_admin or faculty} {--password= : Leave out to be asked (recommended; it stays out of shell history)}';
 
-    protected $description = 'Create a staff account (coordinator, admin or faculty). Students register themselves; this is how the first coordinator is made on a new server.';
+    protected $description = 'Create a staff account (coordinator, admin, super_admin or faculty). Students register themselves; this is how the first coordinator is made on a new server.';
 
     public function handle(): int
     {
         $role = UserRole::tryFrom((string) $this->argument('role'));
         if (! $role || $role === UserRole::Student) {
-            $this->error('The role must be coordinator, admin or faculty. Students register on the site.');
+            $this->error('The role must be coordinator, admin, super_admin or faculty. Students register on the site.');
 
             return self::FAILURE;
         }

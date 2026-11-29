@@ -13,15 +13,15 @@ test('password can be updated', function () {
 
     $component = Volt::test('profile.update-password-form')
         ->set('current_password', 'password')
-        ->set('password', 'new-password')
-        ->set('password_confirmation', 'new-password')
+        ->set('password', 'a-strong-passphrase-42')
+        ->set('password_confirmation', 'a-strong-passphrase-42')
         ->call('updatePassword');
 
     $component
         ->assertHasNoErrors()
         ->assertNoRedirect();
 
-    $this->assertTrue(Hash::check('new-password', $user->refresh()->password));
+    $this->assertTrue(Hash::check('a-strong-passphrase-42', $user->refresh()->password));
 });
 
 test('correct password must be provided to update password', function () {
@@ -31,8 +31,8 @@ test('correct password must be provided to update password', function () {
 
     $component = Volt::test('profile.update-password-form')
         ->set('current_password', 'wrong-password')
-        ->set('password', 'new-password')
-        ->set('password_confirmation', 'new-password')
+        ->set('password', 'a-strong-passphrase-42')
+        ->set('password_confirmation', 'a-strong-passphrase-42')
         ->call('updatePassword');
 
     $component

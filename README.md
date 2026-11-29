@@ -19,6 +19,7 @@ Examinus Academy is a separate project that can later share logins and rosters w
 | **Panel** (chair + 2 members) | Reviews the manuscript, scores with the official forms, and the chair issues the verdict. The adviser can never sit on their own team's panel. |
 | **Coordinator** | Assigns advisers and panels, schedules hearings, watches overdue items and conflicts, and releases grades. |
 | **Admin** | Manages users, roles, terms and settings, and can read the audit log. |
+| **Super Admin** | Runs the system rather than the capstone work: creates coordinator and admin accounts, sets what each staff role may do, opens terms, watches database and server health, and reads the audit log. |
 
 Grades are computed **per student** with the weights and verdict bands from the guidelines (see [docs/DESIGN.md](docs/DESIGN.md), section 7).
 
@@ -85,6 +86,7 @@ Registration with a school email, then the student's own dashboard, team and pro
 | Queue and schedule | Database queue and `schedule:run`, driven by a one-minute cron (no daemon, so it fits shared hosting) |
 | Packages | Composer (`composer.lock`) and npm (`package-lock.json`) are committed; install both before running the app |
 | Theme | Light, dark and default themes on one type scale, defined in `resources/css/app.css`. The choice is saved per user |
+| Loading feedback | A thin progress bar at the top for every page change, form submit and GraphQL request, a skeleton over the content if a page takes longer than about a third of a second, and a spinner on the pressed button (`resources/js/loading.js`) |
 | Rich text | BlockNote editor for journals and project documents. Markdown is escaped before it is shown (`app/Support/Markdown.php`) |
 | Local environment | Docker Compose: app, scheduler, MySQL, Mailpit |
 
@@ -138,12 +140,16 @@ Then open:
 
 | Role | How the account is made | Sees |
 |---|---|---|
-| **Student** | Registers at `/register` with a school email (setting `ACADEMY_SCHOOL_EMAIL_DOMAIN`, default `sic.edu.ph`) and a student number, then verifies the email | The student area at `/student` |
-| **Faculty**, **Coordinator**, **Admin** | Created by an administrator. Public registration never creates them | The staff screens below |
+| **Student**, **Teacher/Adviser** | Registers at `/register` (pick "I am a" Student or Teacher / Adviser) with a school email (setting `ACADEMY_SCHOOL_EMAIL_DOMAIN`, default `sic.edu.ph`) and, for students, a student number, then verifies the email. | Students: the student area at `/student`. Advisers: the adviser screens |
+| **Coordinator**, **Admin**, **Super Admin** | Created by a super admin (Accounts page) or with the `academy:user` command. Public registration never creates them | The staff screens below |
+
+**Super admin.** Runs the system, not the capstone work. Sees only `/super-admin`, Reports and Settings: a system overview (accounts by role, this term's teams and projects, recent changes), a Roles & Permissions page (choose per role what faculty, coordinators and admins can open and do; stored as overrides of the defaults in `app/Enums/Permission.php`), a System Health page (database, queue, storage and environment checks), a Terms page (add a term, choose the current one), an Accounts page (search, create staff accounts, change roles, deactivate or reactivate, reset passwords) and a read-only Audit log. A super admin cannot change or deactivate their own account. Deactivated accounts are signed out and cannot sign in. Every change is audited.
+
+Passwords need 12 or more characters with a letter and a number (checked against known breaches in production). Registration, password reset and Settings show a live strength meter (Very weak to Very strong) with a checklist.
 
 Students are sent to their own dashboard after sign-in. Staff screens answer a student with 403, and the student area answers staff with 403.
 
-On a new server, create the first staff account with the `academy:user` command. The role is `coordinator`, `admin` or `faculty`. The password is asked for at a prompt by default, so it stays out of shell history:
+On a new server, create the first staff account with the `academy:user` command. The role is `coordinator`, `admin`, `super_admin` or `faculty`. The password is asked for at a prompt by default, so it stays out of shell history:
 
 ```bash
 php artisan academy:user coordinator@school.edu.ph "Head Coordinator" coordinator
@@ -202,6 +208,20 @@ The home page (`/`) goes straight to the sign-in page at http://localhost:8000/l
 | Journals | `/journals` | Read advisees' journal entries and acknowledge them |
 | Diagrams | `/diagrams` | Pick a project, then view its team's diagrams at full size, with zoom and pan; faculty, coordinators and admins only |
 
+Which of these screens a role can open is set by a super admin on **Roles & Permissions** (`/super-admin/permissions`). The defaults match the table above: faculty get the read screens and see only the teams they advise or sit on the panel of; coordinators and admins get everything.
+
+### Super admin screens
+
+| Screen | Route | What you can do |
+|---|---|---|
+| Overview | `/super-admin` | Accounts by role, this term's teams and projects, recent account changes and activity, and a healthy / needs-attention badge |
+| Accounts | `/super-admin/users` | Search and filter, **Add coordinator** or create any staff account, change a role, deactivate or reactivate, reset a password |
+| Roles & Permissions | `/super-admin/permissions` | Tick what faculty, coordinators and admins can open and do, or reset to the defaults |
+| Terms | `/super-admin/terms` | Add a term and choose the current one |
+| Audit Log | `/super-admin/audit-log` | Read every recorded change, filtered by area or person; entries cannot be edited or removed |
+| System Health | `/super-admin/system` | Database connection, size and pending migrations, queue and failed jobs, storage, and server settings |
+| Reports | `/reports` | The same reports the coordinator sees |
+
 Panelists see the documents and project page of each team whose defense they sit on, and can request revisions on them. They cannot open other teams. Evaluation pages ask for "Request a revision" wording.
 
 These interactions change only what is on the screen. Nothing is saved until phase 1 and later phases land.
@@ -214,7 +234,13 @@ Students and faculty exchange messages at `/messages`.
 
 Account details and password are at `/profile`. The theme and active sessions are at `/settings`. The page has two columns with a section list. Each theme option shows a preview. Faculty also see the AI assistant and connector sections there.
 
-Sign-in and register pages use the same form fields and buttons as the rest of the app.
+### Sign-in, registration and feel
+
+- **Registration** (`/register?role=student` or `?role=adviser`): students and teachers/advisers sign up with a `@sic.edu.ph` address. A student number is only asked of students. Registration never creates a coordinator, admin or super admin. A live ID card on the left fills in as you type.
+- **Sign-in** (`/login`): the ID card starts face down and turns over once a school email is typed. After you press Log in, a full-screen "Welcome back" page stays up until the dashboard has loaded; it clears at once if the sign-in fails.
+- **Passwords:** 12 or more characters with a letter and a number, plus a breach check in production. A strength bar (Very weak to Very strong), a checklist and a "passwords match" hint show while typing. Passwords are stored with bcrypt (12 rounds).
+- **Loading and motion:** a thin bar at the top for every page change, form submit and data request, a skeleton if a page is slow, and a spinner on the pressed button. Pages, lists and banners ease in, and the theme fades when switched. All motion stops for people who ask their system to reduce motion.
+- **Log out** asks "Log out of Examinus Academy?" before signing you out.
 
 Faculty can connect their own AI account under settings to draft revision comments from an uploaded PDF. The assistant only suggests comments. The reviewer reads, edits and posts each one. Keys are stored encrypted, and the PDF text is read with smalot/pdfparser, which `composer install` adds.
 
@@ -284,7 +310,7 @@ Work is tracked as [GitHub issues](https://github.com/ejluv143/Examinus-academy/
 | Phase | Content | Status |
 |---|---|---|
 | 0 | Layout, sidebar and the ten staff screens on sample data | Done |
-| 1 | Users, roles, terms, teams and the proposal flow | In progress: student accounts, dashboard, teams, proposal, My Documents and the adviser's return or approval of deliverables are done. Staff screens on real data come next |
+| 1 | Users, roles, terms, teams and the proposal flow | In progress: student and adviser accounts, the super admin module (accounts, permissions, terms, audit log, system health), dashboard, teams, proposal, My Documents and the adviser's return or approval of deliverables are done. Staff screens on real data come next |
 | 2 | Deliverables D1 to D19, versions and secure file uploads | Planned |
 | 3 | PDF viewer with page and text comments | Planned |
 | 4 | Defenses, panels, score sheets and verdicts | Blocked on the official SIC forms |
@@ -410,7 +436,7 @@ Not chosen yet. The choice depends on the school's intellectual property policy 
 
 **Pre-alpha, in active development.**
 
-- **Done:** the app shell and the ten staff screens on sample data, the student area on real data (accounts, dashboard, teams, proposal, submissions, My Documents with a Word-style editor), the adviser's return for revision or approval of a deliverable, a Render deployment blueprint, Docker setup, CI, the test suite, the design document and the hosting request.
+- **Done:** the super admin module with editable role permissions, student and adviser registration with a strong-password rule, redesigned sign-in and registration pages, loading states, motion and a log-out confirmation ([#78](https://github.com/ejluv143/Examinus-academy/issues/78), [#79](https://github.com/ejluv143/Examinus-academy/issues/79)), the app shell and the ten staff screens on sample data, the student area on real data (accounts, dashboard, teams, proposal, submissions, My Documents with a Word-style editor), the adviser's return for revision or approval of a deliverable, a Render deployment blueprint, Docker setup, CI, the test suite, the design document and the hosting request.
 - **Next:** the rest of phase 1: the staff screens on real data, then notifications when an adviser decides or a team sends something in ([#2](https://github.com/ejluv143/Examinus-academy/issues/2)).
 - **Waiting on others:** answers from the school IT office ([#9](https://github.com/ejluv143/Examinus-academy/issues/9)) and the official evaluation forms ([#8](https://github.com/ejluv143/Examinus-academy/issues/8)).
 - **Deployment:** a Render blueprint exists (`render.yaml`, `docs/deploy-render.md`), but it is not confirmed live yet (the deploy log from 28 Nov ended in a health-check timeout).

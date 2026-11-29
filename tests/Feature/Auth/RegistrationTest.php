@@ -7,7 +7,7 @@ use App\Models\User;
 use Livewire\Volt\Volt;
 
 test('registration screen can be rendered', function () {
-    $this->get('/register')
+    $this->get('/register?role=student')
         ->assertOk()
         ->assertSeeVolt('pages.auth.register')
         ->assertSee('School email')
@@ -20,8 +20,8 @@ function register(array $overrides = [])
         'name' => 'Test Student',
         'student_no' => '2026-12345',
         'email' => 'test.student@sic.edu.ph',
-        'password' => 'password',
-        'password_confirmation' => 'password',
+        'password' => 'a-strong-passphrase-42',
+        'password_confirmation' => 'a-strong-passphrase-42',
     ], $overrides);
 
     $component = Volt::test('pages.auth.register');
@@ -76,4 +76,43 @@ test('registration cannot create a staff account', function () {
     register();
 
     expect(User::where('email', 'test.student@sic.edu.ph')->first()->role)->toBe(UserRole::Student);
+});
+
+test('the form offers student and teacher / adviser', function () {
+    $this->get('/register?role=student')->assertSee('Teacher / Adviser')->assertSee('Student');
+});
+
+test('a teacher or adviser registers without a student number and is signed in as faculty', function () {
+    $component = register(['type' => 'adviser', 'student_no' => '', 'name' => 'Prof Adviser', 'email' => 'prof@sic.edu.ph']);
+
+    $component->assertHasNoErrors()->assertRedirect(route('dashboard', absolute: false));
+    $this->assertAuthenticated();
+
+    $user = User::where('email', 'prof@sic.edu.ph')->first();
+    expect($user->role)->toBe(UserRole::Faculty)->and($user->student_no)->toBeNull()->and($user->hasVerifiedEmail())->toBeFalse();
+});
+
+test('an adviser registration still needs a school email and a student cannot skip the student number', function () {
+    register(['type' => 'adviser', 'student_no' => '', 'email' => 'prof@gmail.com'])->assertHasErrors('email');
+    register(['type' => 'student', 'student_no' => ''])->assertHasErrors('student_no');
+    register(['type' => 'coordinator'])->assertHasErrors('type');
+    expect(User::count())->toBe(0);
+});
+
+test('the chosen role is in the address', function () {
+    $this->get('/register')->assertRedirect('/register?role=student');
+    $this->get('/register?role=nonsense')->assertRedirect('/register?role=student');
+    $this->get('/register?role=student')->assertOk()->assertSee('Student number');
+    $this->get('/register?role=adviser')->assertOk()->assertSee('Verify your email, then you can review')->assertDontSee('Student number');
+});
+
+test('the password field shows a strength meter and the rules', function () {
+    $this->get('/register?role=student')
+        ->assertSee('Password strength')->assertSee('At least 12 characters')->assertSee('A letter')->assertSee('A number')
+        ->assertSee('A special character')->assertSee('Upper and lower case');
+    $this->get('/register?role=adviser')->assertSee('Password strength');
+});
+
+test('the confirm field shows whether the passwords match', function () {
+    $this->get('/register?role=student')->assertSee('Passwords match')->assertSee('Passwords do not match');
 });

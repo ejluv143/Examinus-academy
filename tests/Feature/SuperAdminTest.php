@@ -1,0 +1,236 @@
+<?php
+
+use App\Enums\Permission;
+use App\Enums\UserRole;
+use App\Models\Event;
+use App\Models\Term;
+use App\Models\User;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rules\Password;
+use Livewire\Volt\Volt;
+
+beforeEach(function () {
+    openTerm();
+    $this->boss = User::factory()->superAdmin()->create(['name' => 'Sue Per']);
+});
+
+test('a super admin lands on the super admin dashboard', function () {
+    $this->actingAs($this->boss)->get('/dashboard')->assertRedirect(route('super-admin.dashboard'));
+    $this->actingAs($this->boss)->get('/super-admin')->assertOk()->assertSee('System')->assertSee('Accounts by role')->assertSee('Audit log');
+});
+
+test('only a super admin can open the super admin pages', function () {
+    foreach (['admin', 'coordinator', 'faculty', 'student'] as $role) {
+        $user = User::factory()->{$role}()->create();
+        foreach (['/super-admin', '/super-admin/users', '/super-admin/audit-log'] as $url) {
+            $this->actingAs($user)->get($url)->assertForbidden();
+        }
+    }
+    auth()->logout();
+    $this->get('/super-admin')->assertRedirect('/login');
+});
+
+test('a super admin has accounts, the audit log and reports, not the capstone work screens', function () {
+    $this->actingAs($this->boss)->get('/reports')->assertOk();
+    $this->actingAs($this->boss)->get('/settings')->assertOk();
+    foreach (['/advisers', '/panel-assignments', '/approvals', '/evaluation-criteria', '/projects', '/document-reviews', '/defense-schedules', '/evaluations', '/diagrams', '/consultations', '/student'] as $url) {
+        $this->actingAs($this->boss)->get($url)->assertForbidden();
+    }
+    $this->actingAs($this->boss)->get('/super-admin')->assertDontSee('Assign Advisers')->assertDontSee('Panel Assignments')->assertDontSee('Approvals')->assertSee('Accounts')->assertSee('Audit Log');
+});
+
+test('a super admin creates a staff account that can sign in', function () {
+    $this->actingAs($this->boss)->post('/super-admin/users', ['name' => 'New Admin', 'email' => 'New@School.test', 'role' => 'admin', 'password' => 'a-long-passphrase-1'])->assertRedirect();
+
+    $user = User::where('email', 'new@school.test')->first();
+    expect($user->role)->toBe(UserRole::Admin)->and($user->hasVerifiedEmail())->toBeTrue();
+    expect(Event::where('type', 'user.created')->where('actor_id', $this->boss->id)->exists())->toBeTrue();
+});
+
+test('students cannot be created here and weak passwords are refused', function () {
+    $this->actingAs($this->boss)->post('/super-admin/users', ['name' => 'S', 'email' => 's@school.test', 'role' => 'student', 'password' => 'a-long-passphrase-1'])->assertSessionHasErrors('role');
+    $this->actingAs($this->boss)->post('/super-admin/users', ['name' => 'S', 'email' => 's@school.test', 'role' => 'admin', 'password' => 'short'])->assertSessionHasErrors('password');
+    expect(User::where('email', 's@school.test')->exists())->toBeFalse();
+});
+
+test('roles change and are audited, but never your own', function () {
+    $user = User::factory()->faculty()->create();
+
+    $this->actingAs($this->boss)->put("/super-admin/users/{$user->id}", ['role' => 'coordinator'])->assertSessionHas('status');
+    expect($user->fresh()->role)->toBe(UserRole::Coordinator);
+    expect(Event::where('type', 'user.role_changed')->first()->after)->toBe(['role' => 'coordinator']);
+
+    $this->actingAs($this->boss)->put("/super-admin/users/{$this->boss->id}", ['role' => 'admin'])->assertSessionHasErrors('role');
+    expect($this->boss->fresh()->role)->toBe(UserRole::SuperAdmin);
+});
+
+test('a deactivated account cannot sign in and is signed out on its next request', function () {
+    $user = User::factory()->coordinator()->create(['email' => 'off@school.test']);
+
+    $this->actingAs($this->boss)->post("/super-admin/users/{$user->id}/toggle")->assertSessionHas('status');
+    expect($user->fresh()->isActive())->toBeFalse();
+
+    Volt::test('pages.auth.login')->set('form.email', 'off@school.test')->set('form.password', 'password')->call('login')->assertHasErrors('form.email');
+    $this->assertGuest();
+
+    $this->actingAs($user->fresh())->get('/dashboard')->assertRedirect(route('login'));
+    $this->assertGuest();
+
+    $this->actingAs($this->boss)->post("/super-admin/users/{$user->id}/toggle");
+    expect($user->fresh()->isActive())->toBeTrue();
+    expect(Event::whereIn('type', ['user.deactivated', 'user.reactivated'])->count())->toBe(2);
+});
+
+test('you cannot deactivate yourself', function () {
+    $this->actingAs($this->boss)->post("/super-admin/users/{$this->boss->id}/toggle")->assertSessionHasErrors('state');
+    expect($this->boss->fresh()->isActive())->toBeTrue();
+});
+
+test('a password reset works and is audited', function () {
+    $user = User::factory()->faculty()->create();
+
+    $this->actingAs($this->boss)->put("/super-admin/users/{$user->id}/password", ['password' => 'brand-new-passphrase-7'])->assertSessionHas('status');
+    expect(Hash::check('brand-new-passphrase-7', $user->fresh()->password))->toBeTrue();
+    expect(Event::where('type', 'user.password_reset')->exists())->toBeTrue();
+});
+
+test('the account list can be searched and filtered', function () {
+    User::factory()->faculty()->create(['name' => 'Findable Prof']);
+    User::factory()->student()->create(['name' => 'Other Student']);
+
+    $this->actingAs($this->boss)->get('/super-admin/users?q=Findable')->assertSee('Findable Prof')->assertDontSee('Other Student');
+    $this->actingAs($this->boss)->get('/super-admin/users?role=student')->assertSee('Other Student')->assertDontSee('Findable Prof');
+});
+
+test('the audit log lists events and filters by area', function () {
+    $user = User::factory()->faculty()->create();
+    Event::record('user.created', $user, $this->boss);
+    Event::record('team.created', $user, $this->boss);
+
+    $this->actingAs($this->boss)->get('/super-admin/audit-log')->assertOk()->assertSee('created an account')->assertSee('created the team');
+    $this->actingAs($this->boss)->get('/super-admin/audit-log?type=user')->assertSee('created an account')->assertDontSee('created the team');
+});
+
+test('the command can create a super admin', function () {
+    $this->artisan('academy:user', ['email' => 'root@school.test', 'name' => 'Root', 'role' => 'super_admin', '--password' => 'a-long-passphrase-1'])->assertSuccessful();
+
+    expect(User::where('email', 'root@school.test')->first()->role)->toBe(UserRole::SuperAdmin);
+});
+
+test('a super admin adds a coordinator who then sees the coordinator dashboard', function () {
+    $this->actingAs($this->boss)->get('/super-admin/users')->assertSee('Add coordinator');
+    $this->actingAs($this->boss)->post('/super-admin/users', ['name' => 'Cora Ordinator', 'email' => 'cora@school.test', 'role' => 'coordinator', 'password' => 'a-long-passphrase-1'])->assertSessionHas('status');
+
+    $coordinator = User::where('email', 'cora@school.test')->first();
+    expect($coordinator->role)->toBe(UserRole::Coordinator);
+    $this->actingAs($coordinator)->get('/dashboard')->assertOk()->assertSee('Capstone Coordinator Dashboard');
+    $this->actingAs($coordinator)->get('/super-admin')->assertForbidden();
+});
+
+test('system health shows the database, queue, storage and environment', function () {
+    $this->actingAs($this->boss)->get('/super-admin/system')->assertOk()
+        ->assertSee('Connected')->assertSee('Pending migrations')->assertSee('Failed jobs')->assertSee('Uploaded files')->assertSee('Laravel')->assertSee('users');
+    $this->actingAs($this->boss)->get('/super-admin')->assertSee('System healthy')->assertDontSee('System needs attention');
+    $this->actingAs(User::factory()->admin()->create())->get('/super-admin/system')->assertForbidden();
+});
+
+test('a failed job is flagged on the dashboard', function () {
+    DB::table('failed_jobs')->insert(['uuid' => (string) Str::uuid(), 'connection' => 'database', 'queue' => 'default', 'payload' => '{}', 'exception' => 'x', 'failed_at' => now()]);
+
+    $this->actingAs($this->boss)->get('/super-admin')->assertSee('System needs attention');
+    $this->actingAs($this->boss)->get('/super-admin/system')->assertSee('1 failed');
+});
+
+test('a super admin opens a term and makes it current', function () {
+    $old = Term::current();
+
+    $this->actingAs($this->boss)->post('/super-admin/terms', ['school_year' => '2031-2032', 'semester' => 1, 'make_current' => 1])->assertSessionHas('status');
+
+    $term = Term::where('school_year', '2031-2032')->first();
+    expect($term->is_current)->toBeTrue()->and($old->fresh()->is_current)->toBeFalse()->and($term->label)->toBe('AY 2031–2032 • Term 1');
+
+    $this->actingAs($this->boss)->post("/super-admin/terms/{$old->id}/current");
+    expect($old->fresh()->is_current)->toBeTrue()->and($term->fresh()->is_current)->toBeFalse();
+    expect(Event::where('type', 'term.made_current')->count())->toBe(2);
+});
+
+test('bad or duplicate terms are refused', function () {
+    $this->actingAs($this->boss)->post('/super-admin/terms', ['school_year' => '2031-2035', 'semester' => 1])->assertSessionHasErrors('school_year');
+    $this->actingAs($this->boss)->post('/super-admin/terms', ['school_year' => '2031', 'semester' => 1])->assertSessionHasErrors('school_year');
+    $this->actingAs($this->boss)->post('/super-admin/terms', ['school_year' => '2031-2032', 'semester' => 1]);
+    $this->actingAs($this->boss)->post('/super-admin/terms', ['school_year' => '2031-2032', 'semester' => 1])->assertSessionHasErrors('semester');
+});
+
+test('the permissions page shows roles against permissions', function () {
+    $this->actingAs($this->boss)->get('/super-admin/permissions')->assertOk()->assertSee('Assign advisers')->assertSee('Coordinator')->assertSee('See every team');
+    $this->actingAs(User::factory()->admin()->create())->get('/super-admin/permissions')->assertForbidden();
+});
+
+test('defaults keep today\'s behaviour: coordinators and admins manage, faculty only read their screens', function () {
+    $faculty = User::factory()->faculty()->create();
+    $coordinator = User::factory()->coordinator()->create();
+
+    $this->actingAs($coordinator)->get('/advisers')->assertOk();
+    $this->actingAs($coordinator)->get('/reports')->assertOk();
+    $this->actingAs($faculty)->get('/advisers')->assertForbidden();
+    $this->actingAs($faculty)->get('/reports')->assertForbidden();
+    $this->actingAs($faculty)->get('/projects')->assertOk();
+    $this->actingAs(User::factory()->student()->create())->get('/projects')->assertForbidden();
+});
+
+test('removing a permission from a role blocks it at once, and the menu hides it', function () {
+    $coordinator = User::factory()->coordinator()->create();
+    $grants = collect(Permission::editableRoles())->mapWithKeys(fn ($r) => [$r->value => collect(Permission::defaultsFor($r))->map->value->all()])->all();
+    $grants['coordinator'] = array_values(array_diff($grants['coordinator'], ['advisers.assign']));
+
+    $this->actingAs($this->boss)->put('/super-admin/permissions', ['grants' => $grants])->assertSessionHas('status', '1 permission changed.');
+
+    $this->actingAs($coordinator)->get('/advisers')->assertForbidden();
+    $this->actingAs($coordinator)->get('/dashboard')->assertDontSee('Assign Advisers');
+    $this->actingAs(User::factory()->admin()->create())->get('/advisers')->assertOk();
+    expect(Event::where('type', 'permissions.updated')->first()->after)->toBe(['coordinator.advisers.assign' => false]);
+});
+
+test('granting a permission to faculty opens it, and see-every-team widens what they see', function () {
+    $faculty = User::factory()->faculty()->create();
+    $team = teamWith(Term::current(), 3);
+    $grants = collect(Permission::editableRoles())->mapWithKeys(fn ($r) => [$r->value => collect(Permission::defaultsFor($r))->map->value->all()])->all();
+
+    $this->actingAs($faculty)->get('/reports')->assertForbidden();
+    expect($faculty->can('view', $team))->toBeFalse();
+
+    $grants['faculty'][] = 'reports.view';
+    $grants['faculty'][] = 'teams.view_all';
+    $this->actingAs($this->boss)->put('/super-admin/permissions', ['grants' => $grants]);
+
+    $this->actingAs($faculty)->get('/reports')->assertOk();
+    expect($faculty->can('view', $team))->toBeTrue();
+});
+
+test('reset puts every role back to the defaults', function () {
+    $coordinator = User::factory()->coordinator()->create();
+    $this->actingAs($this->boss)->put('/super-admin/permissions', ['grants' => ['coordinator' => ['projects.view'], 'faculty' => [], 'admin' => []]]);
+    $this->actingAs($coordinator)->get('/reports')->assertForbidden();
+
+    $this->actingAs($this->boss)->post('/super-admin/permissions/reset');
+
+    $this->actingAs($coordinator)->get('/reports')->assertOk();
+    expect(DB::table('permission_overrides')->count())->toBe(0);
+});
+
+test('a super admin keeps only reports and cannot be edited out of it', function () {
+    $this->actingAs($this->boss)->put('/super-admin/permissions', ['grants' => ['coordinator' => [], 'faculty' => [], 'admin' => []]]);
+
+    $this->actingAs($this->boss)->get('/reports')->assertOk();
+    $this->actingAs($this->boss)->get('/super-admin/permissions')->assertOk();
+    $this->actingAs($this->boss)->get('/advisers')->assertForbidden();
+});
+
+test('the password rule needs 12 characters with letters and a number, and accepts a passphrase', function () {
+    $rule = fn (string $pw) => validator(['password' => $pw], ['password' => [Password::defaults()]])->passes();
+
+    expect($rule('short1'))->toBeFalse()
+        ->and($rule('onlylettersnonumber'))->toBeFalse()
+        ->and($rule('123456789012345'))->toBeFalse()
+        ->and($rule('a-long-passphrase-1'))->toBeTrue();
+});

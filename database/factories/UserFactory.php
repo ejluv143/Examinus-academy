@@ -52,4 +52,14 @@ class UserFactory extends Factory
     {
         return $this->state(fn () => ['role' => UserRole::Admin, 'student_no' => null]);
     }
+
+    public function superAdmin(): static
+    {
+        return $this->state(fn () => ['role' => UserRole::SuperAdmin, 'student_no' => null]);
+    }
+
+    public function deactivated(): static
+    {
+        return $this->state(fn () => ['deactivated_at' => now()]);
+    }
 }

@@ -8,11 +8,16 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Url;
 use Livewire\Volt\Component;
 
 new #[Layout('layouts.guest')] class extends Component
 {
     public string $name = '';
+    // The choice lives in the address: /register?role=student or /register?role=adviser.
+    #[Url(as: 'role', keep: true)]
+    public string $type = 'student';
+
     public string $student_no = '';
     public string $email = '';
     public string $password = '';
@@ -23,18 +28,25 @@ new #[Layout('layouts.guest')] class extends Component
      */
     public function register(): void
     {
+        $adviser = $this->type === 'adviser';
+
         $validated = $this->validate([
+            'type' => ['required', 'in:student,adviser'],
             'name' => ['required', 'string', 'max:255'],
-            'student_no' => ['required', 'string', 'regex:/^[A-Za-z0-9-]{5,30}$/', 'unique:'.User::class],
+            'student_no' => [$adviser ? 'nullable' : 'required', 'string', 'regex:/^[A-Za-z0-9-]{5,30}$/', 'unique:'.User::class],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:'.User::class, new SchoolEmail],
             'password' => ['required', 'string', 'confirmed', Rules\Password::defaults()],
         ]);
 
         $validated['password'] = Hash::make($validated['password']);
+        unset($validated['type']);
+        if ($adviser) {
+            $validated['student_no'] = null;
+        }
 
-        // Public registration only ever creates students. Staff accounts are made by a coordinator.
+        // Public registration creates students and teachers/advisers only. Coordinator and admin accounts are made by a super admin.
         $user = new User($validated);
-        $user->role = UserRole::Student;
+        $user->role = $adviser ? UserRole::Faculty : UserRole::Student;
         $user->save();
 
         event(new Registered($user));
@@ -46,22 +58,47 @@ new #[Layout('layouts.guest')] class extends Component
 }; ?>
 
 <div>
-    <div class="font-label-sm text-label-sm uppercase tracking-[0.14em] text-outline">New student</div>
-    <h1 class="mt-space-xs font-heading text-[28px] font-semibold leading-[1.2] tracking-tight text-on-surface">Create your <span class="text-primary">account</span></h1>
-    <p class="mt-space-xs font-body-md text-body-md text-secondary">Use your school email. You can make or join a team after you sign in.</p>
+    <h1 class="font-heading text-[32px] font-extrabold leading-[1.1] tracking-tight text-on-surface" style="font-family: 'Plus Jakarta Sans Variable', var(--font-heading)">Create your account</h1>
+    <p class="mt-space-xs font-body-md text-body-md text-secondary">Use your school email. {{ $type === 'adviser' ? 'Verify your email, then you can review your advised teams once a coordinator assigns them.' : 'You can make or join a team after you sign in.' }}</p>
 
     <form wire:submit="register" class="mt-space-lg space-y-space-md">
+        <fieldset>
+            <legend class="font-label-md text-label-md text-secondary">I am a</legend>
+            <div class="mt-1 grid grid-cols-2 gap-space-sm">
+                @foreach ([
+                    'student' => ['Student', 'badge', 'Form a team and write your capstone'],
+                    'adviser' => ['Teacher / Adviser', 'co_present', 'Guide teams and review their work'],
+                ] as $value => [$label, $icon, $hint])
+                    <label @class([
+                        'group relative flex cursor-pointer flex-col gap-1 rounded-xl p-space-sm ring-1 transition-all focus-within:ring-2 focus-within:ring-primary',
+                        'bg-primary-fixed/50 ring-2 ring-primary' => $type === $value,
+                        'bg-surface-container-low ring-outline-variant/60 hover:bg-surface-container' => $type !== $value,
+                    ])>
+                        <input type="radio" wire:model.live="type" name="type" value="{{ $value }}" class="sr-only">
+                        <span class="flex items-center justify-between">
+                            <span class="material-symbols-outlined text-[22px] {{ $type === $value ? 'text-primary' : 'text-secondary' }}">{{ $icon }}</span>
+                            @if ($type === $value)<span class="material-symbols-outlined text-[18px] text-primary" style="font-variation-settings: 'FILL' 1">check_circle</span>@endif
+                        </span>
+                        <span class="font-title-md text-[15px] font-semibold text-on-surface">{{ $label }}</span>
+                        <span class="font-body-sm text-body-sm text-secondary">{{ $hint }}</span>
+                    </label>
+                @endforeach
+            </div>
+        </fieldset>
+
         <div>
             <x-input-label for="name" :value="__('Name')" />
             <x-text-input wire:model="name" id="name" class="mt-1" type="text" name="name" required autofocus autocomplete="name" />
             <x-input-error :messages="$errors->get('name')" class="mt-1" />
         </div>
 
-        <div>
-            <x-input-label for="student_no" :value="__('Student number')" />
-            <x-text-input wire:model="student_no" id="student_no" class="mt-1" type="text" name="student_no" required autocomplete="off" />
-            <x-input-error :messages="$errors->get('student_no')" class="mt-1" />
-        </div>
+        @if ($type === 'student')
+            <div>
+                <x-input-label for="student_no" :value="__('Student number')" />
+                <x-text-input wire:model="student_no" id="student_no" class="mt-1" type="text" name="student_no" required autocomplete="off" />
+                <x-input-error :messages="$errors->get('student_no')" class="mt-1" />
+            </div>
+        @endif
 
         <div>
             <x-input-label for="email" :value="__('School email')" />
@@ -73,16 +110,21 @@ new #[Layout('layouts.guest')] class extends Component
         <div>
             <x-input-label for="password" :value="__('Password')" />
             <x-text-input wire:model="password" id="password" class="mt-1" type="password" name="password" required autocomplete="new-password" />
+            <x-password-strength for="password" />
             <x-input-error :messages="$errors->get('password')" class="mt-1" />
         </div>
 
         <div>
             <x-input-label for="password_confirmation" :value="__('Confirm password')" />
             <x-text-input wire:model="password_confirmation" id="password_confirmation" class="mt-1" type="password" name="password_confirmation" required autocomplete="new-password" />
+            <x-password-match for="password" confirm="password_confirmation" />
             <x-input-error :messages="$errors->get('password_confirmation')" class="mt-1" />
         </div>
 
-        <x-primary-button class="w-full">{{ __('Create account') }}</x-primary-button>
+        <x-primary-button class="w-full" wire:loading.attr="disabled" wire:target="register">
+            <span wire:loading.remove wire:target="register">{{ __('Create account') }}</span>
+            <span wire:loading wire:target="register">{{ __('Creating your account…') }}</span>
+        </x-primary-button>
     </form>
 
     <p class="mt-space-lg border-t border-outline-variant/40 pt-space-md font-body-md text-body-md text-secondary">
