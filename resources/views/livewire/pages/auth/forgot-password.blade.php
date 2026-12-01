@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\RateLimits;
 use Illuminate\Support\Facades\Password;
 use Livewire\Attributes\Layout;
 use Livewire\Volt\Component;
@@ -16,6 +17,9 @@ new #[Layout('layouts.guest')] class extends Component
         $this->validate([
             'email' => ['required', 'string', 'email'],
         ]);
+
+        RateLimits::hit('forgot-ip:'.request()->ip(), 15, 3600, 'email', 'reset requests');
+        RateLimits::hit('forgot-email:'.strtolower($this->email), 3, 3600, 'email', 'reset requests for this email');
 
         // We will send the password reset link to this user. Once we have attempted
         // to send the link, we will examine the response then see the message we

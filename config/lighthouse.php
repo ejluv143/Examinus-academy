@@ -56,6 +56,9 @@ return [
             // The app signs people in with the session cookie, so the web group (session + CSRF check) runs first.
             'web',
 
+            // A tighter limit for the data endpoint (chat included).
+            'throttle:graphql',
+
             // Logs in a user if they are authenticated. In contrast to Laravel's 'auth'
             // middleware, this delegates auth and permission checks to the field level.
             AttemptAuthentication::class,

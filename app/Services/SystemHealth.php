@@ -22,12 +22,26 @@ class SystemHealth
 
     private function database(): array
     {
+        // Five quick round trips: the average and the slowest show whether the database is keeping up.
+        $times = [];
         try {
-            $start = hrtime(true);
-            DB::select('select 1');
-            $ms = round((hrtime(true) - $start) / 1e6, 1);
+            foreach (range(1, 5) as $i) {
+                $start = hrtime(true);
+                DB::select('select 1');
+                $times[] = (hrtime(true) - $start) / 1e6;
+            }
         } catch (Throwable $e) {
             return ['ok' => false, 'error' => 'Cannot reach the database.'];
+        }
+        $ms = round(array_sum($times) / count($times), 1);
+        $slowest = round(max($times), 1);
+
+        $connections = null;
+        try {
+            $row = DB::selectOne("show status like 'Threads_connected'");
+            $connections = $row ? (int) ($row->Value ?? $row->value ?? 0) : null;
+        } catch (Throwable) {
+            // Not every server or plan lets a user read this.
         }
 
         $driver = DB::getDriverName();
@@ -59,7 +73,16 @@ class SystemHealth
             $pending = null;
         }
 
-        return ['ok' => true, 'driver' => $driver, 'name' => $name, 'version' => $version, 'latency_ms' => $ms, 'size_mb' => $sizeMb, 'tables' => $tables, 'pending_migrations' => $pending];
+        $quotaMb = (int) config('academy.database.storage_quota_mb');
+        $usedPct = ($sizeMb !== null && $quotaMb > 0) ? min(100, round($sizeMb / $quotaMb * 100, 1)) : null;
+
+        return [
+            'ok' => true, 'driver' => $driver, 'name' => $name, 'version' => $version,
+            'latency_ms' => $ms, 'slowest_ms' => $slowest, 'connections' => $connections,
+            'size_mb' => $sizeMb, 'quota_mb' => $quotaMb, 'used_pct' => $usedPct,
+            'ru_quota' => (int) config('academy.database.request_units_quota'), 'console_url' => config('academy.database.console_url'),
+            'tables' => $tables, 'pending_migrations' => $pending,
+        ];
     }
 
     private function queue(): array

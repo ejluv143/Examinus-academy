@@ -7,10 +7,12 @@ use App\Http\Controllers\Controller;
 use App\Models\Event;
 use App\Models\User;
 use App\Notifications\StaffInvitation;
+use App\Support\RateLimits;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -43,6 +45,12 @@ class UserController extends Controller
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')],
             'role' => ['required', Rule::enum(UserRole::class)->except([UserRole::Student])],
         ]);
+
+        // Each invitation sends an email, so a runaway script cannot create accounts and mail without end.
+        if (RateLimiter::tooManyAttempts('staff-create:'.$request->user()->id, 30)) {
+            return back()->withErrors(['email' => 'Too many accounts created. Try again in '.RateLimits::human(RateLimiter::availableIn('staff-create:'.$request->user()->id)).'.']);
+        }
+        RateLimiter::hit('staff-create:'.$request->user()->id, 3600);
 
         // No password is chosen here. The account starts with an unusable one and the person sets their own
         // from the invitation email; that link ends at the sign-in page.

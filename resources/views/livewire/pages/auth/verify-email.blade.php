@@ -1,6 +1,7 @@
 <?php
 
 use App\Livewire\Actions\Logout;
+use App\Support\RateLimits;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
 use Livewire\Attributes\Layout;
@@ -18,6 +19,10 @@ new #[Layout('layouts.guest')] class extends Component
 
             return;
         }
+
+        // One email a minute and six an hour per person: protects the mail quota and the inbox.
+        RateLimits::hit('verify-resend-min:'.Auth::id(), 1, 60, 'resend', 'requests');
+        RateLimits::hit('verify-resend-hour:'.Auth::id(), 6, 3600, 'resend', 'requests');
 
         Auth::user()->sendEmailVerificationNotification();
 
@@ -39,6 +44,8 @@ new #[Layout('layouts.guest')] class extends Component
     <div class="mb-4 text-sm text-gray-600">
         {{ __('Thanks for signing up! Before getting started, could you verify your email address by clicking on the link we just emailed to you? If you didn\'t receive the email, we will gladly send you another.') }}
     </div>
+
+    @error('resend')<div class="mb-4 font-medium text-sm text-red-600">{{ $message }}</div>@enderror
 
     @if (session('status') == 'verification-link-sent')
         <div class="mb-4 font-medium text-sm text-green-600">

@@ -267,3 +267,8 @@ test('creating a staff account emails an invitation that sets the password and e
 test('the add-staff form has no password field', function () {
     $this->actingAs($this->boss)->get('/super-admin/users')->assertOk()->assertSee('set their own password')->assertDontSee('name="password" required autocomplete="new-password" class="rounded-lg border-0 bg-surface');
 });
+
+test('system health shows database usage', function () {
+    $this->actingAs($this->boss)->get('/super-admin/system')->assertOk()
+        ->assertSee('Database usage')->assertSee('Response time')->assertSee('Connections now')->assertSee('Storage used')->assertSee('Request Units');
+});

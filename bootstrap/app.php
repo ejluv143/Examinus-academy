@@ -22,6 +22,9 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->appendToGroup('web', EnsureAccountIsActive::class);
 
+        // A per-person (or per-address) baseline on every page and Livewire call; see App\Support\RateLimits.
+        $middleware->appendToGroup('web', 'throttle:web');
+
         // Behind a host's load balancer (Render, Laravel Cloud...) the request arrives as http. Set TRUSTED_PROXIES=* there
         // so Laravel reads X-Forwarded-Proto and builds https links; leave it unset on a plain server.
         if ($proxies = env('TRUSTED_PROXIES')) {
