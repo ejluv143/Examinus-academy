@@ -10,7 +10,7 @@ COPY . .
 RUN npm run build
 
 # 2) The app: Apache + PHP 8.3, code, production packages and the built assets.
-FROM php:8.6-apache
+FROM php:8.3-apache
 RUN apt-get update && apt-get install -y --no-install-recommends \
         git unzip curl libzip-dev libicu-dev libpng-dev libjpeg-dev libfreetype6-dev libonig-dev \
     && docker-php-ext-configure gd --with-freetype --with-jpeg \
