@@ -32,7 +32,7 @@
         "@mantine/core": "^9.8.2",
         "@mantine/hooks": "^9.8.2",
         "@xyflow/react": "^13.0.3",
-        "mermaid": "^12.3.0",
+        "mermaid": "^12.4.0",
         "react": "^19.3.1",
         "react-dom": "^19.3.1"
     }
