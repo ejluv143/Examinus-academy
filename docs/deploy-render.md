@@ -4,7 +4,7 @@ Render runs the app from `Dockerfile.render`. It needs a MySQL 8 database from s
 
 ## What you need first
 1. **A MySQL 8 database.** Free option: TiDB Cloud Serverless (MySQL compatible, needs TLS, already set by `MYSQL_ATTR_SSL_CA`). Aiven also has a small free MySQL. Create a database and note host, port, name, user and password.
-2. **An email service** for the verification and password reset emails (Brevo, Resend or Mailgun SMTP). Without it, those emails go nowhere.
+2. **An email service.** Render blocks outgoing SMTP (port 587), so production sends mail through **Resend**'s HTTPS API. Create a Resend API key. Without it, verification and password reset emails fail.
 3. **An `APP_KEY`.** On your machine: `docker compose exec app php artisan key:generate --show`. Keep it safe. Changing it later logs everyone out and makes every saved AI key unreadable.
 
 ### Using Aiven for the database
@@ -20,7 +20,9 @@ Aiven's free MySQL plan works with this app (it is MySQL 8, and every table has 
 ## Deploy
 1. Push the branch to GitHub.
 2. In Render: **New → Blueprint**, pick the repository. Render reads `render.yaml`.
-3. Fill in the values it asks for: `APP_KEY`, `APP_URL`, the `DB_*` values and the `MAIL_*` values.
+3. Fill in the values it asks for: `APP_KEY`, `APP_URL`, the `DB_*` values, `RESEND_API_KEY`, `MAIL_FROM_ADDRESS` and `MAIL_FROM_NAME`. `MAIL_MAILER` is already `resend` in `render.yaml`.
+
+   **Mail sender:** until a domain is verified in Resend, mail only comes from `onboarding@resend.dev` and only reaches the Resend account owner's email. Verify your school domain in Resend (Domains) before real use, then set `MAIL_FROM_ADDRESS` to an address on it.
 4. Deploy. The first start runs the migrations. Watch the logs for `Missing environment variable: ...`; the start stops with that message when something is not set.
 5. Open the site. `/up` is the health check.
 

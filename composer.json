@@ -15,6 +15,7 @@
         "livewire/volt": "^1.7.0",
         "nuwave/lighthouse": "^6.74",
         "phpoffice/phpword": "^1.4",
+        "resend/resend-php": "^1.19",
         "smalot/pdfparser": "^2.13"
     },
     "require-dev": {
