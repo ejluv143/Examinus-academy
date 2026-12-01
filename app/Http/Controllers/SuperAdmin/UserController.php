@@ -6,12 +6,16 @@ use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Models\Event;
 use App\Models\User;
+use App\Notifications\StaffInvitation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
+use Throwable;
 
 /** Accounts: find, create, change role, deactivate and reset passwords. Every change is written to the audit log. */
 class UserController extends Controller
@@ -38,17 +42,26 @@ class UserController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')],
             'role' => ['required', Rule::enum(UserRole::class)->except([UserRole::Student])],
-            'password' => ['required', Password::defaults()],
         ]);
 
-        $user = new User(['name' => $data['name'], 'email' => strtolower($data['email']), 'password' => $data['password']]);
+        // No password is chosen here. The account starts with an unusable one and the person sets their own
+        // from the invitation email; that link ends at the sign-in page.
+        $user = new User(['name' => $data['name'], 'email' => strtolower($data['email']), 'password' => Hash::make(Str::random(64))]);
         $user->role = UserRole::from($data['role']);   // not fillable on purpose
-        $user->email_verified_at = now();               // created by a super admin, so there is no email to confirm
+        $user->email_verified_at = now();               // created by a super admin; opening the invitation proves the mailbox
         $user->save();
 
         Event::record('user.created', $user, $request->user(), null, ['role' => $user->role->value, 'email' => $user->email]);
 
-        return back()->with('status', 'Created '.$user->role->label().' account for '.$user->email.'.');
+        try {
+            $user->notify(new StaffInvitation(\Illuminate\Support\Facades\Password::broker()->createToken($user), $user->role->label(), $request->user()->name));
+        } catch (Throwable $e) {
+            report($e);
+
+            return back()->with('status', 'Created '.$user->role->label().' account for '.$user->email.', but the invitation email could not be sent. Ask them to use "Forgot password" on the sign-in page.');
+        }
+
+        return back()->with('status', 'Created '.$user->role->label().' account for '.$user->email.'. An email was sent so they can set their password.');
     }
 
     public function update(Request $request, User $user): RedirectResponse
