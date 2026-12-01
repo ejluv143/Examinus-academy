@@ -5,6 +5,9 @@ use App\Enums\UserRole;
 use App\Models\Event;
 use App\Models\Term;
 use App\Models\User;
+use App\Notifications\StaffInvitation;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Livewire\Volt\Volt;
@@ -39,17 +42,17 @@ test('a super admin has accounts, the audit log and reports, not the capstone wo
     $this->actingAs($this->boss)->get('/super-admin')->assertDontSee('Assign Advisers')->assertDontSee('Panel Assignments')->assertDontSee('Approvals')->assertSee('Accounts')->assertSee('Audit Log');
 });
 
-test('a super admin creates a staff account that can sign in', function () {
-    $this->actingAs($this->boss)->post('/super-admin/users', ['name' => 'New Admin', 'email' => 'New@School.test', 'role' => 'admin', 'password' => 'a-long-passphrase-1'])->assertRedirect();
+test('a super admin creates a staff account without choosing a password', function () {
+    Notification::fake();
+    $this->actingAs($this->boss)->post('/super-admin/users', ['name' => 'New Admin', 'email' => 'New@School.test', 'role' => 'admin'])->assertRedirect();
 
     $user = User::where('email', 'new@school.test')->first();
     expect($user->role)->toBe(UserRole::Admin)->and($user->hasVerifiedEmail())->toBeTrue();
     expect(Event::where('type', 'user.created')->where('actor_id', $this->boss->id)->exists())->toBeTrue();
 });
 
-test('students cannot be created here and weak passwords are refused', function () {
-    $this->actingAs($this->boss)->post('/super-admin/users', ['name' => 'S', 'email' => 's@school.test', 'role' => 'student', 'password' => 'a-long-passphrase-1'])->assertSessionHasErrors('role');
-    $this->actingAs($this->boss)->post('/super-admin/users', ['name' => 'S', 'email' => 's@school.test', 'role' => 'admin', 'password' => 'short'])->assertSessionHasErrors('password');
+test('students cannot be created here', function () {
+    $this->actingAs($this->boss)->post('/super-admin/users', ['name' => 'S', 'email' => 's@school.test', 'role' => 'student'])->assertSessionHasErrors('role');
     expect(User::where('email', 's@school.test')->exists())->toBeFalse();
 });
 
@@ -119,7 +122,7 @@ test('the command can create a super admin', function () {
 
 test('a super admin adds a coordinator who then sees the coordinator dashboard', function () {
     $this->actingAs($this->boss)->get('/super-admin/users')->assertSee('Add coordinator');
-    $this->actingAs($this->boss)->post('/super-admin/users', ['name' => 'Cora Ordinator', 'email' => 'cora@school.test', 'role' => 'coordinator', 'password' => 'a-long-passphrase-1'])->assertSessionHas('status');
+    $this->actingAs($this->boss)->post('/super-admin/users', ['name' => 'Cora Ordinator', 'email' => 'cora@school.test', 'role' => 'coordinator'])->assertSessionHas('status');
 
     $coordinator = User::where('email', 'cora@school.test')->first();
     expect($coordinator->role)->toBe(UserRole::Coordinator);
@@ -233,4 +236,34 @@ test('the password rule needs 12 characters with letters and a number, and accep
         ->and($rule('onlylettersnonumber'))->toBeFalse()
         ->and($rule('123456789012345'))->toBeFalse()
         ->and($rule('a-long-passphrase-1'))->toBeTrue();
+});
+
+test('creating a staff account emails an invitation that sets the password and ends at the sign-in page', function () {
+    Notification::fake();
+
+    $this->actingAs($this->boss)->post('/super-admin/users', ['name' => 'Ana Staff', 'email' => 'ana@school.test', 'role' => 'coordinator'])
+        ->assertSessionHas('status');
+
+    $user = User::where('email', 'ana@school.test')->first();
+    Notification::assertSentTo($user, StaffInvitation::class, function ($n) use ($user) {
+        $mail = $n->toMail($user)->render();
+        $this->token = $n->token;
+
+        return str_contains($mail, '/reset-password/'.$n->token) && str_contains($mail, 'Set your password') && str_contains($mail, 'Coordinator');
+    });
+
+    // The invited person opens the link, sets a password and lands on the sign-in page.
+    Volt::test('pages.auth.reset-password', ['token' => $this->token])
+        ->set('email', 'ana@school.test')
+        ->set('password', 'my-own-long-passphrase-9')
+        ->set('password_confirmation', 'my-own-long-passphrase-9')
+        ->call('resetPassword')
+        ->assertHasNoErrors()
+        ->assertRedirect(route('login'));
+
+    expect(Hash::check('my-own-long-passphrase-9', $user->fresh()->password))->toBeTrue();
+});
+
+test('the add-staff form has no password field', function () {
+    $this->actingAs($this->boss)->get('/super-admin/users')->assertOk()->assertSee('set their own password')->assertDontSee('name="password" required autocomplete="new-password" class="rounded-lg border-0 bg-surface');
 });

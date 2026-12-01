@@ -28,7 +28,7 @@ test('email can be verified', function () {
 
     Event::assertDispatched(Verified::class);
     expect($user->fresh()->hasVerifiedEmail())->toBeTrue();
-    $response->assertRedirect(route('dashboard', absolute: false).'?verified=1');
+    $response->assertRedirect(route('verification.done', absolute: false));
 });
 
 test('email is not verified with invalid hash', function () {
@@ -43,4 +43,17 @@ test('email is not verified with invalid hash', function () {
     $this->actingAs($user)->get($verificationUrl);
 
     expect($user->fresh()->hasVerifiedEmail())->toBeFalse();
+});
+
+test('the confirmation page after verifying offers to sign in, and signs the person out when they continue', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)->get('/email-verified')->assertOk()->assertSee('Email verified')->assertSee('Continue to sign in');
+
+    $this->actingAs($user)->post('/logout')->assertRedirect('/');
+    $this->assertGuest();
+});
+
+test('the confirmation page is only for signed-in people', function () {
+    $this->get('/email-verified')->assertRedirect('/login');
 });

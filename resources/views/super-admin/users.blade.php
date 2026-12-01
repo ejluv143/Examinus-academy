@@ -26,7 +26,7 @@
                     @foreach ($roles as $r)@continue ($r === \App\Enums\UserRole::Student)<option value="{{ $r->value }}">{{ $r->label() }}</option>@endforeach
                 </select>
             </label>
-            <label class="flex flex-col gap-1 font-label-md text-label-md text-secondary">Password<input type="password" name="password" required autocomplete="new-password" class="rounded-lg border-0 bg-surface px-space-sm py-space-xs font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"></label>
+            <p class="font-body-md text-body-md text-secondary md:self-end">They get an email to set their own password, then sign in.</p>
             <div class="md:col-span-4"><button class="rounded-full bg-primary px-space-md py-1.5 font-label-md text-label-md font-semibold text-on-primary">Create account</button></div>
         </form>
 
