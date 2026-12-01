@@ -105,9 +105,12 @@ function wordDoc(User $user): StudentDocument
     return StudentDocument::create(['user_id' => $user->id, 'title' => 'Word doc', 'kind' => 'word', 'content' => '']);
 }
 
+/** Built once: a .docx carries the time it was made, so two builds a second apart are not the same bytes. */
 function docxBytes(): string
 {
-    return app(DocumentRenderer::class)->docx('T', "# Saved from WordCraft\n\nBody.");
+    static $bytes = null;
+
+    return $bytes ??= app(DocumentRenderer::class)->docx('T', "# Saved from WordCraft\n\nBody.");
 }
 
 test('a word document opens the WordCraft page and starts from a blank .docx', function () {
