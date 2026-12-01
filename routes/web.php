@@ -13,6 +13,8 @@ use App\Http\Controllers\DefenseScheduleController;
 use App\Http\Controllers\DiagramBrowserController;
 use App\Http\Controllers\DocumentReviewController;
 use App\Http\Controllers\EvaluationController;
+use App\Http\Controllers\InstrumentReviewController;
+use App\Http\Controllers\InstrumentReviewPageController;
 use App\Http\Controllers\ModeController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ProfilePhotoController;
@@ -21,6 +23,7 @@ use App\Http\Controllers\Student\ConsultationController as StudentConsultationCo
 use App\Http\Controllers\Student\DashboardController as StudentDashboardController;
 use App\Http\Controllers\Student\DiagramController;
 use App\Http\Controllers\Student\DocumentController as StudentDocumentController;
+use App\Http\Controllers\Student\InstrumentController;
 use App\Http\Controllers\Student\JournalController;
 use App\Http\Controllers\Student\ProjectController;
 use App\Http\Controllers\Student\SubmissionController;
@@ -74,6 +77,14 @@ Route::middleware(['auth', 'verified', 'role:student'])->prefix('student')->name
     Route::put('documents/{document}/file', [StudentDocumentController::class, 'store'])->middleware('throttle:uploads')->name('documents.store');
     Route::get('documents/{document}/download/{format}', [StudentDocumentController::class, 'download'])->whereIn('format', ['pdf', 'docx'])->name('documents.download');
 
+    Route::get('instruments', [InstrumentController::class, 'index'])->name('instruments.index');
+    Route::post('instruments', [InstrumentController::class, 'store'])->name('instruments.store');
+    Route::post('instruments/upload', [InstrumentController::class, 'upload'])->middleware('throttle:uploads')->name('instruments.upload');
+    Route::get('instruments/{instrument}/edit', [InstrumentController::class, 'edit'])->name('instruments.edit');
+    Route::put('instruments/{instrument}', [InstrumentController::class, 'update'])->name('instruments.update');
+    Route::post('instruments/{instrument}/share', [InstrumentController::class, 'share'])->name('instruments.share');
+    Route::delete('instruments/{instrument}', [InstrumentController::class, 'destroy'])->name('instruments.destroy');
+
     Route::get('submissions', [SubmissionController::class, 'index'])->name('submissions.index');
     Route::get('submissions/files/{version}', [SubmissionController::class, 'download'])->name('submissions.download');
 });
@@ -83,6 +94,20 @@ Route::middleware(['auth', 'verified', 'permission:projects.view'])->prefix('pro
     Route::get('files/{version}', [ProjectRegistryController::class, 'download'])->name('download');
     Route::get('{team}', [ProjectRegistryController::class, 'show'])->name('show');
     Route::post('{team}/decision', [ProjectRegistryController::class, 'decide'])->middleware('role:faculty')->name('decide');
+});
+
+// The adviser tests and scores the forms their teams share.
+Route::middleware(['auth', 'verified', 'role:faculty'])->prefix('instrument-reviews')->name('instrument-reviews.')->group(function () {
+    Route::get('/', [InstrumentReviewController::class, 'index'])->name('index');
+    Route::get('{instrument}', [InstrumentReviewController::class, 'show'])->name('show');
+    Route::put('{instrument}', [InstrumentReviewController::class, 'update'])->name('update');
+});
+
+// A team's forms: read and print by the team, its adviser, the panel and coordinators (the policy decides).
+Route::middleware(['auth', 'verified'])->group(function () {
+    Route::get('instruments/{instrument}/print', [InstrumentController::class, 'print'])->name('instruments.print');
+    Route::get('instruments/{instrument}/file', [InstrumentController::class, 'file'])->name('instruments.file');
+    Route::get('instruments/{instrument}/review', [InstrumentReviewPageController::class, 'show'])->name('instruments.review');
 });
 
 Route::get('diagrams', DiagramBrowserController::class.'@index')

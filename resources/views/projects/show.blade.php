@@ -24,6 +24,7 @@
             <span class="inline-flex items-center gap-2 self-start rounded-full px-3 py-1 font-label-md text-label-md font-semibold ring-1 ring-outline-variant/60 lg:self-end"><span class="h-2 w-2 rounded-full {{ $dots[$status->value] }}"></span>{{ $status->label() }}</span>
         </div>
 
+        @if ($fullView)
         {{-- Milestones --}}
         <section class="mt-space-xl" aria-label="Capstone milestones">
             <div class="flex items-baseline justify-between"><h2 class="font-headline-sm text-headline-sm text-on-surface">Milestones</h2><span class="font-label-sm text-label-sm text-outline">Research Subject → Capstone 1 → Capstone 2</span></div>
@@ -39,7 +40,84 @@
                 @endforeach
             </ol>
         </section>
+        @else
+            {{-- A panel member reads the team's work right here: each button opens it below, on this page. --}}
+            <div x-data="{ tab: null }" class="mt-space-xl">
+                <nav class="grid grid-cols-1 gap-space-md md:grid-cols-3" aria-label="The team's work for the defense">
+                    @foreach ($panel['tabs'] as $t)
+                        <button type="button" @if ($t['ready']) @click="tab = (tab === '{{ $t['key'] }}' ? null : '{{ $t['key'] }}')" :aria-expanded="tab === '{{ $t['key'] }}'" aria-controls="panel-{{ $t['key'] }}" @else disabled aria-disabled="true" @endif
+                            class="group flex w-full items-center gap-space-md rounded-xl p-space-md text-left ring-1 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-primary {{ $t['ready'] ? 'bg-surface-container-lowest ring-outline-variant/40 hover:bg-surface-container-low hover:ring-primary/50' : 'cursor-not-allowed bg-surface-container-low opacity-70 ring-outline-variant/30' }}"
+                            @if ($t['ready']) :class="tab === '{{ $t['key'] }}' ? '!bg-surface-container-low !ring-2 !ring-primary' : ''" @endif>
+                            <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl {{ $t['ready'] ? 'bg-primary-container text-on-primary' : 'bg-surface-container text-secondary' }}"><span class="material-symbols-outlined text-[26px]">{{ $t['icon'] }}</span></span>
+                            <span class="min-w-0"><span class="block font-label-md text-label-md font-semibold text-on-surface">{{ $t['label'] }}</span><span class="block truncate font-body-sm text-body-sm text-secondary">{{ $t['stat'] }}</span></span>
+                            @if ($t['ready'])<span class="material-symbols-outlined ml-auto text-[22px] text-outline transition" :class="tab === '{{ $t['key'] }}' ? 'rotate-180 text-primary' : ''">expand_more</span>@endif
+                        </button>
+                    @endforeach
+                </nav>
 
+                {{-- The submitted document with its comments: the same workspace as Document Reviews, opened here, loaded only when it is opened. --}}
+                @if ($panel['version'])
+                    @php
+                        $pv = $panel['version'];
+                    @endphp
+                    <section id="panel-doc" x-show="tab === 'doc'" x-cloak x-data="{ full: false }" @keydown.escape.window="full = false" x-effect="document.body.style.overflow = full ? 'hidden' : ''"
+                        :class="full ? 'fixed inset-0 z-[60] flex flex-col overflow-hidden bg-surface p-space-sm' : 'mt-space-md rounded-xl bg-surface-container-lowest p-space-md ring-1 ring-outline-variant/40'" aria-label="The submitted document">
+                        <div class="flex flex-wrap items-center justify-between gap-space-sm">
+                            <div class="min-w-0"><h2 class="truncate font-headline-sm text-headline-sm text-on-surface">{{ $pv->document->deliverable->title() }}</h2><p class="truncate font-body-sm text-body-sm text-secondary">{{ $pv->document->deliverable->value }} · v{{ $pv->number }} · {{ $pv->original_name }} · uploaded by {{ $pv->uploader?->name }} {{ $pv->created_at->diffForHumans() }}</p></div>
+                            <div class="flex shrink-0 items-center gap-space-xs">
+                                <a href="{{ route('projects.download', $pv) }}" class="inline-flex items-center gap-1 rounded-lg bg-surface-container-low px-space-md py-space-xs font-label-md text-label-md font-semibold text-on-surface hover:bg-surface-container"><span class="material-symbols-outlined text-[18px]">download</span>Download</a>
+                                <button type="button" @click="full = ! full" :aria-pressed="full" class="inline-flex items-center gap-1 rounded-lg bg-primary px-space-md py-space-xs font-label-md text-label-md font-semibold text-on-primary hover:opacity-90"><span class="material-symbols-outlined text-[18px]" x-text="full ? 'fullscreen_exit' : 'fullscreen'"></span><span x-text="full ? 'Exit full screen' : 'Full screen'"></span></button>
+                            </div>
+                        </div>
+                        <template x-if="tab === 'doc'">
+                            <iframe src="{{ route('reviews.show', ['version' => $pv, 'embed' => 1]) }}" title="{{ $pv->original_name }}, with comments" :class="full ? 'min-h-0 flex-1' : 'h-[85vh]'" class="mt-space-sm w-full rounded-lg border-0 bg-surface"></iframe>
+                        </template>
+                    </section>
+                @endif
+
+                {{-- The test and research results --}}
+                @if ($instruments->isNotEmpty())
+                    <section id="panel-results" x-show="tab === 'results'" x-cloak aria-label="Test and research results">
+                        @include('projects._results', ['instruments' => $instruments, 'resultScores' => $resultScores])
+                    </section>
+                @endif
+
+                {{-- The system diagram, drawn here with zoom --}}
+                @if ($panel['diagrams'])
+                    <section id="panel-diagram" x-show="tab === 'diagram'" x-cloak class="mt-space-md rounded-xl bg-surface-container-lowest p-space-md ring-1 ring-outline-variant/40" aria-label="System diagram"
+                        x-data="{ list: @js($panel['diagrams']), i: 0, svg: '', problem: '', zoom: 1, x: 0, y: 0, drag: null, loaded: -1,
+                            get d() { return this.list[this.i]; },
+                            async draw() { if (this.loaded === this.i) return; this.loaded = this.i; this.svg = ''; this.problem = ''; this.fit(); try { this.svg = await academyDiagram(this.d.source); } catch (e) { this.problem = e.message; } },
+                            fit() { this.zoom = 1; this.x = 0; this.y = 0; },
+                            zoomTo(next, px, py) { next = Math.min(8, Math.max(0.5, next)); const k = next / this.zoom; this.x = px - (px - this.x) * k; this.y = py - (py - this.y) * k; this.zoom = next; },
+                            wheel(e) { const r = e.currentTarget.getBoundingClientRect(); this.zoomTo(this.zoom * Math.exp(-e.deltaY / 700), e.clientX - r.left, e.clientY - r.top); },
+                            step(f) { const r = this.$refs.frame.getBoundingClientRect(); this.zoomTo(this.zoom * f, r.width / 2, r.height / 2); } }"
+                        x-effect="if (tab === 'diagram') draw()">
+                        <div class="flex flex-wrap items-center justify-between gap-space-sm">
+                            <div class="min-w-0"><h2 class="font-headline-sm text-headline-sm text-on-surface" x-text="d.title"></h2><p class="font-body-sm text-body-sm text-secondary" x-text="d.kind + (d.by ? ' · edited by ' + d.by : '') + (d.at ? ' · ' + d.at : '')"></p></div>
+                            <div class="flex items-center gap-space-sm">
+                                <template x-if="list.length > 1"><div class="flex flex-wrap gap-1" role="group" aria-label="Choose a diagram"><template x-for="(item, n) in list" :key="item.id"><button type="button" @click="i = n; draw()" class="rounded-full px-3 py-1 font-label-md text-label-md font-semibold" :class="i === n ? 'bg-primary text-on-primary' : 'bg-surface-container text-on-surface hover:bg-surface-container-high'" x-text="item.title"></button></template></div></template>
+                                <div x-show="svg" class="flex items-center gap-1 rounded-lg bg-surface-container-low p-0.5" role="group" aria-label="Zoom">
+                                    <button type="button" @click="step(0.8)" class="flex h-8 w-8 items-center justify-center rounded-md hover:bg-surface-container" aria-label="Zoom out"><span class="material-symbols-outlined text-[18px]">remove</span></button>
+                                    <span class="w-12 text-center font-data-tabular text-data-tabular text-secondary" x-text="Math.round(zoom * 100) + '%'"></span>
+                                    <button type="button" @click="step(1.25)" class="flex h-8 w-8 items-center justify-center rounded-md hover:bg-surface-container" aria-label="Zoom in"><span class="material-symbols-outlined text-[18px]">add</span></button>
+                                    <button type="button" @click="fit()" class="rounded-md px-2 py-1 font-label-md text-label-md font-medium text-on-surface hover:bg-surface-container">Fit</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div x-ref="frame" @wheel.prevent="wheel($event)" @mousedown.prevent="drag = { x: $event.clientX - x, y: $event.clientY - y }" @mousemove.window="if (drag) { x = $event.clientX - drag.x; y = $event.clientY - drag.y }" @mouseup.window="drag = null" @dblclick="fit()" :class="drag ? 'cursor-grabbing' : 'cursor-grab'" class="relative mt-space-sm h-[70vh] overflow-hidden rounded-lg bg-surface-container-low">
+                            <div x-show="svg" x-html="svg" :style="`transform: translate(${x}px, ${y}px) scale(${zoom}); transform-origin: 0 0`" class="h-full [&_svg]:h-full [&_svg]:w-full [&_svg]:!max-w-none"></div>
+                            <p x-show="svg" class="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-on-surface/70 px-3 py-1 font-body-sm text-[12px] text-surface">Scroll to zoom · drag to move · double-click to fit</p>
+                            <p x-show="problem" x-cloak x-text="problem" class="p-space-md font-body-sm text-body-sm text-rose-600"></p>
+                            <p x-show="! svg && ! problem" class="p-space-md font-body-sm text-body-sm text-secondary">Drawing the diagram…</p>
+                        </div>
+                    </section>
+                @endif
+            </div>
+        @endif
+
+        {{-- The adviser and the coordinator follow the whole project. A panel member reads the three things above and nothing else. --}}
+        @if ($fullView)
         {{-- Latest file --}}
         @if ($latestUpload)
             <section class="mt-space-xl flex flex-col justify-between gap-space-sm rounded-xl bg-surface-container-low p-space-md md:flex-row md:items-center" aria-label="Latest upload">
@@ -89,6 +167,31 @@
                 </section>
 
                 {{-- Activity --}}
+                @if ($instruments->isNotEmpty())
+                    <section id="forms" aria-label="Test and research forms" class="scroll-mt-24">
+                        <h2 class="font-headline-sm text-headline-sm text-on-surface">Test &amp; research forms</h2>
+                        <ul class="mt-space-sm divide-y divide-outline-variant/40 rounded-xl bg-surface-container-lowest ring-1 ring-outline-variant/40">
+                            @foreach ($instruments as $i)
+                                <li class="flex flex-col justify-between gap-space-xs p-space-md md:flex-row md:items-center">
+                                    <div class="min-w-0">
+                                        <div class="truncate font-label-md text-label-md font-semibold text-on-surface">{{ $i->title }}</div>
+                                        <div class="font-body-sm text-body-sm text-secondary">{{ $i->typeLabel() }} · {{ $i->isUpload() ? 'uploaded file '.$i->original_name : 'filled in the app' }} · shared {{ $i->finalized_at?->diffForHumans() }} · <span class="font-semibold">{{ $i->review ? $i->review->label() : 'Not reviewed yet' }}{{ $i->review?->total !== null ? ' · '.rtrim(rtrim(number_format($i->review->total, 2), '0'), '.').' / 100' : '' }}</span></div>
+                                    </div>
+                                    <div class="flex flex-wrap items-center gap-x-space-md">
+                                    <a href="{{ route('instruments.review', $i) }}" class="inline-flex items-center gap-1 font-label-md text-label-md font-semibold text-primary hover:underline"><span class="material-symbols-outlined text-[16px]">forum</span>Review</a>
+                                    @can('review', $i)<a href="{{ route('instrument-reviews.show', $i) }}" class="inline-flex items-center gap-1 font-label-md text-label-md font-semibold text-primary hover:underline"><span class="material-symbols-outlined text-[16px]">fact_check</span>Test and score</a>@endcan
+                                    @if ($i->isUpload())
+                                        <a href="{{ route('instruments.file', $i) }}" class="inline-flex items-center gap-1 font-label-md text-label-md font-semibold text-primary hover:underline"><span class="material-symbols-outlined text-[16px]">download</span>Download</a>
+                                    @else
+                                        <a href="{{ route('instruments.print', $i) }}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 font-label-md text-label-md font-semibold text-primary hover:underline"><span class="material-symbols-outlined text-[16px]">print</span>Open / print</a>
+                                    @endif
+                                    </div>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </section>
+                @endif
+
                 <section>
                     <h2 class="font-headline-sm text-headline-sm text-on-surface">Activity</h2>
                     @if ($events->isEmpty())
@@ -191,6 +294,7 @@
                     @endforeach
                 </div>
             </section>
+        @endif
         @endif
     </div>
 </x-app-layout>

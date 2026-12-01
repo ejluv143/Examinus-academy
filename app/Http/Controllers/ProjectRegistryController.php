@@ -6,6 +6,7 @@ use App\Enums\Deliverable;
 use App\Enums\Permission;
 use App\Enums\ProjectStatus;
 use App\Exceptions\RuleViolation;
+use App\Models\Defense;
 use App\Models\DocumentVersion;
 use App\Models\Event;
 use App\Models\Journal;
@@ -16,6 +17,7 @@ use App\Services\ConsultationLog;
 use App\Services\ConsultationService;
 use App\Services\ProjectService;
 use App\Support\FacultyMode;
+use App\Support\InstrumentScores;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -56,6 +58,61 @@ class ProjectRegistryController extends Controller
         ]);
     }
 
+    /**
+     * What a panel member reads for the defense, opened on the team page itself: the manuscript for the team's next
+     * defense (shown as a PDF), the test and research results, and the system diagram.
+     *
+     * @return array{version: ?DocumentVersion, tabs: list<array<string, mixed>>, diagrams: list<array<string, mixed>>}
+     */
+    private function panelTabs(Team $team, ?Project $project, $documents, $instruments, $diagrams): array
+    {
+        // The manuscript the panel reads: for a proposal defense the revised (D6) or complete (D4) proposal; for a
+        // final defense the ACM-formatted (D15) or complete (D16) manuscript; otherwise the newest file there is.
+        $defenses = Defense::query()->where('team_id', $team->id)->orderBy('scheduled_at')->get();
+        $next = $defenses->first(fn ($d) => $d->scheduled_at && $d->scheduled_at->isFuture()) ?? $defenses->last();
+        $codes = ($next?->kind === 'proposal') ? ['D6', 'D4'] : (($next?->kind === 'final') ? ['D15', 'D16'] : []);
+
+        $version = null;
+        foreach ($codes as $code) {
+            if ($version = $documents->get($code)?->versions->first()) {
+                break;
+            }
+        }
+        $version ??= $project?->documents->flatMap->versions->sortByDesc('created_at')->first();
+
+        $reviewed = $instruments->filter(fn ($i) => $i->review?->reviewed_at)->count();
+        $list = $diagrams->sortByDesc('updated_at')->values();
+
+        return [
+            'version' => $version,
+            'tabs' => [
+                ['key' => 'doc', 'icon' => 'find_in_page', 'label' => 'The submitted document', 'ready' => (bool) $version,
+                    'stat' => $version ? $version->document->deliverable->value.' · '.$version->document->deliverable->title().' (v'.$version->number.')' : 'No file uploaded yet'],
+                ['key' => 'results', 'icon' => 'fact_check', 'label' => 'Test & research results', 'ready' => $instruments->isNotEmpty(),
+                    'stat' => $instruments->isNotEmpty() ? $instruments->count().' shared · '.$reviewed.' reviewed' : 'None shared yet'],
+                ['key' => 'diagram', 'icon' => 'account_tree', 'label' => 'System diagram', 'ready' => $list->isNotEmpty(),
+                    'stat' => $list->isNotEmpty() ? $list->first()->title.($list->count() > 1 ? ' (+'.($list->count() - 1).' more)' : '') : 'No diagram yet'],
+            ],
+            'diagrams' => $list->map(fn ($d) => ['id' => $d->id, 'title' => $d->title, 'source' => $d->source, 'kind' => $d->graph ? 'Drawing' : 'Text', 'by' => $d->editor?->name, 'at' => $d->updated_at?->format('M j, Y')])->all(),
+        ];
+    }
+
+    /** What each shared form scored, for the results panel on the team page. @return \Illuminate\Support\Collection<int, mixed> */
+    private function resultScores($instruments)
+    {
+        return $instruments->mapWithKeys(function ($i) {
+            $data = $i->data ?? [];
+
+            return [$i->id => match (true) {
+                $i->isUpload() => null,
+                $i->type === 'functional' => InstrumentScores::functional($data),
+                $i->type === 'usability' => InstrumentScores::usability($data),
+                $i->type === 'research' => InstrumentScores::research($data),
+                default => null,
+            }];
+        });
+    }
+
     public function show(Request $request, Team $team)
     {
         $this->authorize('view', $team);
@@ -63,6 +120,10 @@ class ProjectRegistryController extends Controller
         $team->load(['activeMembers.user', 'project.staff.user', 'project.documents.versions.uploader']);
         $project = $team->project;
         $documents = $project?->documents->keyBy(fn ($d) => $d->deliverable->value) ?? collect();
+
+        // Consultations and attendance are for the adviser and the coordinator; a panel member does not need them.
+        $user = $request->user();
+        $seesConsultations = $project && ($project->isAdvisedBy($user) || $user->hasPermission(Permission::TeamsViewAll));
 
         $journals = Journal::query()->whereIn('team_member_id', $team->activeMembers->pluck('id'))
             ->selectRaw('team_member_id, count(*) as entries, max(week_of) as latest')->groupBy('team_member_id')->get()->keyBy('team_member_id');
@@ -72,20 +133,28 @@ class ProjectRegistryController extends Controller
                 ->where(fn ($w) => $w->where('subject_type', $team->getMorphClass())->where('subject_id', $team->id))
                 ->when($project, fn ($q) => $q->orWhere(fn ($w) => $w->where('subject_type', $project->getMorphClass())->where('subject_id', $project->id)))
                 ->when($documents->isNotEmpty(), fn ($q) => $q->orWhere(fn ($w) => $w->where('subject_type', $documents->first()->getMorphClass())->whereIn('subject_id', $documents->pluck('id')))))
+            ->when(! $seesConsultations, fn ($q) => $q->where('type', 'not like', 'consultation.%'))
             ->latest('id')->limit(30)->get();
 
+        $instruments = $team->instruments()->with('review')->where(fn ($q) => $q->where('status', 'final')->orWhereHas('review', fn ($r) => $r->whereNotNull('reviewed_at')))->latest('updated_at')->get();
+        $diagrams = $team->diagrams()->with('editor')->get();
+
         return view('projects.show', [
-            'consultationLog' => $project ? new ConsultationLog($team) : null,
-            'liveConsultation' => $project ? app(ConsultationService::class)->liveFor($project) : null,
+            'fullView' => (bool) $seesConsultations,
+            'panel' => $seesConsultations ? null : $this->panelTabs($team, $project, $documents, $instruments, $diagrams),
+            'resultScores' => $seesConsultations ? collect() : $this->resultScores($instruments),
+            'consultationLog' => $seesConsultations ? new ConsultationLog($team) : null,
+            'liveConsultation' => $seesConsultations ? app(ConsultationService::class)->liveFor($project) : null,
             'milestones' => $this->milestones($project, $documents),
             'latestUpload' => $project?->documents->flatMap->versions->sortByDesc('created_at')->first(),
+            'instruments' => $instruments,
             'team' => $team,
             'project' => $project,
             'status' => $project?->status ?? ProjectStatus::Draft,
             'adviser' => $project?->staff->firstWhere('type', 'adviser')?->user,
             'uploads' => collect(Deliverable::uploads())->map(fn (Deliverable $d) => [$d, $documents->get($d->value)?->versions->first(), $documents->get($d->value)?->versions->count() ?? 0]),
             'journals' => $journals,
-            'diagrams' => $team->diagrams()->with('editor')->get(),
+            'diagrams' => $diagrams,
             'events' => $events,
             'canAssign' => $request->user()->hasPermission(Permission::AdvisersAssign),
             'canDecide' => $project && $request->user()->can('review', $project) && $project->status === ProjectStatus::Proposed,

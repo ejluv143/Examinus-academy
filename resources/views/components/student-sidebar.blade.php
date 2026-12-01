@@ -4,6 +4,7 @@
         ['label' => 'My Team', 'icon' => 'groups', 'route' => 'student.team.show', 'match' => 'student.team.*'],
         ['label' => 'Proposal', 'icon' => 'description', 'route' => 'student.project.show', 'match' => 'student.project.*'],
         ['label' => 'Submissions', 'icon' => 'upload_file', 'route' => 'student.submissions.index', 'match' => 'student.submissions.*'],
+        ['label' => 'Test & Research Forms', 'icon' => 'fact_check', 'route' => 'student.instruments.index', 'match' => 'student.instruments.*'],
         ['label' => 'My Documents', 'icon' => 'article', 'route' => 'student.documents.index', 'match' => 'student.documents.*'],
         ['label' => 'Consultations', 'icon' => 'event_available', 'route' => 'student.consultations.index', 'match' => 'student.consultations.*'],
         ['label' => 'Progress Journal', 'icon' => 'edit_note', 'route' => 'student.journal.index', 'match' => 'student.journal.*'],

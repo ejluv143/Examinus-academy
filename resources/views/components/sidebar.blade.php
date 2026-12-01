@@ -51,6 +51,7 @@
             ['label' => 'Overview',         'icon' => 'dashboard',      'route' => 'dashboard'],
             ['label' => 'My Teams',         'icon' => 'groups',         'route' => 'projects.index', 'match' => 'projects.*', 'permission' => 'projects.view'],
             ['label' => 'Document Reviews', 'icon' => 'find_in_page',   'route' => 'reviews.index', 'match' => 'reviews.*', 'permission' => 'reviews.view'],
+            ['label' => 'Form Reviews',     'icon' => 'fact_check',     'route' => 'instrument-reviews.index', 'match' => 'instrument-reviews.*'],
             ['label' => 'Diagrams',         'icon' => 'account_tree',   'route' => 'diagrams.index', 'match' => 'diagrams.*', 'permission' => 'diagrams.view'],
             ['label' => 'Journals',         'icon' => 'edit_note',      'route' => 'journals.index', 'match' => 'journals.*'],
             ['label' => 'Consultations',    'icon' => 'event_available','route' => 'consultations.index', 'match' => 'consultations.*'],

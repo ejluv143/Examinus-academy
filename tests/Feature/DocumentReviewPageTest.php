@@ -246,3 +246,45 @@ test('the review page shows the decision controls to the adviser only', function
     $this->actingAs($this->adviser)->get(route('reviews.show', $version))->assertOk()->assertSee('Return for revision')->assertSee('Approve this deliverable');
     $this->actingAs($this->coordinator)->get(route('reviews.show', $version))->assertOk()->assertDontSee('Return for revision');
 });
+
+test('the review workspace can be shown inside another page, without the app menus', function () {
+    $version = uploadFor($this->member);
+
+    $embedded = $this->actingAs($this->coordinator)->get(route('reviews.show', ['version' => $version, 'embed' => 1]))->assertOk();
+    $embedded->assertSee('What should the team change?', false)->assertSee('name="embed" value="1"', false)->assertDontSee('All documents')->assertDontSee('Document Reviews')->assertDontSee('Examinus');
+    // The comment box, the PDF and the version switch are there, as on the full page.
+    $embedded->assertSee('Download')->assertSee(route('reviews.file', $version), false);
+
+    $full = $this->get(route('reviews.show', $version))->assertOk();
+    $full->assertSee('All documents')->assertSee('Document Reviews')->assertDontSee('name="embed"', false);
+});
+
+test('posting from inside the frame keeps the person in the frame, and posting from the full page does not', function () {
+    $version = uploadFor($this->member);
+
+    $this->actingAs($this->coordinator)->post(route('reviews.comment', $version), ['body' => 'Cite the survey.', 'page' => 2, 'embed' => 1])
+        ->assertRedirect(route('reviews.show', ['version' => $version, 'p' => 2, 'embed' => 1]));
+    $thread = Comment::sole();
+    $this->post(route('reviews.reply', $thread), ['body' => 'Same here.', 'embed' => 1])->assertRedirect(route('reviews.show', ['version' => $version, 'p' => 2, 'embed' => 1]));
+    $this->post(route('reviews.resolve', $thread), ['embed' => 1])->assertRedirect(route('reviews.show', ['version' => $version, 'p' => 2, 'embed' => 1]));
+
+    // The adviser decides from inside the frame too.
+    $this->actingAs($this->adviser)->post(route('reviews.return', $version), ['note' => 'Add the related studies.', 'embed' => 1])->assertRedirect(route('reviews.show', ['version' => $version, 'embed' => 1]));
+    $this->post(route('reviews.approve', $version), ['embed' => 1])->assertRedirect(route('reviews.show', ['version' => $version, 'embed' => 1]));
+
+    // Without the flag nothing changes.
+    $this->post(route('reviews.comment', $version), ['body' => 'Plain page.', 'page' => 1])->assertRedirect(route('reviews.show', ['version' => $version, 'p' => 1]));
+    expect(Comment::where('body', 'Cite the survey.')->exists())->toBeTrue();
+});
+
+test('the version switch inside the frame stays in the frame, and strangers still cannot open it', function () {
+    $v1 = uploadFor($this->member, 'D4', 'one.pdf');
+    $v2 = uploadFor($this->member, 'D4', 'two.pdf');
+
+    $this->actingAs($this->coordinator)->get(route('reviews.show', ['version' => $v2, 'embed' => 1]))->assertOk()
+        ->assertSee(route('reviews.show', ['version' => $v1, 'embed' => 1]), false);
+
+    $stranger = User::factory()->faculty()->create();
+    $this->actingAs($stranger)->get(route('reviews.show', ['version' => $v1, 'embed' => 1]))->assertForbidden();
+    $this->actingAs($this->member)->get(route('reviews.show', ['version' => $v1, 'embed' => 1]))->assertForbidden();
+});

@@ -61,7 +61,8 @@ class DocumentReviewController extends Controller
         $version->load(['document.project.team', 'document.versions.uploader', 'uploader']);
         $threads = $version->comments()->whereNull('parent_id')->with(['author', 'replies.author', 'resolver:id,name'])->orderByRaw('status = "resolved"')->orderBy('page')->orderBy('id')->get();
 
-        return view('reviews.show', [
+        // ?embed=1 is the workspace without the app's menus, shown inside the team page's document panel.
+        return view($request->boolean('embed') ? 'reviews.embed' : 'reviews.show', [
             'version' => $version,
             'document' => $version->document,
             'team' => $version->document->project->team,
@@ -122,6 +123,12 @@ class DocumentReviewController extends Controller
         }
     }
 
+    /** Route parameters for going back to the workspace; a form sent from inside the team page's frame stays in the frame. */
+    private function stay(Request $request, array $params): array
+    {
+        return $request->boolean('embed') ? $params + ['embed' => 1] : $params;
+    }
+
     public function comment(Request $request, DocumentVersion $version): RedirectResponse
     {
         $this->authorize('view', $version);
@@ -133,7 +140,7 @@ class DocumentReviewController extends Controller
             return back()->withInput()->withErrors(['review' => $e->getMessage()]);
         }
 
-        return redirect()->route('reviews.show', ['version' => $version, 'p' => $data['page'] ?? 1])->with('status', 'Comment added.');
+        return redirect()->route('reviews.show', $this->stay($request, ['version' => $version, 'p' => $data['page'] ?? 1]))->with('status', 'Comment added.');
     }
 
     public function reply(Request $request, Comment $comment): RedirectResponse
@@ -147,7 +154,7 @@ class DocumentReviewController extends Controller
             return back()->withErrors(['review' => $e->getMessage()]);
         }
 
-        return redirect()->route('reviews.show', ['version' => $comment->version, 'p' => $comment->page ?? 1])->with('status', 'Reply added.');
+        return redirect()->route('reviews.show', $this->stay($request, ['version' => $comment->version, 'p' => $comment->page ?? 1]))->with('status', 'Reply added.');
     }
 
     public function resolve(Request $request, Comment $comment): RedirectResponse
@@ -160,7 +167,7 @@ class DocumentReviewController extends Controller
             return back()->withErrors(['review' => $e->getMessage()]);
         }
 
-        return redirect()->route('reviews.show', ['version' => $comment->version, 'p' => $comment->page ?? 1])
+        return redirect()->route('reviews.show', $this->stay($request, ['version' => $comment->version, 'p' => $comment->page ?? 1]))
             ->with('status', $comment->isResolved() ? 'Thread resolved.' : 'Thread reopened.');
     }
 
@@ -175,7 +182,7 @@ class DocumentReviewController extends Controller
             return back()->withInput()->withErrors(['review' => $e->getMessage()]);
         }
 
-        return redirect()->route('reviews.show', $version)->with('status', 'Returned to the team for revision.');
+        return redirect()->route('reviews.show', $this->stay($request, ['version' => $version]))->with('status', 'Returned to the team for revision.');
     }
 
     public function approve(Request $request, DocumentVersion $version): RedirectResponse
@@ -188,6 +195,6 @@ class DocumentReviewController extends Controller
             return back()->withErrors(['review' => $e->getMessage()]);
         }
 
-        return redirect()->route('reviews.show', $version)->with('status', 'Approved.');
+        return redirect()->route('reviews.show', $this->stay($request, ['version' => $version]))->with('status', 'Approved.');
     }
 }
