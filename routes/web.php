@@ -174,6 +174,9 @@ Route::middleware(['auth', 'verified', 'role:super_admin'])->prefix('super-admin
 
     Route::get('system', SuperAdmin\SystemController::class)->name('system');
 
+    Route::get('logs', [SuperAdmin\LogController::class, 'index'])->name('logs.index');
+    Route::get('logs/feed', [SuperAdmin\LogController::class, 'feed'])->name('logs.feed');
+
     Route::get('terms', [SuperAdmin\TermController::class, 'index'])->name('terms.index');
     Route::post('terms', [SuperAdmin\TermController::class, 'store'])->name('terms.store');
     Route::post('terms/{term}/current', [SuperAdmin\TermController::class, 'current'])->name('terms.current');

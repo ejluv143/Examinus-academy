@@ -102,6 +102,15 @@ return [
             'processors' => [PsrLogMessageProcessor::class],
         ],
 
+        // The super admin Logs page reads this file. Requests are written to it directly; add `live` to LOG_STACK
+        // (for example LOG_STACK=stderr,live) so warnings and errors land in it too.
+        'live' => [
+            'driver' => 'single',
+            'path' => env('LIVE_LOG_PATH', storage_path('logs/live.log')),
+            'level' => env('LIVE_LOG_LEVEL', 'info'),
+            'replace_placeholders' => true,
+        ],
+
         'stderr' => [
             'driver' => 'monolog',
             'level' => env('LOG_LEVEL', 'debug'),

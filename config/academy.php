@@ -30,4 +30,9 @@ return [
         'request_units_quota' => (int) env('DB_REQUEST_UNITS_QUOTA', 250000),
         'console_url' => env('DB_CONSOLE_URL'),
     ],
+
+    // The Logs page file (storage/logs/live.log) is started afresh once it passes this size, in kilobytes.
+    'live_log' => [
+        'max_kb' => (int) env('LIVE_LOG_MAX_KB', 5120),
+    ],
 ];

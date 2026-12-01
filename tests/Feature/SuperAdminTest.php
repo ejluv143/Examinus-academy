@@ -272,3 +272,13 @@ test('system health shows database usage', function () {
     $this->actingAs($this->boss)->get('/super-admin/system')->assertOk()
         ->assertSee('Database usage')->assertSee('Response time')->assertSee('Connections now')->assertSee('Storage used')->assertSee('Request Units');
 });
+
+test('the accounts list scrolls inside its own box', function () {
+    $this->actingAs($this->boss)->get('/super-admin/users')->assertOk()
+        ->assertSee('aria-label="Accounts"', false)->assertSee('overflow-y-auto', false)->assertSee('max-h-[62vh]', false);
+});
+
+test('the audit log scrolls inside its own box', function () {
+    $this->actingAs($this->boss)->get('/super-admin/audit-log')->assertOk()
+        ->assertSee('aria-label="Audit log entries"', false)->assertSee('overflow-y-auto', false)->assertSee('max-h-[62vh]', false);
+});

@@ -41,7 +41,8 @@
             <button class="rounded-full bg-inverse-surface px-space-md py-1.5 font-label-md text-label-md text-inverse-on-surface hover:bg-on-surface">Filter</button>
         </form>
 
-        <ul class="mt-space-lg divide-y divide-outline-variant/40 border-y border-outline-variant/40">
+        {{-- The list scrolls inside its own box, so the filter bar and the page links stay in view. --}}
+        <ul tabindex="0" role="region" aria-label="Accounts" class="mt-space-lg max-h-[62vh] divide-y divide-outline-variant/40 overflow-y-auto overscroll-contain border-y border-outline-variant/40 pr-2 [scrollbar-width:thin] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
             @forelse ($users as $u)
                 <li class="flex flex-col gap-space-sm py-space-md" x-data="{ pw: false }">
                     <div class="flex flex-col justify-between gap-space-sm lg:flex-row lg:items-center">
