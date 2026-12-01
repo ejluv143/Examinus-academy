@@ -32,6 +32,9 @@ use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/login');
 
+Route::view('terms', 'legal.terms')->name('legal.terms');
+Route::view('privacy', 'legal.privacy')->name('legal.privacy');
+
 Route::post('mode', [ModeController::class, 'update'])
     ->middleware(['auth', 'verified', 'role:faculty'])
     ->name('mode.update');
