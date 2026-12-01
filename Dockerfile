@@ -1,5 +1,5 @@
 # Development image. Production runs on the school's cPanel (PHP + MySQL), not Docker.
-FROM php:8.3-cli
+FROM php:8.6-cli
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
         git unzip libzip-dev libicu-dev libpng-dev libjpeg-dev libfreetype6-dev libonig-dev \
