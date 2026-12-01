@@ -14,12 +14,12 @@ Examinus Academy is a separate project that can later share logins and rosters w
 
 | Who | What they do |
 |---|---|
-| **Student** | Forms a team of up to five (one role each), proposes the project and picks an adviser, uploads deliverables as versions, replies to review comments, keeps a progress journal and takes part in peer evaluation. |
-| **Adviser** | Approves, returns or comments on proposals, reviews every deliverable, logs consultations (at least two a month), and endorses the team for a hearing or final defense. |
-| **Panel** (chair + 2 members) | Reviews the manuscript, scores with the official forms, and the chair issues the verdict. The adviser can never sit on their own team's panel. |
+| **Student** | Forms a team of up to five (one role each), proposes the project and picks an adviser, uploads deliverables as versions, replies to review comments, keeps a progress journal and takes part in peer evaluation. They also fill in (or upload) the test and research forms, print them, share them with the adviser, and read the reviewers' comments on their files. |
+| **Adviser** | Approves, returns or comments on proposals, reviews every deliverable, logs consultations (at least two a month), and endorses the team for a hearing or final defense. Tests the system against the forms a team shares, scores them on a 100-point rubric, and approves them or returns them with remarks. |
+| **Panel** (chair + 2 members) | Reviews the manuscript, scores with the official forms, and the chair issues the verdict. The adviser can never sit on their own team's panel. From a team's page they open the submitted document with its comments, the test and research results and the system diagram, and ask their questions in person at the defense. |
 | **Coordinator** | Assigns advisers and panels, schedules hearings, watches overdue items and conflicts, and releases grades. |
 | **Admin** | Manages users, roles, terms and settings, and can read the audit log. |
-| **Super Admin** | Runs the system rather than the capstone work: creates coordinator and admin accounts, sets what each staff role may do, opens terms, watches database and server health, and reads the audit log. |
+| **Super Admin** | Runs the system rather than the capstone work: creates coordinator and admin accounts, sets what each staff role may do, opens terms, watches database and server health, and reads the audit log. Also reads the live application logs and the database usage. |
 
 Grades are computed **per student** with the weights and verdict bands from the guidelines (see [docs/DESIGN.md](docs/DESIGN.md), section 7).
 
@@ -63,7 +63,7 @@ Registration with a school email, then the student's own dashboard, team and pro
 - [Description](#description) · [Badges](#badges) · [Visuals](#visuals)
 - [Tech stack](#tech-stack)
 - [Installation](#installation)
-- [Usage](#usage)
+- [Usage](#usage) (screens by role, [test and research forms](#test-and-research-forms))
 - [Support](#support)
 - [Roadmap](#roadmap)
 - [Contributing](#contributing)
@@ -174,7 +174,8 @@ php artisan academy:term 2026-2027 1
 | Dashboard | `/student` | See their team, proposal status, adviser, and the next step |
 | My Team | `/student/team` | Create a team (becomes its Project Manager by default) or join with an 8-character code, pick a role, change role, leave |
 | Proposal | `/student/proposal` | Fill in the title, category, scope, limitations and plan, choose an adviser, and submit |
-| Submissions | `/student/submissions` | Upload deliverables D1 to D19 and open the version history. To write a deliverable in the app, use My Documents and send it in from there |
+| Submissions | `/student/submissions` | Upload deliverables D1 to D19 and open the version history. To write a deliverable in the app, use My Documents and send it in from there Read the adviser's and panel's comments on each version and reply to them. |
+| Test & Research Forms | `/student/instruments` | Start the Functional Test Case Form, the Usability Test or Appendix E (ISO/IEC 25010) from the standard template and fill it in (it autosaves and works out the scores), or upload a PDF or Word file you already made. Print it in the standard layout, share it with your adviser, and read the adviser's score and remarks. An approved form is locked. See [Test and research forms](#test-and-research-forms) |
 | My Documents | `/student/documents` | Write documents in a Word-style editor ([WordCraft](https://github.com/storytold/wordcraft), embedded) or a simple text editor, keep drafts, download them as Word or PDF, or send a PDF in as a deliverable. A document that was sent in is locked (read-only, shown as "sent in as D4 v2"), so the adviser reviews exactly what was sent; to change it, make a copy to revise, or wait for the adviser to return it (which unlocks it and shows the adviser's note). Only the owner can see a document |
 | Diagrams | `/student/diagrams` | Write a Mermaid diagram or draw a flow on the visual canvas; the team's diagrams show on the project page and in the GraphQL API |
 | Journal | `/student/journal` | Write journal entries for the team |
@@ -191,6 +192,22 @@ Rules from the guidelines, enforced by the code and covered by tests:
 
 The student screens share one layout. The dashboard also loads before a team has submitted anything.
 
+### Test and research forms
+
+The school's three standard forms live under **Test & Research Forms** for students, and are reviewed by the adviser and read by the panel.
+
+| Form | What it holds |
+|---|---|
+| **Functional Test Case Form** | Session details and setup, test cases by module (preconditions, steps, expected and actual output, PASS or FAIL), the summary table worked out for you, the unit testing log by iteration, and the sign-off |
+| **Usability Test** | Participant details, tasks by role with the observer's record (Completed, Assisted, Not Completed), the eight feedback statements, comments, and the weighted mean with its reading (ISO/IEC 25010 interaction capability) |
+| **Appendix E: Research Instruments** | E.1 ISO/IEC 25010 questionnaire (five characteristics, plus optional Compatibility, Maintainability and Portability), E.2 operational effectiveness (manual vs system time, time saved, accuracy), E.3 and E.4 transparency and accountability |
+
+- **Create or upload.** A team fills a form in here (it autosaves) or uploads a PDF or Word file it already made. Forms print in the standard layout (A4, page numbers) with **Print / Save as PDF**. Starter content is in `app/Support/InstrumentTemplates.php` and the formulas in `app/Support/InstrumentScores.php`.
+- **Share.** Sharing a form notifies the adviser. A form stays private to the team until it is shared.
+- **Adviser review.** Under **Form Reviews** the adviser tests each test case, task or audit row against the running system (Confirmed or Not confirmed, with a note), scores a 100-point rubric for that form type (`app/Support/InstrumentRubrics.php`), and then **approves** (the form locks and prints with an Adviser's Review page) or **returns** it with remarks. The team reads the score and remarks, and shares the form again after fixing it.
+- **Panel.** On a team's page a panel member opens the submitted document with its comments (the same workspace as Document Reviews, with a full screen mode), the test and research results with the adviser's score, remarks and not-confirmed items, and the system diagram. Questions are asked in person at the defense.
+- **Notes.** The feature adds two tables (`instruments`, `instrument_reviews`), so run the migrations. `php artisan db:seed --class=InstrumentDemoSeeder` fills a complete demo set for the demo team (local and testing only).
+
 ### Staff screens
 
 The home page (`/`) goes straight to the sign-in page at http://localhost:8000/login, and signed-in users go on to their dashboard. Staff screens need a staff account, and every screen needs a signed-in, verified account.
@@ -201,6 +218,7 @@ The home page (`/`) goes straight to the sign-in page at http://localhost:8000/l
 | Projects | `/projects` | Search, filter by stage tab and status |
 | Advisers | `/advisers` | Assign each team's adviser and see the adviser rule |
 | Document Reviews | `/document-reviews` | Read comment threads, filter All, Mine, Open and Resolved, resolve and reopen. The team's adviser can **return the latest version for revision** (a note is required; it unlocks the student's document) or **approve** it; each deliverable shows Submitted, Revision requested or Approved, and an approved one takes no new version until the adviser returns it |
+| Form Reviews | `/instrument-reviews` | Adviser: the forms your teams shared. Test each item on the system (Confirmed or Not confirmed, with a note), score the rubric, then approve or return with remarks |
 | Panel Assignments | `/panel-assignments` | Seat a candidate, add a content expert, see why the adviser cannot be chosen |
 | Defense Schedules | `/defense-schedules` | Pick a session in the weekly calendar, filter by kind, resolve a room or panelist conflict |
 | Evaluations | `/evaluations` | Score each student, switch between final defense and proposal, submit, and reach the verdict gate |
@@ -210,6 +228,7 @@ The home page (`/`) goes straight to the sign-in page at http://localhost:8000/l
 | Consultations | `/consultations` | Record consultations with the teams you advise, and see what the students recorded live: a banner while a consultation is running, each student's attendance (sessions attended, rate, minutes), and every consultation with its start and end time, duration, who was present or absent and the notes. The same log is on each team's project page (also for the coordinator). Export a team's log as CSV or PDF |
 | Journals | `/journals` | Read advisees' journal entries and acknowledge them |
 | Diagrams | `/diagrams` | Pick a project, then view its team's diagrams at full size, with zoom and pan; faculty, coordinators and admins only |
+| Project page | `/projects/{team}` | Adviser and coordinator: milestones, deliverables, forms, activity, consultations and diagrams. Panel member: three buttons that open on the page itself (the submitted document with its comments and a full screen mode, the test and research results, and the system diagram with zoom) |
 
 Which of these screens a role can open is set by a super admin on **Roles & Permissions** (`/super-admin/permissions`). The defaults match the table above: faculty get the read screens and see only the teams they advise or sit on the panel of; coordinators and admins get everything.
 
@@ -222,10 +241,11 @@ Which of these screens a role can open is set by a super admin on **Roles & Perm
 | Roles & Permissions | `/super-admin/permissions` | Tick what faculty, coordinators and admins can open and do, or reset to the defaults |
 | Terms | `/super-admin/terms` | Add a term and choose the current one |
 | Audit Log | `/super-admin/audit-log` | Read every recorded change, filtered by area or person; entries cannot be edited or removed |
-| System Health | `/super-admin/system` | Database connection, size and pending migrations, queue and failed jobs, storage, and server settings |
+| System Health | `/super-admin/system` | Database connection, size and pending migrations, queue and failed jobs, storage, and server settings; **Database usage**: response time, open connections and storage against the plan allowance |
+| Logs | `/super-admin/logs` | The app's own log as it happens: All, Errors, Warnings or Requests, search, and a live tail. Tokens, passwords and keys are masked |
 | Reports | `/reports` | The same reports the coordinator sees |
 
-Panelists see the documents and project page of each team whose defense they sit on, and can request revisions on them. They cannot open other teams. Evaluation pages ask for "Request a revision" wording.
+Panelists see the documents and project page of each team whose defense they sit on, and can request revisions on them. They cannot open other teams. A panel member's team page shows only three buttons (the submitted document with its comments, the test and research results, and the system diagram); consultations and attendance are not shown to the panel. Evaluation pages ask for "Request a revision" wording.
 
 **Adviser mode and panel mode.** A teacher is often the adviser of some teams and a panelist on other teams' defenses, so the top bar has an **Adviser | Panel** switch (with a count on each side). *Adviser mode* is the adviser menu: only the teams you advise (Overview, My Teams, Document Reviews, Journals, Consultations, Defense Schedule, Evaluations). *Panel mode* shows only the defenses you sit on and the teams behind them: a Panel Overview (defenses and your role, score sheets you have not started, verdicts you can issue as chair, hearings within a week with a prompt to read the manuscript, latest uploads), Panel Teams, Document Reviews, Diagrams, Defense Schedule and Score Sheets. The choice is kept for the session. A teacher who advises nobody but sits on a panel starts in panel mode. Either kind of team still opens by its address in both modes, and coordinators and admins are not affected.
 
@@ -452,10 +472,6 @@ The repository also ships a container build for Render, with a `render.yaml` blu
 **Database usage (super admin):** System Health shows response time (average and slowest of five checks), open connections, storage used against the plan allowance (`DB_STORAGE_QUOTA_MB`, default 5120) and a link to the provider console (`DB_CONSOLE_URL`). Request Units are counted only by the provider, so the page points to its console instead of guessing.
 
 **Live logs (super admin):** Super Admin → Logs shows the app's own log as it happens, with an All / Errors / Warnings / Requests filter, search and a Live tail that polls every 2 seconds. Every request is written to `storage/logs/live.log` (path only, never the query string; reset and verify links are masked; passwords, bearer tokens and keys are hidden when shown); the health check and the page's own polling are skipped. Warnings and errors reach the same file when `live` is in `LOG_STACK` (`stderr,live` in `render.yaml`, with `LOG_CHANNEL=stack`). The file restarts after `LIVE_LOG_MAX_KB` (5120) and, on Render's free plan, whenever the server restarts; with more than one instance each keeps its own file.
-
-**Test & research forms (students):** Student → Test & Research Forms holds the school's three standard forms: the Functional Test Case Form (session details, setup, test cases by module, the auto-computed Summary table, the Unit Testing Log and sign-off), the Usability Test (participant, role-based tasks with the observer's record, the eight feedback statements, weighted mean and reading) and Appendix E (E.1 ISO/IEC 25010 questionnaire with the five characteristics plus optional Compatibility, Maintainability and Portability, E.2 operational effectiveness comparison with time reduction and accuracy, E.3 and E.4 transparency and accountability tools). A team fills a form in here (it autosaves) and prints it in the standard layout (Print / Save as PDF), or uploads a PDF or Word file it already made. Sharing a form tells the adviser and shows it on the team page for the adviser, panel and coordinator. Starter content lives in `app/Support/InstrumentTemplates.php` and the formulas in `app/Support/InstrumentScores.php`.
-
-**Adviser review, panel reading:** a shared form shows up under Form Reviews for the team's adviser, who tests each test case, task or audit row against the system (Confirmed or Not confirmed, with a note), scores a 100-point rubric (`app/Support/InstrumentRubrics.php`), and then approves it (the form locks) or returns it with remarks. The team reads the score and remarks, and an approved form prints with an Adviser's Review page. Panel members of the team's defense and coordinators open **Review** from the team page to read the scores, what the adviser tested and the remarks (read-only); they ask their questions in person at the defense.
 
 A step-by-step runbook is tracked as [#10](https://github.com/ejluv143/Examinus-academy/issues/10). Nothing is deployed yet, and the cPanel details are provisional until school IT answers.
 
