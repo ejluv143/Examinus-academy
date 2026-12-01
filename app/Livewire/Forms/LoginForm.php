@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Forms;
 
+use App\Support\RateLimits;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
@@ -28,6 +29,9 @@ class LoginForm extends Form
      */
     public function authenticate(): void
     {
+        // One address cannot guess across many accounts: generous, since a school shares an address.
+        RateLimits::hit('login-ip:'.request()->ip(), 40, 600, 'form.email', 'sign-in attempts');
+
         $this->ensureIsNotRateLimited();
 
         if (! Auth::attempt($this->only(['email', 'password']), $this->remember)) {

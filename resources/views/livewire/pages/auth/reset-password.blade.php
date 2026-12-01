@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\RateLimits;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
@@ -38,6 +39,8 @@ new #[Layout('layouts.guest')] class extends Component
             'email' => ['required', 'string', 'email'],
             'password' => ['required', 'string', 'confirmed', Rules\Password::defaults()],
         ]);
+
+        RateLimits::hit('reset-ip:'.request()->ip(), 20, 600, 'email', 'attempts');
 
         // Here we will attempt to reset the user's password. If it is successful we
         // will update the password on an actual user model and persist it to the

@@ -447,6 +447,10 @@ The repository also ships a container build for Render, with a `render.yaml` blu
 
 **Account emails:** the verification, staff invitation and password-reset emails share one branded layout (`resources/views/emails/branded.blade.php`, with a plain-text twin). After a student clicks the verification link they see an "Email verified" page with a button to sign in. Super admins add staff without choosing a password: the new person gets an invitation email, sets their own password from it, and is sent to the sign-in page. Links last `AUTH_PASSWORD_RESET_EXPIRE` minutes (60 by default, 1440 in `render.yaml`).
 
+**Rate limiting:** limits live in `app/Support/RateLimits.php`. Every page and Livewire call has a baseline of 300 a minute per signed-in person (or per address), the GraphQL endpoint (chat included) 120 a minute, and uploads 20 a minute. Account endpoints are tighter and counted per person: sign-in 5 tries per email and address (plus 40 per address in 10 minutes), registration 3 per email and 30 per address an hour, Forgot password 3 per email and 15 per address an hour, Resend Verification Email 1 a minute and 6 an hour, and staff creation 30 an hour per super admin. Behind a load balancer (Render) set `TRUSTED_PROXIES=*` so the visitor's real address is counted and not the balancer's; the counters live in the cache store (the database in production), so every instance shares them. Schools share one public address, so the per-address limits are generous on purpose.
+
+**Database usage (super admin):** System Health shows response time (average and slowest of five checks), open connections, storage used against the plan allowance (`DB_STORAGE_QUOTA_MB`, default 5120) and a link to the provider console (`DB_CONSOLE_URL`). Request Units are counted only by the provider, so the page points to its console instead of guessing.
+
 A step-by-step runbook is tracked as [#10](https://github.com/ejluv143/Examinus-academy/issues/10). Nothing is deployed yet, and the cPanel details are provisional until school IT answers.
 
 ## Security and privacy

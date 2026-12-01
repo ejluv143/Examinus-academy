@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Mail\GmailTransport;
 use App\Services\Permissions;
+use App\Support\RateLimits;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\Mail;
@@ -28,6 +29,8 @@ class AppServiceProvider extends ServiceProvider
     {
         // Safe on older shared-host MySQL/MariaDB (index key limit with utf8mb4).
         Schema::defaultStringLength(191);
+
+        RateLimits::register();
 
         // The verification email: branded wording around Laravel's signed link.
         VerifyEmail::toMailUsing(fn (object $notifiable, string $url) => (new MailMessage)

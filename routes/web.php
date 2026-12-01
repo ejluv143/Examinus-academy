@@ -71,7 +71,7 @@ Route::middleware(['auth', 'verified', 'role:student'])->prefix('student')->name
     Route::get('documents', [StudentDocumentController::class, 'index'])->name('documents.index');
     Route::get('documents/{document}', [StudentDocumentController::class, 'show'])->name('documents.show');
     Route::get('documents/{document}/file', [StudentDocumentController::class, 'file'])->name('documents.file');
-    Route::put('documents/{document}/file', [StudentDocumentController::class, 'store'])->name('documents.store');
+    Route::put('documents/{document}/file', [StudentDocumentController::class, 'store'])->middleware('throttle:uploads')->name('documents.store');
     Route::get('documents/{document}/download/{format}', [StudentDocumentController::class, 'download'])->whereIn('format', ['pdf', 'docx'])->name('documents.download');
 
     Route::get('submissions', [SubmissionController::class, 'index'])->name('submissions.index');
@@ -190,7 +190,7 @@ Route::middleware(['auth'])->group(function () {
     Route::post('notifications/read-all', [NotificationController::class, 'readAll'])->name('notifications.read-all');
     Route::get('notifications/{id}/open', [NotificationController::class, 'open'])->name('notifications.open');
     Route::get('avatars/{user}', [ProfilePhotoController::class, 'show'])->name('avatar');
-    Route::post('profile/photo', [ProfilePhotoController::class, 'store'])->name('profile.photo.store');
+    Route::post('profile/photo', [ProfilePhotoController::class, 'store'])->middleware('throttle:uploads')->name('profile.photo.store');
     Route::delete('profile/photo', [ProfilePhotoController::class, 'destroy'])->name('profile.photo.destroy');
     Route::get('profile', [AccountController::class, 'profile'])->name('profile');
     Route::get('settings', [AccountController::class, 'settings'])->name('settings');

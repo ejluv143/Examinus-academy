@@ -59,6 +59,37 @@
             </section>
         </div>
 
+        @if ($db['ok'])
+            {{-- Database usage: what the provider's console shows, as far as the app itself can measure it. --}}
+            <section class="mt-space-xl" aria-labelledby="usage-h">
+                <h2 id="usage-h" class="font-heading text-[18px] font-semibold text-on-surface">Database usage</h2>
+                <div class="mt-space-sm grid grid-cols-1 gap-space-md md:grid-cols-3">
+                    <div class="rounded-xl bg-surface-container-low p-space-md">
+                        <div class="font-label-md text-label-md text-secondary">Response time</div>
+                        <div class="mt-1 font-heading text-[26px] font-semibold text-on-surface">{{ $db['latency_ms'] }} <span class="text-[14px] font-normal text-secondary">ms avg</span></div>
+                        <p class="mt-1 font-body-sm text-body-sm text-secondary">Slowest of 5 checks: {{ $db['slowest_ms'] }} ms</p>
+                    </div>
+                    <div class="rounded-xl bg-surface-container-low p-space-md">
+                        <div class="font-label-md text-label-md text-secondary">Connections now</div>
+                        <div class="mt-1 font-heading text-[26px] font-semibold text-on-surface">{{ $db['connections'] ?? 'n/a' }}</div>
+                        <p class="mt-1 font-body-sm text-body-sm text-secondary">Open sessions on the database server.</p>
+                    </div>
+                    <div class="rounded-xl bg-surface-container-low p-space-md">
+                        <div class="font-label-md text-label-md text-secondary">Storage used</div>
+                        <div class="mt-1 font-heading text-[26px] font-semibold text-on-surface">{{ $db['size_mb'] !== null ? $db['size_mb'].' MB' : 'unknown' }}</div>
+                        @if ($db['used_pct'] !== null)
+                            <div class="mt-2 h-2 overflow-hidden rounded-full bg-surface-container-highest" role="progressbar" aria-valuenow="{{ $db['used_pct'] }}" aria-valuemin="0" aria-valuemax="100" aria-label="Storage used"><div class="h-full rounded-full {{ $db['used_pct'] >= 80 ? 'bg-rose-500' : 'bg-primary' }}" style="width: {{ max(1, $db['used_pct']) }}%"></div></div>
+                            <p class="mt-1 font-body-sm text-body-sm text-secondary">{{ $db['used_pct'] }}% of {{ number_format($db['quota_mb']) }} MB allowed</p>
+                        @endif
+                    </div>
+                </div>
+                <p class="mt-space-sm font-body-sm text-body-sm text-secondary">
+                    Request Units (the plan allows {{ number_format($db['ru_quota']) }} a month) are counted only by the database provider, so they cannot be read from here.
+                    @if ($db['console_url'])<a href="{{ $db['console_url'] }}" target="_blank" rel="noopener" class="font-medium text-primary hover:underline">Open the provider console</a>@endif
+                </p>
+            </section>
+        @endif
+
         @if ($db['ok'] && $db['tables'])
             <section class="mt-space-xl">
                 <h2 class="font-heading text-[18px] font-semibold text-on-surface">Tables</h2>

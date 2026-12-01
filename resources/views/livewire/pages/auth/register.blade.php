@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\RateLimits;
 use App\Enums\UserRole;
 use App\Models\User;
 use App\Rules\SchoolEmail;
@@ -28,6 +29,8 @@ new #[Layout('layouts.guest')] class extends Component
      */
     public function register(): void
     {
+        RateLimits::hit('register-ip:'.request()->ip(), 30, 3600, 'email', 'sign-up attempts');
+
         $adviser = $this->type === 'adviser';
 
         $validated = $this->validate([
@@ -37,6 +40,8 @@ new #[Layout('layouts.guest')] class extends Component
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:'.User::class, new SchoolEmail],
             'password' => ['required', 'string', 'confirmed', Rules\Password::defaults()],
         ]);
+
+        RateLimits::hit('register-email:'.$validated['email'], 3, 3600, 'email', 'sign-up attempts for this email');
 
         $validated['password'] = Hash::make($validated['password']);
         unset($validated['type']);

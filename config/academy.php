@@ -19,4 +19,15 @@ return [
     // The Claude / Gemini CLI / Codex connector is a local program that runs next to the app (php artisan mcp:start).
     // It is for development machines; on a hosted site teachers cannot start it, so hide it there with ACADEMY_MCP_ENABLED=false.
     'mcp_enabled' => (bool) env('ACADEMY_MCP_ENABLED', true),
+
+    /*
+    | What the database plan allows, shown on the super admin System Health page. The defaults are TiDB Cloud's free
+    | plan; set these if the plan changes. Request Units are only measured by the provider, so the page links to its
+    | console instead of guessing a figure.
+    */
+    'database' => [
+        'storage_quota_mb' => (int) env('DB_STORAGE_QUOTA_MB', 5120),
+        'request_units_quota' => (int) env('DB_REQUEST_UNITS_QUOTA', 250000),
+        'console_url' => env('DB_CONSOLE_URL'),
+    ],
 ];
