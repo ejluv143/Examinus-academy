@@ -310,6 +310,8 @@ Tests run on a separate MySQL database, `academy_test`. `tests/TestCase.php` ref
 
 Test helpers give every generated team alias a fixed-width numeric suffix, so name-based assertions never match another team by accident.
 
+The `Term` factory (used by `openTerm()`) picks a random school year from 2030 to 2090, so a test that creates a term by hand uses a year outside that range (for example `2029-2030`); a year inside it can collide with the generated term and fail now and then.
+
 ### AI-assisted development (Laravel Boost)
 
 [Laravel Boost](https://laravel.com/docs/boost) runs a local **MCP server** so coding assistants such as Claude Code can read this app's real state instead of guessing: the database schema, the last error, log entries, and the Laravel docs for the installed versions. It is a dev dependency, so it is **not** part of the release package.
