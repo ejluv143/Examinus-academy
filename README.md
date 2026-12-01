@@ -443,6 +443,8 @@ The repository also ships a container build for Render, with a `render.yaml` blu
 
 **Email on Render:** Render blocks outgoing SMTP (port 587), so the Render deployment sends mail through the Gmail API over HTTPS. Set `MAIL_MAILER=gmail` (already in `render.yaml`), `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, `MAIL_FROM_ADDRESS` and `MAIL_FROM_NAME` in the Render dashboard; [docs/deploy-render.md](docs/deploy-render.md) shows how to get the Google values. Mail comes from that Gmail account (about 500 a day). `MAIL_MAILER=resend` is also supported once a domain is verified in Resend. Local development still uses SMTP through Mailpit.
 
+**Legal pages:** `/terms` and `/privacy` are public pages (Terms of Service and Privacy Policy). The sign-in and registration pages show a floating card linking to both. The privacy URL is also what Google's OAuth consent screen asks for when the Gmail sender app is published.
+
 A step-by-step runbook is tracked as [#10](https://github.com/ejluv143/Examinus-academy/issues/10). Nothing is deployed yet, and the cPanel details are provisional until school IT answers.
 
 ## Security and privacy
