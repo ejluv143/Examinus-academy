@@ -441,6 +441,8 @@ Production is the school's cPanel server. The plan, in short:
 
 The repository also ships a container build for Render, with a `render.yaml` blueprint, `Dockerfile.render`, and `docker/render/` (Apache, entrypoint and PHP settings). It runs against a managed MariaDB or MySQL database such as Aiven. The steps are in [`docs/deploy-render.md`](docs/deploy-render.md). `TRUSTED_PROXIES` is set so HTTPS and redirects work behind Render's load balancer. `ACADEMY_MCP_ENABLED` turns the AI connector section on or off in settings.
 
+**Email on Render:** Render blocks outgoing SMTP (port 587), so the Render deployment sends mail through Resend's HTTPS API. Set `MAIL_MAILER=resend`, `RESEND_API_KEY`, `MAIL_FROM_ADDRESS` and `MAIL_FROM_NAME` in the Render dashboard (`render.yaml` already sets the mailer and name). Until a domain is verified in Resend, mail sends only from `onboarding@resend.dev` and only reaches the Resend account owner's email, so verify a domain before real use. Local development still uses SMTP through Mailpit.
+
 A step-by-step runbook is tracked as [#10](https://github.com/ejluv143/Examinus-academy/issues/10). Nothing is deployed yet, and the cPanel details are provisional until school IT answers.
 
 ## Security and privacy
