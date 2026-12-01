@@ -451,6 +451,8 @@ The repository also ships a container build for Render, with a `render.yaml` blu
 
 **Database usage (super admin):** System Health shows response time (average and slowest of five checks), open connections, storage used against the plan allowance (`DB_STORAGE_QUOTA_MB`, default 5120) and a link to the provider console (`DB_CONSOLE_URL`). Request Units are counted only by the provider, so the page points to its console instead of guessing.
 
+**Live logs (super admin):** Super Admin → Logs shows the app's own log as it happens, with an All / Errors / Warnings / Requests filter, search and a Live tail that polls every 2 seconds. Every request is written to `storage/logs/live.log` (path only, never the query string; reset and verify links are masked; passwords, bearer tokens and keys are hidden when shown); the health check and the page's own polling are skipped. Warnings and errors reach the same file when `live` is in `LOG_STACK` (`stderr,live` in `render.yaml`, with `LOG_CHANNEL=stack`). The file restarts after `LIVE_LOG_MAX_KB` (5120) and, on Render's free plan, whenever the server restarts; with more than one instance each keeps its own file.
+
 A step-by-step runbook is tracked as [#10](https://github.com/ejluv143/Examinus-academy/issues/10). Nothing is deployed yet, and the cPanel details are provisional until school IT answers.
 
 ## Security and privacy

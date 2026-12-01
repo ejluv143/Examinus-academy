@@ -3,6 +3,7 @@
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\EnsureUserHasPermission;
 use App\Http\Middleware\EnsureUserHasRole;
+use App\Http\Middleware\LogRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -24,6 +25,9 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // A per-person (or per-address) baseline on every page and Livewire call; see App\Support\RateLimits.
         $middleware->appendToGroup('web', 'throttle:web');
+
+        // One line per request for the super admin Logs page.
+        $middleware->appendToGroup('web', LogRequests::class);
 
         // Behind a host's load balancer (Render, Laravel Cloud...) the request arrives as http. Set TRUSTED_PROXIES=* there
         // so Laravel reads X-Forwarded-Proto and builds https links; leave it unset on a plain server.
