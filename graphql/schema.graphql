@@ -104,6 +104,10 @@ type Mutation {
 
     sendMessage(conversationId: ID!, body: String! @rules(apply: ["max:2000"])): ChatMessage!
         @guard @field(resolver: "App\\GraphQL\\ChatApi@send")
+    "Answer a reviewer's comment on your team's file. The adviser is told."
+    replyToComment(commentId: ID!, body: String! @rules(apply: ["max:3000"])): ReviewComment!
+        @guard @field(resolver: "App\\GraphQL\\StudentApi@replyToComment")
+
     "Find or create the direct chat with a teammate or adviser."
     startDirectChat(userId: ID!): Conversation! @guard @field(resolver: "App\\GraphQL\\ChatApi@startDirect")
 }
@@ -207,6 +211,33 @@ type DocumentVersion {
     createdAt: DateTime!
     "Private: needs the student's session. Open it in the browser to download."
     downloadUrl: String!
+    "The reviewers' comment threads on this version, oldest first."
+    comments: [ReviewComment!]!
+}
+
+"A reviewer's comment (the first of a thread), with the replies under it."
+type ReviewComment {
+    id: ID!
+    author: String!
+    "Teacher, Coordinator and so on."
+    role: String!
+    "True when the signed-in student wrote it."
+    mine: Boolean!
+    "The PDF page it points to, when it points to one."
+    page: Int
+    body: String!
+    resolved: Boolean!
+    createdAt: DateTime!
+    replies: [ReviewReply!]!
+}
+
+type ReviewReply {
+    id: ID!
+    author: String!
+    role: String!
+    mine: Boolean!
+    body: String!
+    createdAt: DateTime!
 }
 
 type Journal {

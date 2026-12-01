@@ -7,6 +7,7 @@ use App\Enums\ProjectCategory;
 use App\Enums\TeamRole;
 use App\Enums\UserRole;
 use App\Exceptions\RuleViolation;
+use App\Models\Comment;
 use App\Models\Diagram;
 use App\Models\Document;
 use App\Models\DocumentVersion;
@@ -19,6 +20,7 @@ use App\Models\User;
 use App\Services\DiagramService;
 use App\Services\JournalService;
 use App\Services\ProjectService;
+use App\Services\ReviewService;
 use App\Services\SubmissionService;
 use App\Services\TeamService;
 use App\Support\Markdown;
@@ -37,6 +39,7 @@ class StudentApi
         private SubmissionService $submissions,
         private JournalService $journals,
         private DiagramService $diagrams,
+        private ReviewService $reviews,
     ) {}
 
     public function me($root, array $args): array
@@ -438,7 +441,43 @@ class StudentApi
             'id' => $v->id, 'number' => $v->number, 'originalName' => $v->original_name, 'size' => $v->size, 'humanSize' => $v->humanSize(),
             'note' => $v->note, 'isWritten' => $v->isWritten(), 'uploadedBy' => $v->uploader->name, 'createdAt' => $v->created_at,
             'downloadUrl' => route('student.submissions.download', $v),
+            'comments' => $this->presentComments($v),
         ];
+    }
+
+    /** The reviewers' comment threads on a version, so the team can read them and answer. */
+    private function presentComments(DocumentVersion $v): array
+    {
+        $v->loadMissing(['comments.author', 'comments.replies.author']);
+        $me = $this->user();
+
+        return $v->comments->whereNull('parent_id')->sortBy('id')->map(fn (Comment $c) => $this->presentComment($c, $me))->values()->all();
+    }
+
+    private function presentComment(Comment $c, User $me): array
+    {
+        $c->loadMissing(['author', 'replies.author']);
+
+        return [
+            'id' => $c->id, 'author' => $c->author->name, 'role' => $c->author->role->label(), 'mine' => $c->author_id === $me->id,
+            'page' => $c->page, 'body' => $c->body, 'resolved' => $c->isResolved(), 'createdAt' => $c->created_at,
+            'replies' => $c->replies->map(fn (Comment $r) => [
+                'id' => $r->id, 'author' => $r->author->name, 'role' => $r->author->role->label(), 'mine' => $r->author_id === $me->id,
+                'body' => $r->body, 'createdAt' => $r->created_at,
+            ])->all(),
+        ];
+    }
+
+    /** A team member answers a reviewer's comment. The adviser is told. */
+    public function replyToComment($root, array $args): array
+    {
+        $user = $this->student();
+        $comment = Comment::with('version.document.project.team')->find($args['commentId']) ?? throw new Error('That comment was not found.');
+        $this->authorizeOrFail('view', $comment->version->document->project);
+
+        $reply = $this->run(fn () => $this->reviews->reply($comment, $user, $args['body']));
+
+        return $this->presentComment($comment->fresh(), $user);
     }
 
     private function presentDiagram(Diagram $d): array

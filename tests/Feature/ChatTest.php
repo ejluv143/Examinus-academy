@@ -216,3 +216,27 @@ test('the conversations query lists who is in each chat', function () {
 
     expect($members['group'])->toBeTrue()->and($members['members'])->toHaveCount(4)->and($members['members'][0])->toBe('You')->and($members['members'])->toContain('Dr. Vance (adviser)');
 });
+
+test('a sent message is saved and is still there after the sender logs out and signs back in', function () {
+    $this->actingAs($this->a);
+    gql(CONVS);
+    $chat = ($this->team_chat)()->id;
+    gql(SEND, ['c' => $chat, 'b' => 'See you at the defense']);
+
+    // Saved in the database straight away, not in the session.
+    expect(Message::where('conversation_id', $chat)->where('user_id', $this->a->id)->where('body', 'See you at the defense')->count())->toBe(1);
+
+    // Log out for real.
+    $this->post('/logout')->assertRedirect('/');
+    $this->assertGuest();
+    expect(Message::where('body', 'See you at the defense')->count())->toBe(1);
+
+    // A teammate reads it while the sender is signed out.
+    $this->actingAs($this->b);
+    gql(READ, ['c' => $chat])->assertJsonPath('data.messages.0.body', 'See you at the defense');
+
+    // The sender signs back in and finds it too, in the same chat.
+    auth()->logout();
+    $this->actingAs($this->a);
+    gql(READ, ['c' => $chat])->assertJsonPath('data.messages.0.body', 'See you at the defense')->assertJsonPath('data.messages.0.author', $this->a->name);
+});

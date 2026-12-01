@@ -73,9 +73,44 @@
 
                                     <ul x-show="d.versions.length" x-cloak class="mt-space-sm space-y-1">
                                         <template x-for="(v, i) in d.versions" :key="v.id">
-                                            <li class="flex flex-col justify-between gap-space-xs md:flex-row md:items-center">
+                                            <li class="flex flex-col gap-space-xs">
+                                                <div class="flex flex-col justify-between gap-space-xs md:flex-row md:items-center">
                                                 <div class="min-w-0 font-body-sm text-body-sm" :class="i === 0 ? 'text-on-surface' : 'text-secondary'"><span class="font-semibold" x-text="'v' + v.number"></span> · <span x-text="v.originalName"></span><span x-show="v.isWritten" class="ml-1 rounded-full bg-surface-container px-1.5 py-0.5 font-label-sm text-label-sm text-secondary">written here</span> · <span x-text="v.humanSize"></span> · <span x-text="stamp(v.createdAt) + ' by ' + v.uploadedBy"></span><span x-show="v.note" class="italic" x-text="' · “' + v.note + '”'"></span></div>
                                                 <a :href="v.downloadUrl" class="flex shrink-0 items-center gap-1 font-label-md text-label-md font-semibold text-primary hover:underline"><span class="material-symbols-outlined text-[16px]">download</span>Download</a>
+                                                </div>
+                                                <div x-show="v.comments.length" x-cloak>
+                                                    <button type="button" @click="openComments[v.id] = ! openComments[v.id]" :aria-expanded="!! openComments[v.id]" class="inline-flex items-center gap-1 rounded-full bg-secondary-container px-2.5 py-0.5 font-label-sm text-label-sm font-semibold text-on-secondary-container">
+                                                        <span class="material-symbols-outlined text-[14px]">forum</span>
+                                                        <span x-text="v.comments.length + (v.comments.length === 1 ? ' reviewer comment' : ' reviewer comments')"></span>
+                                                    </button>
+                                                    <ul x-show="openComments[v.id]" x-cloak class="mt-space-xs space-y-space-sm">
+                                                        <template x-for="c in v.comments" :key="c.id">
+                                                            <li class="rounded-lg bg-surface-container-low p-space-sm">
+                                                                <div class="flex flex-wrap items-center gap-x-2 font-label-sm text-label-sm text-secondary">
+                                                                    <span class="font-semibold text-on-surface" x-text="c.author"></span>
+                                                                    <span x-text="c.role"></span>
+                                                                    <span x-show="c.page" x-text="'· page ' + c.page"></span>
+                                                                    <span x-text="'· ' + new Date(c.createdAt).toLocaleString()"></span>
+                                                                    <span x-show="c.resolved" class="rounded-full bg-emerald-100 px-1.5 text-emerald-800">Resolved</span>
+                                                                </div>
+                                                                <p class="mt-1 whitespace-pre-line font-body-md text-body-md text-on-surface" x-text="c.body"></p>
+                                                                <ul x-show="c.replies.length" class="mt-space-xs space-y-space-xs border-l-2 border-outline-variant/60 pl-space-sm">
+                                                                    <template x-for="r in c.replies" :key="r.id">
+                                                                        <li>
+                                                                            <div class="font-label-sm text-label-sm text-secondary"><span class="font-semibold text-on-surface" x-text="r.mine ? 'You' : r.author"></span> <span x-text="'· ' + new Date(r.createdAt).toLocaleString()"></span></div>
+                                                                            <p class="whitespace-pre-line font-body-md text-body-md text-on-surface" x-text="r.body"></p>
+                                                                        </li>
+                                                                    </template>
+                                                                </ul>
+                                                                <form @submit.prevent="reply(c)" class="mt-space-xs flex items-end gap-space-xs">
+                                                                    <label class="sr-only" :for="'reply-' + c.id">Reply to this comment</label>
+                                                                    <textarea :id="'reply-' + c.id" x-model="replies[c.id]" rows="1" maxlength="3000" placeholder="Reply to your reviewer" class="min-h-9 flex-1 resize-y rounded-lg border-0 bg-surface px-space-sm py-1.5 font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"></textarea>
+                                                                    <button :disabled="! (replies[c.id] || '').trim() || replying === c.id" class="rounded-lg bg-primary px-space-md py-1.5 font-label-md text-label-md font-semibold text-on-primary disabled:opacity-50" x-text="replying === c.id ? 'Sending…' : 'Reply'"></button>
+                                                                </form>
+                                                            </li>
+                                                        </template>
+                                                    </ul>
+                                                </div>
                                             </li>
                                         </template>
                                     </ul>
@@ -89,16 +124,28 @@
     </div>
 
     <script>
-        const UPLOAD_FIELDS = 'id number originalName humanSize note isWritten uploadedBy createdAt downloadUrl';
+        const UPLOAD_FIELDS = 'id number originalName humanSize note isWritten uploadedBy createdAt downloadUrl comments { id author role mine page body resolved createdAt replies { id author role mine body createdAt } }';
 
         function submissionsApp(maxMb) {
             return {
-                maxMb, deliverables: [], files: {}, notes: {}, open: null, busy: null, loaded: false, status: '', error: '',
+                maxMb, deliverables: [], files: {}, notes: {}, open: null, busy: null, loaded: false, status: '', error: '', openComments: {}, replies: {}, replying: null,
                 async load() {
                     try {
                         this.deliverables = (await gql('{ deliverables { code title stage kind format extensions isUpload status statusLabel reviewNote versions { ' + UPLOAD_FIELDS + ' } } }')).deliverables;
                         this.loaded = true;
                     } catch (e) { this.error = e.message; }
+                },
+                // The team answers a reviewer's comment; the adviser is told.
+                async reply(c) {
+                    const body = (this.replies[c.id] || '').trim();
+                    if (! body || this.replying) return;
+                    this.replying = c.id; this.error = '';
+                    try {
+                        await gql('mutation($c: ID!, $b: String!) { replyToComment(commentId: $c, body: $b) { id } }', { c: c.id, b: body });
+                        this.replies[c.id] = '';
+                        await this.load();
+                    } catch (e) { this.error = e.message; }
+                    this.replying = null;
                 },
                 stages() {
                     const groups = [];

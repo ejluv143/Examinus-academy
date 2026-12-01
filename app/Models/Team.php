@@ -46,6 +46,11 @@ class Team extends Model
         return $this->members()->whereNull('left_at');
     }
 
+    public function instruments(): HasMany
+    {
+        return $this->hasMany(Instrument::class);
+    }
+
     public function project(): HasOne
     {
         return $this->hasOne(Project::class);

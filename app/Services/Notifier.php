@@ -6,6 +6,7 @@ use App\Models\Consultation;
 use App\Models\Defense;
 use App\Models\Document;
 use App\Models\Event;
+use App\Models\Instrument;
 use App\Models\Journal;
 use App\Models\PanelMember;
 use App\Models\Project;
@@ -40,6 +41,9 @@ class Notifier
         $after = $e->after ?? [];
 
         match ($e->type) {
+            'instrument.shared' => $this->instrument($subject, fn (Instrument $i, Project $p, Team $t) => $this->tell($this->advisers($p), $actor, 'New form from Team '.$t->alias, $who.' shared the '.$i->typeLabel().' with you.', route('instrument-reviews.show', $i), 'fact_check', 'document')),
+            'instrument.approved' => $this->instrument($subject, fn (Instrument $i, Project $p, Team $t) => $this->tell($this->members($t), $actor, 'Form approved', $who.' approved your '.$i->typeLabel().' with a score of '.($after['total'] ?? '').'.', route('student.instruments.index'), 'verified', 'document')),
+            'instrument.returned' => $this->instrument($subject, fn (Instrument $i, Project $p, Team $t) => $this->tell($this->members($t), $actor, 'Form returned for revision', $who.' returned your '.$i->typeLabel().'. Read the remarks, fix it and share it again.', route('student.instruments.index'), 'rate_review', 'document')),
             'project.submitted' => $this->project($subject, fn (Project $p, Team $t) => $this->tell($this->advisers($p), $actor, 'Proposal submitted', 'Team '.$t->alias.' is waiting for your decision.', route('projects.show', $t), 'rule', 'proposal')),
             'project.approved' => $this->project($subject, fn (Project $p, Team $t) => $this->tell($this->members($t), $actor, 'Your proposal was approved', $who.' approved your proposal.', route('student.project.show'), 'task_alt', 'proposal')),
             'project.revision_requested' => $this->project($subject, fn (Project $p, Team $t) => $this->tell($this->members($t), $actor, 'Your adviser asked for changes', $who.' sent your proposal back'.(! empty($after['note']) ? ': '.str($after['note'])->limit(80) : '.'), route('student.project.show'), 'rate_review', 'proposal')),
@@ -98,6 +102,13 @@ class Notifier
     {
         if ($subject instanceof Project && $subject->team) {
             $then($subject, $subject->team);
+        }
+    }
+
+    private function instrument($subject, callable $then): void
+    {
+        if ($subject instanceof Instrument && $subject->team?->project) {
+            $then($subject, $subject->team->project, $subject->team);
         }
     }
 
