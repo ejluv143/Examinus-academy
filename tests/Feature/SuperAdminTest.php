@@ -144,13 +144,15 @@ test('a failed job is flagged on the dashboard', function () {
     $this->actingAs($this->boss)->get('/super-admin/system')->assertSee('1 failed');
 });
 
+// The Term factory picks a year from 2030 to 2090 for the term every test opens, so a term made by hand here uses
+// 2029-2030, a year the factory can never pick (2031-2032 collided with it now and then and failed CI).
 test('a super admin opens a term and makes it current', function () {
     $old = Term::current();
 
-    $this->actingAs($this->boss)->post('/super-admin/terms', ['school_year' => '2031-2032', 'semester' => 1, 'make_current' => 1])->assertSessionHas('status');
+    $this->actingAs($this->boss)->post('/super-admin/terms', ['school_year' => '2029-2030', 'semester' => 1, 'make_current' => 1])->assertSessionHas('status');
 
-    $term = Term::where('school_year', '2031-2032')->first();
-    expect($term->is_current)->toBeTrue()->and($old->fresh()->is_current)->toBeFalse()->and($term->label)->toBe('AY 2031–2032 • Term 1');
+    $term = Term::where('school_year', '2029-2030')->first();
+    expect($term->is_current)->toBeTrue()->and($old->fresh()->is_current)->toBeFalse()->and($term->label)->toBe('AY 2029–2030 • Term 1');
 
     $this->actingAs($this->boss)->post("/super-admin/terms/{$old->id}/current");
     expect($old->fresh()->is_current)->toBeTrue()->and($term->fresh()->is_current)->toBeFalse();
@@ -160,8 +162,8 @@ test('a super admin opens a term and makes it current', function () {
 test('bad or duplicate terms are refused', function () {
     $this->actingAs($this->boss)->post('/super-admin/terms', ['school_year' => '2031-2035', 'semester' => 1])->assertSessionHasErrors('school_year');
     $this->actingAs($this->boss)->post('/super-admin/terms', ['school_year' => '2031', 'semester' => 1])->assertSessionHasErrors('school_year');
-    $this->actingAs($this->boss)->post('/super-admin/terms', ['school_year' => '2031-2032', 'semester' => 1]);
-    $this->actingAs($this->boss)->post('/super-admin/terms', ['school_year' => '2031-2032', 'semester' => 1])->assertSessionHasErrors('semester');
+    $this->actingAs($this->boss)->post('/super-admin/terms', ['school_year' => '2029-2030', 'semester' => 1]);
+    $this->actingAs($this->boss)->post('/super-admin/terms', ['school_year' => '2029-2030', 'semester' => 1])->assertSessionHasErrors('semester');
 });
 
 test('the permissions page shows roles against permissions', function () {
