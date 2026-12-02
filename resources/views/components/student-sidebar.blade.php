@@ -8,6 +8,7 @@
         ['label' => 'My Documents', 'icon' => 'article', 'route' => 'student.documents.index', 'match' => 'student.documents.*'],
         ['label' => 'Consultations', 'icon' => 'event_available', 'route' => 'student.consultations.index', 'match' => 'student.consultations.*'],
         ['label' => 'Progress Journal', 'icon' => 'edit_note', 'route' => 'student.journal.index', 'match' => 'student.journal.*'],
+        ['label' => 'Peer Evaluation', 'icon' => 'reviews', 'route' => 'student.peer-evaluation.index', 'match' => 'student.peer-evaluation.*'],
         ['label' => 'Diagrams', 'icon' => 'account_tree', 'route' => 'student.diagrams.index', 'match' => 'student.diagrams.*'],
         ['label' => 'Settings', 'icon' => 'settings', 'route' => 'settings', 'match' => 'settings'],
     ];

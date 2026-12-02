@@ -14,7 +14,7 @@ class EventLabels
         'project.submitted' => 'submitted the proposal', 'instrument.created' => 'started a test or research form', 'instrument.uploaded' => 'uploaded a test or research form', 'instrument.shared' => 'shared a test or research form', 'instrument.approved' => 'approved a test or research form', 'instrument.returned' => 'returned a test or research form for revision', 'document.uploaded' => 'uploaded a file', 'project.approved' => 'approved the proposal', 'project.revision_requested' => 'asked for revisions',
         'consultation.logged' => 'logged a consultation', 'consultation.started' => 'started a consultation', 'consultation.ended' => 'ended a consultation', 'consultation.cancelled' => 'cancelled a consultation', 'journal.acknowledged' => 'acknowledged a journal entry',
         'defense.scheduled' => 'scheduled a defense', 'defense.updated' => 'changed a defense date or venue', 'panel.assigned' => 'added a panelist', 'panel.removed' => 'removed a panelist',
-        'evaluation.scored' => 'saved evaluation scores', 'evaluation.issued' => 'issued the verdict',
+        'evaluation.scored' => 'saved evaluation scores', 'evaluation.issued' => 'issued the verdict', 'peer.evaluated' => 'answered the peer evaluation',
         'criteria.added' => 'added an evaluation criterion', 'criteria.updated' => 'changed an evaluation criterion', 'criteria.removed' => 'removed an evaluation criterion',
         'finding.added' => 'recorded a finding', 'finding.verified' => 'verified a finding',
         'approval.signed' => 'recorded a signature', 'approval.unsigned' => 'removed a recorded signature', 'approval.completed' => 'completed the approval sheet',

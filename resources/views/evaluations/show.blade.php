@@ -108,6 +108,31 @@
             <div class="mt-space-xl flex items-start gap-space-sm rounded-xl bg-surface-container-low p-space-md"><span class="material-symbols-outlined text-[20px] text-outline">visibility</span><p class="font-body-md text-body-md text-secondary">{{ auth()->user()->hasRole(\App\Enums\UserRole::Coordinator, \App\Enums\UserRole::Admin) ? 'View only. The panelists and the adviser enter the scores, and the panel chair issues the verdict.' : 'You can read this evaluation. You have no part of it to fill in.' }}</p></div>
         @endif
 
+        {{-- Peer evaluation the students answered: only for the adviser and the coordinator --}}
+        @if ($peer)
+            <section class="mt-space-xl">
+                <div class="flex flex-wrap items-baseline justify-between gap-space-sm"><h2 class="font-headline-sm text-headline-sm text-on-surface">Peer evaluation from the team</h2><span class="font-label-sm text-label-sm text-outline">{{ $peer['answered'] }} of {{ $peer['members'] }} members answered</span></div>
+                <div class="mt-space-sm overflow-x-auto">
+                    <table class="w-full min-w-[30rem] text-left">
+                        <thead><tr class="border-b border-outline-variant/40 font-label-sm text-label-sm uppercase tracking-wider text-secondary">
+                            <th class="py-space-xs pr-space-md">Student</th><th class="px-space-sm py-space-xs text-right">Own rating <span class="text-outline">/5</span></th><th class="px-space-sm py-space-xs text-right">From teammates <span class="text-outline">/5</span></th><th class="py-space-xs pl-space-sm text-right">Equals <span class="text-outline">/{{ $fmt($peer['max']) }}</span></th>
+                        </tr></thead>
+                        <tbody class="divide-y divide-outline-variant/40">
+                            @foreach ($peer['rows'] as $row)
+                                <tr>
+                                    <td class="py-space-sm pr-space-md"><div class="font-label-md text-label-md font-semibold text-on-surface">{{ $row['member']->user->name }}</div><div class="font-body-sm text-body-sm text-secondary">{{ $row['member']->role->label() }}</div></td>
+                                    <td class="px-space-sm py-space-sm text-right font-data-tabular text-data-tabular text-on-surface">{{ $fmt($row['self']) }}</td>
+                                    <td class="px-space-sm py-space-sm text-right font-data-tabular text-data-tabular text-on-surface">{{ $fmt($row['average']) }} <span class="text-outline">({{ $row['count'] }} of {{ $peer['members'] - 1 }})</span></td>
+                                    <td class="py-space-sm pl-space-sm text-right font-data-tabular text-data-tabular font-semibold text-on-surface">{{ $fmt($row['points']) }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+                <p class="mt-space-xs font-body-sm text-body-sm text-outline">Each student rated every member from 1 to 5. The teammates' average leaves out the student's own rating. Students never see these numbers.</p>
+            </section>
+        @endif
+
         {{-- Results --}}
         <section class="mt-space-xl">
             <div class="flex flex-wrap items-baseline justify-between gap-space-sm"><h2 class="font-headline-sm text-headline-sm text-on-surface">Result per student</h2><span class="font-label-sm text-label-sm text-outline">{{ $profile['rule'] }}</span></div>

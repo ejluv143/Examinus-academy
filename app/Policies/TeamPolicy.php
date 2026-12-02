@@ -30,4 +30,14 @@ class TeamPolicy
     {
         return $user->isStudent() && $team->hasMember($user);
     }
+
+    /** What the members gave each other in the peer evaluation: the team's adviser, coordinators and admins. Never a student, never a panelist. */
+    public function viewPeerEvaluations(User $user, Team $team): bool
+    {
+        if ($user->hasPermission(Permission::TeamsViewAll)) {
+            return true;
+        }
+
+        return $user->hasRole(UserRole::Faculty) && (bool) $team->project?->isAdvisedBy($user);
+    }
 }
