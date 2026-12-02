@@ -15,11 +15,16 @@
                 <h1 class="mt-0.5 font-heading text-[22px] font-semibold leading-tight text-on-surface">{{ $document->deliverable->title() }}</h1>
             </div>
             <div class="flex flex-wrap items-center gap-space-xs">
+                @if ($embed)
+                    {{-- In the team page's panel only the final document is shown, not the earlier versions. --}}
+                    <span class="rounded-full bg-primary-container px-3 py-1 font-label-md text-label-md text-on-primary" title="{{ $version->created_at->format('M j, Y g:i A') }}">Final document</span>
+                @else
                 <div class="flex items-center gap-1 rounded-full bg-surface-container-low p-0.5">
                     @foreach ($document->versions->sortBy('number') as $v)
                         <a href="{{ route('reviews.show', ['version' => $v] + ($embed ? ['embed' => 1] : [])) }}" @class(['rounded-full px-3 py-1 font-label-md text-label-md', 'bg-primary-container text-on-primary' => $v->id === $version->id, 'text-secondary hover:text-on-surface' => $v->id !== $version->id]) title="{{ $v->created_at->format('M j, Y g:i A') }}">v{{ $v->number }}</a>
                     @endforeach
                 </div>
+                @endif
                 @if ($version->isPdf())
                     @unless ($embed)
                     <button type="button" @click="full = true" class="flex items-center gap-1 rounded-lg bg-primary-container px-space-md py-space-xs font-label-md text-label-md font-medium text-on-primary transition-colors hover:bg-primary"><span class="material-symbols-outlined text-[18px]">fullscreen</span>Full view</button>

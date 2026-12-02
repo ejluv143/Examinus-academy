@@ -87,6 +87,7 @@ Route::middleware(['auth', 'verified', 'role:student'])->prefix('student')->name
 
     Route::get('submissions', [SubmissionController::class, 'index'])->name('submissions.index');
     Route::get('submissions/files/{version}', [SubmissionController::class, 'download'])->name('submissions.download');
+    Route::delete('submissions/files/{version}', [SubmissionController::class, 'destroy'])->name('submissions.destroy');
 });
 
 Route::middleware(['auth', 'verified', 'permission:projects.view'])->prefix('projects')->name('projects.')->group(function () {

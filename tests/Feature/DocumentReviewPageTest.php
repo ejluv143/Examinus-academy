@@ -277,12 +277,12 @@ test('posting from inside the frame keeps the person in the frame, and posting f
     expect(Comment::where('body', 'Cite the survey.')->exists())->toBeTrue();
 });
 
-test('the version switch inside the frame stays in the frame, and strangers still cannot open it', function () {
+test('the frame shows only the final version, and strangers still cannot open it', function () {
     $v1 = uploadFor($this->member, 'D4', 'one.pdf');
     $v2 = uploadFor($this->member, 'D4', 'two.pdf');
 
     $this->actingAs($this->coordinator)->get(route('reviews.show', ['version' => $v2, 'embed' => 1]))->assertOk()
-        ->assertSee(route('reviews.show', ['version' => $v1, 'embed' => 1]), false);
+        ->assertDontSee(route('reviews.show', ['version' => $v1, 'embed' => 1]), false)->assertSee('Final document');
 
     $stranger = User::factory()->faculty()->create();
     $this->actingAs($stranger)->get(route('reviews.show', ['version' => $v1, 'embed' => 1]))->assertForbidden();

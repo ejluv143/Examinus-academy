@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\DocumentVersion;
 use App\Models\Term;
 use App\Services\ProjectService;
+use App\Services\SubmissionService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -38,5 +39,15 @@ class SubmissionController extends Controller
         abort_unless(Storage::disk('local')->exists($version->path), 404);
 
         return Storage::disk('local')->download($version->path, $version->original_name);
+    }
+
+    /** The uploader removes one version; the other versions stay. */
+    public function destroy(Request $request, DocumentVersion $version, SubmissionService $submissions)
+    {
+        $this->authorize('delete', $version);
+
+        $submissions->deleteVersion($version, $request->user());
+
+        return response()->json(['deleted' => $version->number]);
     }
 }

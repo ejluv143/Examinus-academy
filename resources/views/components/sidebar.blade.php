@@ -37,8 +37,6 @@
         $items = [
             ['label' => 'Panel Overview',   'icon' => 'dashboard',      'route' => 'dashboard'],
             ['label' => 'Panel Teams',      'icon' => 'groups',         'route' => 'projects.index', 'match' => 'projects.*', 'permission' => 'projects.view'],
-            ['label' => 'Document Reviews', 'icon' => 'find_in_page',   'route' => 'reviews.index', 'match' => 'reviews.*', 'permission' => 'reviews.view'],
-            ['label' => 'Diagrams',         'icon' => 'account_tree',   'route' => 'diagrams.index', 'match' => 'diagrams.*', 'permission' => 'diagrams.view'],
             ['label' => 'Defense Schedule', 'icon' => 'calendar_today', 'route' => 'schedule.index', 'permission' => 'schedule.view'],
             ['label' => 'Score Sheets',     'icon' => 'assignment_turned_in', 'route' => 'evaluations.index', 'match' => 'evaluations.*', 'permission' => 'evaluations.view'],
             ['label' => 'Settings',         'icon' => 'settings',       'route' => 'settings'],

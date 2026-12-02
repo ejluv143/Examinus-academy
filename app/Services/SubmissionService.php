@@ -80,6 +80,33 @@ class SubmissionService
         return $this->record($project, $deliverable, $actor, $path, Str::slug($deliverable->value.' '.$deliverable->title()).'.pdf', 'application/pdf', strlen($pdf), hash('sha256', $pdf), $note, $markdown);
     }
 
+    /** Delete one version (its file and comments). The document goes when its last version does; otherwise it waits for the adviser again. */
+    public function deleteVersion(DocumentVersion $version, User $actor): void
+    {
+        DB::transaction(function () use ($version, $actor) {
+            $document = Document::query()->lockForUpdate()->findOrFail($version->document_id);
+
+            if ($document->status === Document::APPROVED) {
+                throw new RuleViolation($document->deliverable->value.' was approved by your adviser. Ask your adviser to return it first.');
+            }
+
+            Event::record('document.version_deleted', $document, $actor, null, [
+                'deliverable' => $document->deliverable->value, 'version' => $version->number, 'sha256' => $version->sha256,
+            ]);
+
+            $path = $version->path;
+            $version->delete();
+
+            if ($document->versions()->doesntExist()) {
+                $document->delete();
+            } else {
+                $document->update(['status' => Document::SUBMITTED, 'review_note' => null, 'reviewed_by' => null, 'reviewed_at' => null]);
+            }
+
+            DB::afterCommit(fn () => Storage::disk('local')->delete($path));
+        });
+    }
+
     /** The latest written text of a deliverable, to start editing from. */
     public function writtenSource(Project $project, Deliverable $deliverable): ?string
     {
