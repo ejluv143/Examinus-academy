@@ -26,6 +26,7 @@
                             <div>
                                 <div class="font-label-md text-label-md font-semibold text-on-surface">{{ $part['label'] }}</div>
                                 <div class="font-body-sm text-body-sm text-secondary">Worth {{ $part['max'] }} points · {{ $part['shared'] ? 'one score for the team' : 'one score per student' }} · entered by {{ ['panel' => 'the panel', 'adviser' => 'the adviser'][$part['by']] }}</div>
+                                @if ($part['key'] === 'peer')<div class="font-body-sm text-body-sm text-secondary">Students rate themselves and each teammate on these criteria, on their Peer Evaluation page. Until the weights reach 100% they give one overall rating.</div>@endif
                             </div>
                             <span class="inline-flex items-center gap-1.5 font-label-md text-label-md {{ $part['usable'] ? 'text-emerald-700' : ($part['criteria']->isEmpty() ? 'text-secondary' : 'text-amber-800') }}"><span class="h-2 w-2 rounded-full {{ $part['usable'] ? 'bg-emerald-500' : ($part['criteria']->isEmpty() ? 'bg-outline' : 'bg-amber-500') }}"></span>{{ $part['usable'] ? 'In use · 100%' : ($part['criteria']->isEmpty() ? 'Single score' : rtrim(rtrim(number_format($part['total'], 2), '0'), '.').'% of 100% · '.rtrim(rtrim(number_format($left, 2), '0'), '.').'% to go') }}</span>
                         </div>

@@ -129,7 +129,7 @@
                         </tbody>
                     </table>
                 </div>
-                <p class="mt-space-xs font-body-sm text-body-sm text-outline">Each student rated every member from 1 to 5. The teammates' average leaves out the student's own rating. Students never see these numbers.</p>
+                <p class="mt-space-xs font-body-sm text-body-sm text-outline">@if ($peer['criteria'])Each student rated every member from 1 to 5 on {{ collect($peer['criteria'])->map(fn ($c) => $c['label'].' ('.$fmt($c['weight']).'%)')->join(', ', ' and ') }}; a rating counts for its criterion's weight. @else Each student rated every member from 1 to 5. @endif The teammates' average leaves out the student's own rating. Students never see these numbers.</p>
             </section>
         @endif
 

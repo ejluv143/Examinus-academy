@@ -29,6 +29,7 @@ class PeerEvaluationController extends Controller
             'me' => $me,
             // The student first, then the teammates.
             'members' => $team->activeMembers()->with('user')->orderBy('id')->get()->sortBy(fn ($m) => $m->id !== $me->id)->values(),
+            'criteria' => $this->peers->criteria(),
             'given' => $this->peers->given($me),
             'scale' => PeerEvaluationService::SCALE,
             'locked' => $this->peers->isLocked($team),
