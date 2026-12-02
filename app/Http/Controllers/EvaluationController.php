@@ -8,6 +8,7 @@ use App\Models\Finding;
 use App\Models\Term;
 use App\Services\FindingService;
 use App\Services\GradingService;
+use App\Services\PeerEvaluationService;
 use App\Support\FacultyMode;
 use App\Support\IsoQualityCriteria;
 use Illuminate\Http\RedirectResponse;
@@ -52,7 +53,7 @@ class EvaluationController extends Controller
         ]);
     }
 
-    public function show(Request $request, Defense $defense)
+    public function show(Request $request, Defense $defense, PeerEvaluationService $peers)
     {
         $this->authorize('evaluate', $defense);
         $user = $request->user();
@@ -60,6 +61,7 @@ class EvaluationController extends Controller
 
         $profile = $this->grading->profile($defense->kind);
         $mine = $this->grading->partsFor($defense, $user);
+        $peerPart = collect($profile['parts'])->firstWhere('key', 'peer');
 
         return view('evaluations.show', [
             'defense' => $defense,
@@ -76,6 +78,8 @@ class EvaluationController extends Controller
             'panelCount' => $this->grading->scorers($defense)->count(),
             'canScore' => $user->can('score', $defense),
             'isPanelist' => $this->grading->scorers($defense)->contains('user_id', $user->id),
+            // What the students gave each other, beside the peer part it feeds.
+            'peer' => $peerPart && $user->can('viewPeerEvaluations', $defense->team) ? $peers->results($defense->team, $peerPart['max']) : null,
         ]);
     }
 

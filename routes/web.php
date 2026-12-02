@@ -25,6 +25,7 @@ use App\Http\Controllers\Student\DiagramController;
 use App\Http\Controllers\Student\DocumentController as StudentDocumentController;
 use App\Http\Controllers\Student\InstrumentController;
 use App\Http\Controllers\Student\JournalController;
+use App\Http\Controllers\Student\PeerEvaluationController;
 use App\Http\Controllers\Student\ProjectController;
 use App\Http\Controllers\Student\SubmissionController;
 use App\Http\Controllers\Student\TeamController;
@@ -60,6 +61,9 @@ Route::middleware(['auth', 'verified', 'role:student'])->prefix('student')->name
     Route::get('proposal', [ProjectController::class, 'show'])->name('project.show');
 
     Route::get('journal', [JournalController::class, 'index'])->name('journal.index');
+
+    Route::get('peer-evaluation', [PeerEvaluationController::class, 'index'])->name('peer-evaluation.index');
+    Route::put('peer-evaluation', [PeerEvaluationController::class, 'update'])->name('peer-evaluation.update');
 
     Route::get('consultations', [StudentConsultationController::class, 'index'])->name('consultations.index');
     Route::post('consultations/start', [StudentConsultationController::class, 'start'])->name('consultations.start');
