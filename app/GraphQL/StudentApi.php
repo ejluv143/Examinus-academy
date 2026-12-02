@@ -439,7 +439,7 @@ class StudentApi
 
         return [
             'id' => $v->id, 'number' => $v->number, 'originalName' => $v->original_name, 'size' => $v->size, 'humanSize' => $v->humanSize(),
-            'note' => $v->note, 'isWritten' => $v->isWritten(), 'uploadedBy' => $v->uploader->name, 'canDelete' => $v->uploaded_by === auth()->id() && $v->document->status !== \App\Models\Document::APPROVED, 'createdAt' => $v->created_at,
+            'note' => $v->note, 'isWritten' => $v->isWritten(), 'uploadedBy' => $v->uploader->name, 'canDelete' => $v->uploaded_by === auth()->id() && $v->document->status !== Document::APPROVED, 'createdAt' => $v->created_at,
             'downloadUrl' => route('student.submissions.download', $v),
             'comments' => $this->presentComments($v),
         ];

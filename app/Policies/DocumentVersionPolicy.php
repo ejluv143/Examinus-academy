@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Models\Document;
 use App\Models\DocumentVersion;
 use App\Models\User;
 
@@ -17,7 +18,7 @@ class DocumentVersionPolicy
     public function delete(User $user, DocumentVersion $version): bool
     {
         return $version->uploaded_by === $user->id
-            && $version->document->status !== \App\Models\Document::APPROVED
+            && $version->document->status !== Document::APPROVED
             && $user->can('view', $version->document->project);
     }
 }
