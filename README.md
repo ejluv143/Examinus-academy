@@ -125,7 +125,7 @@ Then open:
 | Mail inbox (Mailpit) | http://localhost:8025 |
 | MySQL from the host | `127.0.0.1:3307` (user and database `academy`; see `docker-compose.yml`) |
 
-`php artisan db:seed` creates a **local-only** development account. Its email and password are in `database/seeders/DatabaseSeeder.php`. The seeder does nothing outside the `local` and `testing` environments.
+`php artisan db:seed` creates **local-only** development accounts, with three students already on one team. Their emails and password are in `database/seeders/DatabaseSeeder.php`. The seeder does nothing outside the `local` and `testing` environments.
 
 ### Notes
 
@@ -159,7 +159,7 @@ php artisan academy:user coordinator@school.edu.ph "Head Coordinator" coordinato
 
 Pass `--password=` only in scripts that already keep the secret safe.
 
-The local seeder (`php artisan db:seed`) creates a current term and five accounts: a coordinator (`dev@example.test`), a demo student (`student@example.test`) and three faculty (`faculty1@example.test` to `faculty3@example.test`). They share one password, set by `DEV_ACCOUNT_PASSWORD` in `.env` and defaulting to the value in `database/seeders/DatabaseSeeder.php`. The seeder does nothing outside the `local` and `testing` environments.
+The local seeder (`php artisan db:seed`) creates a current term and seven accounts: a coordinator (`dev@example.test`), three students (`student@example.test`, `student2@example.test` and `student3@example.test`) and three faculty (`faculty1@example.test` to `faculty3@example.test`). The three students are already on one team: the team `student@example.test` is on, or a new "Demo Team" when they have none. A student is placed once per term and is not put back after leaving. The accounts share one password, set by `DEV_ACCOUNT_PASSWORD` in `.env` and defaulting to the value in `database/seeders/DatabaseSeeder.php`. The seeder does nothing outside the `local` and `testing` environments.
 
 In production create the first term by hand. New teams are created in the **current** term:
 
