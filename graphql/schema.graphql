@@ -208,6 +208,8 @@ type DocumentVersion {
     "True when it was written in the app rather than uploaded."
     isWritten: Boolean!
     uploadedBy: String!
+    "True when the signed-in student uploaded it and the deliverable is not approved yet."
+    canDelete: Boolean!
     createdAt: DateTime!
     "Private: needs the student's session. Open it in the browser to download."
     downloadUrl: String!

@@ -83,8 +83,16 @@ class ProjectRegistryController extends Controller
         $reviewed = $instruments->filter(fn ($i) => $i->review?->reviewed_at)->count();
         $list = $diagrams->sortByDesc('updated_at')->values();
 
+        // Every file the team has submitted (the latest of each), in guideline order, so the panel can open any of them.
+        $files = $documents->filter(fn ($d) => $d->versions->isNotEmpty() && $d->deliverable->isUpload())
+            ->sortBy(fn ($d) => (int) substr($d->deliverable->value, 1))
+            ->map(fn ($d) => ['id' => $d->versions->first()->id, 'code' => $d->deliverable->value, 'title' => $d->deliverable->title(), 'stage' => $d->deliverable->stage(),
+                'url' => route('reviews.show', ['version' => $d->versions->first(), 'embed' => 1]), 'download' => route('projects.download', $d->versions->first())])
+            ->values()->all();
+
         return [
             'version' => $version,
+            'files' => $files,
             'tabs' => [
                 ['key' => 'doc', 'icon' => 'find_in_page', 'label' => 'The submitted document', 'ready' => (bool) $version,
                     'stat' => $version ? $version->document->deliverable->value.' · '.$version->document->deliverable->title().' (v'.$version->number.')' : 'No file uploaded yet'],

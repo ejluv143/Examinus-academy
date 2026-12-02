@@ -125,3 +125,36 @@ test('the catalogue covers D1 to D19', function () {
         ->and(collect(Deliverable::uploads())->map->value->all())
         ->toBe(['D4', 'D6', 'D7', 'D8', 'D10', 'D11', 'D12', 'D13', 'D15', 'D16', 'D17', 'D18']);
 });
+
+test('the uploader deletes one version and the others stay', function () {
+    $this->actingAs($this->member);
+    uploadTo('D4', pdf());
+    uploadTo('D4', pdf('v2.pdf'));
+    $v1 = DocumentVersion::where('number', 1)->first();
+
+    $this->delete(route('student.submissions.destroy', $v1))->assertOk();
+
+    expect(DocumentVersion::pluck('number')->all())->toBe([2]);
+    Storage::disk('local')->assertMissing($v1->path);
+    expect(Event::where('type', 'document.version_deleted')->count())->toBe(1);
+});
+
+test('deleting the last version removes the document, and an approved one is locked', function () {
+    $this->actingAs($this->member);
+    uploadTo('D4', pdf());
+    $this->delete(route('student.submissions.destroy', DocumentVersion::sole()))->assertOk();
+    expect(Document::count())->toBe(0);
+
+    uploadTo('D4', pdf());
+    Document::sole()->update(['status' => Document::APPROVED]);
+    $this->delete(route('student.submissions.destroy', DocumentVersion::sole()))->assertForbidden();
+});
+
+test('a teammate cannot delete a version someone else uploaded', function () {
+    $this->actingAs($this->member);
+    uploadTo('D4', pdf());
+    $other = $this->team->activeMembers()->get()->pluck('user')->firstWhere('id', '!=', $this->member->id);
+
+    $this->actingAs($other)->delete(route('student.submissions.destroy', DocumentVersion::sole()))->assertForbidden();
+    expect(DocumentVersion::count())->toBe(1);
+});

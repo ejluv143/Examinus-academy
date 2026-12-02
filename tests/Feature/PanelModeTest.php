@@ -195,8 +195,8 @@ test('the document, the results and the diagram are on the page itself', functio
     $page->assertSee('D4 · Complete Proposal Manuscript, Ch. 1-3 (v1)')->assertSee('1 shared · 0 reviewed')->assertSee('System workflow')
         ->assertDontSee('No file uploaded yet')->assertDontSee('None shared yet')->assertDontSee('No diagram yet')->assertDontSee('aria-disabled="true"', false);
 
-    // The document opens in a frame on this page: the review workspace with its comments, a download link and a full screen button.
-    $page->assertSee('id="panel-doc"', false)->assertSee('<iframe src="'.route('reviews.show', ['version' => $pdf, 'embed' => 1]).'"', false)->assertSee(route('projects.download', $pdf), false)->assertSee('Full screen');
+    // The document opens in a frame on this page: the review workspace with its comments, and a full screen button. The title, versions and download link live inside the frame, not repeated outside it.
+    $page->assertSee('id="panel-doc"', false)->assertSee('<iframe src="'.route('reviews.show', ['version' => $pdf, 'embed' => 1]).'"', false)->assertDontSee(route('projects.download', $pdf), false)->assertSee('Full screen');
     // The results are written into the page: the functional summary for the team's form.
     $page->assertSee('id="panel-results"', false)->assertSee('Functional module')->assertSee('Not reviewed yet');
     // And the diagram viewer is on the page with the team's diagram in it.
