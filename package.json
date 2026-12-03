@@ -29,7 +29,7 @@
         "@fullcalendar/interaction": "^6.1.22",
         "@fullcalendar/list": "^6.1.22",
         "@fullcalendar/timegrid": "^6.1.22",
-        "@mantine/core": "^9.8.2",
+        "@mantine/core": "^9.8.3",
         "@mantine/hooks": "^9.8.2",
         "@xyflow/react": "^13.0.3",
         "mermaid": "^12.4.0",
