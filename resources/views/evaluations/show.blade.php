@@ -115,13 +115,12 @@
                 <div class="mt-space-sm overflow-x-auto">
                     <table class="w-full min-w-[30rem] text-left">
                         <thead><tr class="border-b border-outline-variant/40 font-label-sm text-label-sm uppercase tracking-wider text-secondary">
-                            <th class="py-space-xs pr-space-md">Student</th><th class="px-space-sm py-space-xs text-right">Own rating <span class="text-outline">/5</span></th><th class="px-space-sm py-space-xs text-right">From teammates <span class="text-outline">/5</span></th><th class="py-space-xs pl-space-sm text-right">Equals <span class="text-outline">/{{ $fmt($peer['max']) }}</span></th>
+                            <th class="py-space-xs pr-space-md">Student</th><th class="px-space-sm py-space-xs text-right">From teammates <span class="text-outline">/5</span></th><th class="py-space-xs pl-space-sm text-right">Equals <span class="text-outline">/{{ $fmt($peer['max']) }}</span></th>
                         </tr></thead>
                         <tbody class="divide-y divide-outline-variant/40">
                             @foreach ($peer['rows'] as $row)
                                 <tr>
                                     <td class="py-space-sm pr-space-md"><div class="font-label-md text-label-md font-semibold text-on-surface">{{ $row['member']->user->name }}</div><div class="font-body-sm text-body-sm text-secondary">{{ $row['member']->role->label() }}</div></td>
-                                    <td class="px-space-sm py-space-sm text-right font-data-tabular text-data-tabular text-on-surface">{{ $fmt($row['self']) }}</td>
                                     <td class="px-space-sm py-space-sm text-right font-data-tabular text-data-tabular text-on-surface">{{ $fmt($row['average']) }} <span class="text-outline">({{ $row['count'] }} of {{ $peer['members'] - 1 }})</span></td>
                                     <td class="py-space-sm pl-space-sm text-right font-data-tabular text-data-tabular font-semibold text-on-surface">{{ $fmt($row['points']) }}</td>
                                 </tr>
@@ -129,7 +128,7 @@
                         </tbody>
                     </table>
                 </div>
-                <p class="mt-space-xs font-body-sm text-body-sm text-outline">Each student rated every member from 1 to 5. The teammates' average leaves out the student's own rating. Students never see these numbers.</p>
+                <p class="mt-space-xs font-body-sm text-body-sm text-outline">Each student rated their teammates from 1 to 5, never themselves. Students never see these numbers.</p>
             </section>
         @endif
 
