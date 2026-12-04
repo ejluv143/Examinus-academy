@@ -40,6 +40,18 @@ test('resending the verification email is limited to one a minute per person', f
     Notification::assertSentToTimes($user, VerifyEmail::class, 1);
 });
 
+test('resending from the profile page shares the same limit', function () {
+    Notification::fake();
+    $user = User::factory()->unverified()->create();
+    $this->actingAs($user);
+
+    Volt::test('profile.update-profile-information-form')->call('sendVerification')->assertHasNoErrors();
+    Volt::test('pages.auth.verify-email')->call('sendVerification')->assertHasErrors('resend');
+    Volt::test('profile.update-profile-information-form')->call('sendVerification')->assertHasErrors('resend');
+
+    Notification::assertSentToTimes($user, VerifyEmail::class, 1);
+});
+
 test('forgot password is limited per email', function () {
     Notification::fake();
     config(['auth.passwords.users.throttle' => 0]); // the password broker's own 60 s wait is not under test here

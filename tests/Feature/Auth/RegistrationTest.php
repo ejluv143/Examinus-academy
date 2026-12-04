@@ -22,6 +22,7 @@ function register(array $overrides = [])
         'email' => 'test.student@sic.edu.ph',
         'password' => 'a-strong-passphrase-42',
         'password_confirmation' => 'a-strong-passphrase-42',
+        'agreed' => true,
     ], $overrides);
 
     $component = Volt::test('pages.auth.register');
@@ -115,4 +116,11 @@ test('the password field shows a strength meter and the rules', function () {
 
 test('the confirm field shows whether the passwords match', function () {
     $this->get('/register?role=student')->assertSee('Passwords match')->assertSee('Passwords do not match');
+});
+
+test('registration requires agreeing to the terms and privacy policy', function () {
+    register(['agreed' => false])->assertHasErrors(['agreed' => 'accepted']);
+
+    $this->assertGuest();
+    expect(User::where('email', 'test.student@sic.edu.ph')->exists())->toBeFalse();
 });

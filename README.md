@@ -127,6 +127,17 @@ Then open:
 
 `php artisan db:seed` creates a **local-only** development account. Its email and password are in `database/seeders/DatabaseSeeder.php`. The seeder does nothing outside the `local` and `testing` environments.
 
+### Nix
+
+A `flake.nix` provides a dev shell (PHP 8.3 with the required extensions, Composer, Node 22) and a package of the app with the Vite assets built. Flakes must be enabled.
+
+```bash
+nix develop                  # dev shell; the database and mail still run in Docker
+nix build                    # builds ./result/share/php/examinus-academy
+```
+
+After changing `composer.lock` or `package-lock.json`, set `vendorHash` and the `npmDeps` hash in `flake.nix` to `lib.fakeHash`, run `nix build` and copy the hash it reports. The package does not include the WordCraft editor (`scripts/fetch-wordcraft.sh`) or a `.env`.
+
 ### Notes
 
 - **`.env` database host:** keep `DB_HOST=db` (the Docker service name). `php artisan serve` ignores container environment variables that `.env` also defines, so `.env` is the single source of truth. From your own terminal use `127.0.0.1` and port `3307`.
@@ -290,7 +301,7 @@ Account details and password are at `/profile`. The theme and active sessions ar
 
 ### Sign-in, registration and feel
 
-- **Registration** (`/register?role=student` or `?role=adviser`): students and teachers/advisers sign up with a `@sic.edu.ph` address. A student number is only asked of students. Registration never creates a coordinator, admin or super admin. A live ID card on the left fills in as you type.
+- **Registration** (`/register?role=student` or `?role=adviser`): students and teachers/advisers sign up with a `@sic.edu.ph` address. A student number is only asked of students. Registration never creates a coordinator, admin or super admin. A live ID card on the left fills in as you type. Before the account is made, the person must tick "By continuing you agree to our Terms of Service and Privacy Policy" (both open in a new tab); without the tick the form is refused.
 - **Sign-in** (`/login`): the ID card starts face down and turns over once a school email is typed. After you press Log in, a full-screen "Welcome back" page stays up until the dashboard has loaded; it clears at once if the sign-in fails.
 - **Passwords:** 12 or more characters with a letter and a number, plus a breach check in production. A strength bar (Very weak to Very strong), a checklist and a "passwords match" hint show while typing. Passwords are stored with bcrypt (12 rounds).
 - **Loading and motion:** a thin bar at the top for every page change, form submit and data request, a skeleton if a page is slow, and a spinner on the pressed button. Pages, lists and banners ease in, and the theme fades when switched. All motion stops for people who ask their system to reduce motion.
@@ -466,15 +477,17 @@ The repository also ships a container build for Render, with a `render.yaml` blu
 
 **Email on Render:** Render blocks outgoing SMTP (port 587), so the Render deployment sends mail through the Gmail API over HTTPS. Set `MAIL_MAILER=gmail` (already in `render.yaml`), `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, `MAIL_FROM_ADDRESS` and `MAIL_FROM_NAME` in the Render dashboard; [docs/deploy-render.md](docs/deploy-render.md) shows how to get the Google values. Mail comes from that Gmail account (about 500 a day). `MAIL_MAILER=resend` is also supported once a domain is verified in Resend. Local development still uses SMTP through Mailpit.
 
-**Legal pages:** `/terms` and `/privacy` are public pages (Terms of Service and Privacy Policy). The sign-in and registration pages show a floating card linking to both. The privacy URL is also what Google's OAuth consent screen asks for when the Gmail sender app is published.
+**Legal pages:** `/terms` and `/privacy` are public pages (Terms of Service and Privacy Policy). The registration page links to both from its required agreement checkbox; the sign-in page does not show them. The privacy URL is also what Google's OAuth consent screen asks for when the Gmail sender app is published.
 
 **Account emails:** the verification, staff invitation and password-reset emails share one branded layout (`resources/views/emails/branded.blade.php`, with a plain-text twin). After a student clicks the verification link they see an "Email verified" page with a button to sign in. Super admins add staff without choosing a password: the new person gets an invitation email, sets their own password from it, and is sent to the sign-in page. Links last `AUTH_PASSWORD_RESET_EXPIRE` minutes (60 by default, 1440 in `render.yaml`).
 
-**Rate limiting:** limits live in `app/Support/RateLimits.php`. Every page and Livewire call has a baseline of 300 a minute per signed-in person (or per address), the GraphQL endpoint (chat included) 120 a minute, and uploads 20 a minute. Account endpoints are tighter and counted per person: sign-in 5 tries per email and address (plus 40 per address in 10 minutes), registration 3 per email and 30 per address an hour, Forgot password 3 per email and 15 per address an hour, Resend Verification Email 1 a minute and 6 an hour, and staff creation 30 an hour per super admin. Behind a load balancer (Render) set `TRUSTED_PROXIES=*` so the visitor's real address is counted and not the balancer's; the counters live in the cache store (the database in production), so every instance shares them. Schools share one public address, so the per-address limits are generous on purpose.
+**Rate limiting:** limits live in `app/Support/RateLimits.php`. Every page and Livewire call has a baseline of 300 a minute per signed-in person (or per address), the GraphQL endpoint (chat included) 120 a minute, and uploads 20 a minute. Account endpoints are tighter and counted per person: sign-in 5 tries per email and address (plus 40 per address in 10 minutes), registration 3 per email and 30 per address an hour, Forgot password 3 per email and 15 per address an hour, Resend Verification Email 1 a minute and 6 an hour (the button on the verify-email page and the "Send the verification email again" link on the profile page share the same counters), and staff creation 30 an hour per super admin. Behind a load balancer (Render) set `TRUSTED_PROXIES=*` so the visitor's real address is counted and not the balancer's; the counters live in the cache store (the database in production), so every instance shares them. Schools share one public address, so the per-address limits are generous on purpose.
 
 **Database usage (super admin):** System Health shows response time (average and slowest of five checks), open connections, storage used against the plan allowance (`DB_STORAGE_QUOTA_MB`, default 5120) and a link to the provider console (`DB_CONSOLE_URL`). Request Units are counted only by the provider, so the page points to its console instead of guessing.
 
 **Live logs (super admin):** Super Admin → Logs shows the app's own log as it happens, with an All / Errors / Warnings / Requests filter, search and a Live tail that polls every 2 seconds. Every request is written to `storage/logs/live.log` (path only, never the query string; reset and verify links are masked; passwords, bearer tokens and keys are hidden when shown); the health check and the page's own polling are skipped. Warnings and errors reach the same file when `live` is in `LOG_STACK` (`stderr,live` in `render.yaml`, with `LOG_CHANNEL=stack`). The file restarts after `LIVE_LOG_MAX_KB` (5120) and, on Render's free plan, whenever the server restarts; with more than one instance each keeps its own file.
+
+**Capacity (estimates from [docs/DESIGN.md](docs/DESIGN.md), not load-tested):** the design targets about 400 students plus 10 to 20 advisers and 10 to 15 panelists (teachers and advisers are the same `faculty` role, with no account cap), with about 60 online at once, or roughly 6 to 12 requests a second. One Render Starter instance (about 0.5 CPU, 512 MB) should handle about 10 to 15 requests a second, so about 100 to 150 people online together is where it slows down. The first limits to hit are the per-address sign-up limit (30 an hour, so 400 students registering from one school address take about 13 hours), Gmail's roughly 500 emails a day, and the 5 GB uploads disk (about 2 to 3 five-megabyte versions per student).
 
 A step-by-step runbook is tracked as [#10](https://github.com/ejluv143/Examinus-academy/issues/10). Nothing is deployed yet, and the cPanel details are provisional until school IT answers.
 
