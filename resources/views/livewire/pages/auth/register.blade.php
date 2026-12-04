@@ -23,6 +23,7 @@ new #[Layout('layouts.guest')] class extends Component
     public string $email = '';
     public string $password = '';
     public string $password_confirmation = '';
+    public bool $agreed = false;
 
     /**
      * Handle an incoming registration request.
@@ -39,12 +40,13 @@ new #[Layout('layouts.guest')] class extends Component
             'student_no' => [$adviser ? 'nullable' : 'required', 'string', 'regex:/^[A-Za-z0-9-]{5,30}$/', 'unique:'.User::class],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:'.User::class, new SchoolEmail],
             'password' => ['required', 'string', 'confirmed', Rules\Password::defaults()],
-        ]);
+            'agreed' => ['accepted'],
+        ], ['agreed.accepted' => 'You need to agree to the Terms of Service and Privacy Policy to create an account.']);
 
         RateLimits::hit('register-email:'.$validated['email'], 3, 3600, 'email', 'sign-up attempts for this email');
 
         $validated['password'] = Hash::make($validated['password']);
-        unset($validated['type']);
+        unset($validated['type'], $validated['agreed']);
         if ($adviser) {
             $validated['student_no'] = null;
         }
@@ -124,6 +126,19 @@ new #[Layout('layouts.guest')] class extends Component
             <x-text-input wire:model="password_confirmation" id="password_confirmation" class="mt-1" type="password" name="password_confirmation" required autocomplete="new-password" />
             <x-password-match for="password" confirm="password_confirmation" />
             <x-input-error :messages="$errors->get('password_confirmation')" class="mt-1" />
+        </div>
+
+        <div>
+            <label for="agreed" class="flex cursor-pointer items-start gap-space-sm rounded-xl border border-outline-variant bg-surface-container-lowest px-space-md py-space-sm font-label-sm text-label-sm text-on-surface-variant">
+                <input wire:model="agreed" id="agreed" name="agreed" type="checkbox" required class="mt-0.5 h-4 w-4 rounded border-outline text-primary focus:ring-primary">
+                <span>
+                    By continuing you agree to our
+                    <a href="{{ route('legal.terms') }}" target="_blank" class="font-medium text-primary hover:underline">Terms of Service</a>
+                    and
+                    <a href="{{ route('legal.privacy') }}" target="_blank" class="font-medium text-primary hover:underline">Privacy Policy</a>.
+                </span>
+            </label>
+            <x-input-error :messages="$errors->get('agreed')" class="mt-1" />
         </div>
 
         <x-primary-button class="w-full" wire:loading.attr="disabled" wire:target="register">
