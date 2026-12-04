@@ -5,7 +5,7 @@
         <div class="flex flex-wrap items-center gap-x-space-sm gap-y-space-xs font-label-sm text-label-sm uppercase tracking-[0.14em] text-outline"><span>Team {{ $team->alias }}</span><span class="h-px w-6 bg-outline-variant"></span><span>Peer evaluation</span></div>
 
         <h1 class="mt-space-sm font-heading text-[28px] font-semibold leading-[1.2] tracking-tight text-on-surface">Peer Evaluation</h1>
-        <p class="mt-space-xs max-w-2xl font-body-md text-body-md text-secondary">Rate how much each member contributed to the team's work, yourself included. Your ratings are private: your teammates never see what you gave them, and you do not see what they gave you. Only your adviser and the coordinator read them.</p>
+        <p class="mt-space-xs max-w-2xl font-body-md text-body-md text-secondary">Rate how much each of your teammates contributed to the team's work. You do not rate yourself: your teammates rate you. Your ratings are private: your teammates never see what you gave them, and you do not see what they gave you. Only your adviser and the coordinator read them.</p>
 
         @if (session('status'))<div class="mt-space-lg rounded-lg bg-secondary-container px-space-md py-space-sm font-body-md text-body-md text-on-secondary-container">{{ session('status') }}</div>@endif
         @if ($errors->any())<div role="alert" class="mt-space-lg rounded-lg bg-error-container px-space-md py-space-sm font-body-md text-body-md text-on-error-container">@foreach ($errors->all() as $e)<p>{{ $e }}</p>@endforeach</div>@endif
@@ -14,6 +14,9 @@
             <div class="mt-space-lg flex items-start gap-space-sm rounded-xl bg-surface-container-low p-space-md"><span class="material-symbols-outlined text-[20px] text-outline">lock</span><p class="font-body-md text-body-md text-secondary">The verdict was issued, so the peer evaluation is closed. These are the ratings you gave.</p></div>
         @endif
 
+        @if ($members->isEmpty())
+            <div class="mt-space-xl flex items-start gap-space-sm rounded-xl bg-surface-container-low p-space-md"><span class="material-symbols-outlined text-[20px] text-outline">groups</span><p class="font-body-md text-body-md text-secondary">There are no teammates to rate yet. Come back when other members have joined your team.</p></div>
+        @else
         <form method="POST" action="{{ route('student.peer-evaluation.update') }}" class="mt-space-xl">
             @csrf
             @method('PUT')
@@ -25,11 +28,11 @@
                     @php $value = (int) old('ratings.'.$m->id, $given[$m->id] ?? 0); @endphp
                     <li class="flex flex-col justify-between gap-space-sm py-space-md sm:flex-row sm:items-center">
                         <div>
-                            <div class="font-label-md text-label-md font-semibold text-on-surface">{{ $m->user->name }}@if ($m->id === $me->id) <span class="font-normal text-outline">(you)</span>@endif</div>
+                            <div class="font-label-md text-label-md font-semibold text-on-surface">{{ $m->user->name }}</div>
                             <div class="font-body-sm text-body-sm text-secondary">{{ $m->role->label() }}</div>
                         </div>
                         <fieldset class="flex items-center gap-space-md" @disabled($locked)>
-                            <legend class="sr-only">Rating for {{ $m->id === $me->id ? 'yourself' : $m->user->name }}</legend>
+                            <legend class="sr-only">Rating for {{ $m->user->name }}</legend>
                             @foreach ($scale as $n => $label)
                                 <label class="flex cursor-pointer items-center gap-1.5 font-body-md text-body-md text-on-surface" title="{{ $label }}"><input type="radio" name="ratings[{{ $m->id }}]" value="{{ $n }}" required @checked($value === $n) class="text-primary focus:ring-primary">{{ $n }}</label>
                             @endforeach
@@ -45,5 +48,6 @@
                 </div>
             @endunless
         </form>
+        @endif
     </div>
 </x-app-layout>

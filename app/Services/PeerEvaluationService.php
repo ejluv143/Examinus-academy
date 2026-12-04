@@ -12,8 +12,8 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Peer evaluation among the members of a team (docs/DESIGN.md, F11). Every member rates every member, themselves
- * included, from 1 to 5. A student reads only the ratings they gave; what they received is read by the team's
+ * Peer evaluation among the members of a team (docs/DESIGN.md, F11). Every member rates each of their teammates, never
+ * themselves, from 1 to 5. A student reads only the ratings they gave; what they received is read by the team's
  * adviser and the coordinator alone, who use it for the peer part of the grade.
  */
 class PeerEvaluationService
@@ -39,7 +39,7 @@ class PeerEvaluationService
     }
 
     /**
-     * Save one member's ratings: a whole number from 1 to 5 for every active member of the team, themselves included.
+     * Save one member's ratings: a whole number from 1 to 5 for every active teammate, never themselves.
      *
      * @param  array<int|string, mixed>  $ratings  subject's member id => rating
      */
@@ -57,15 +57,21 @@ class PeerEvaluationService
                 throw new RuleViolation('The verdict was already issued, so the peer evaluation can no longer change.');
             }
 
-            if (array_diff(array_keys($ratings), $members) !== []) {
+            if (array_key_exists($evaluator->id, $ratings)) {
+                throw new RuleViolation('You cannot rate yourself. Your teammates rate you.');
+            }
+
+            $teammates = array_values(array_diff($members, [$evaluator->id]));
+
+            if (array_diff(array_keys($ratings), $teammates) !== []) {
                 throw new RuleViolation('You can only rate the members of your own team.');
             }
 
-            foreach ($members as $memberId) {
+            foreach ($teammates as $memberId) {
                 $score = $ratings[$memberId] ?? null;
 
                 if ($score === null || $score === '') {
-                    throw new RuleViolation('Rate every member of your team, yourself included.');
+                    throw new RuleViolation('Rate every teammate.');
                 }
 
                 if (! is_numeric($score) || (int) $score != $score || $score < 1 || $score > 5) {
@@ -76,16 +82,16 @@ class PeerEvaluationService
             }
 
             // The audit log keeps that the member answered, never what they gave.
-            Event::record('peer.evaluated', $team, $actor, null, ['rated' => count($members)]);
+            Event::record('peer.evaluated', $team, $actor, null, ['rated' => count($teammates)]);
         });
     }
 
     /**
-     * What the team's members gave each other, for the adviser and the coordinator. A student's average comes from
-     * the teammates only; their own rating is listed beside it and is not counted. Points are that average on the
+     * What the team's members gave each other, for the adviser and the coordinator. A student's average is made of
+     * the ratings their teammates gave; a rating a student once gave themselves is ignored. Points are that average on the
      * scale of the peer part of the grade ($max).
      *
-     * @return array{answered: int, members: int, max: float, rows: list<array{member: TeamMember, self: ?int, average: ?float, count: int, points: ?float}>}
+     * @return array{answered: int, members: int, max: float, rows: list<array{member: TeamMember, average: ?float, count: int, points: ?float}>}
      */
     public function results(Team $team, float $max): array
     {
@@ -100,7 +106,6 @@ class PeerEvaluationService
 
             return [
                 'member' => $member,
-                'self' => $received->firstWhere('evaluator_id', $member->id)?->score,
                 'average' => $average === null ? null : round($average, 2),
                 'count' => $fromTeammates->count(),
                 'points' => $average === null ? null : round($average / 5 * $max, 2),
