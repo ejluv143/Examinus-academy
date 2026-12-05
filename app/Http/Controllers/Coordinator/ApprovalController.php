@@ -19,7 +19,7 @@ class ApprovalController extends Controller
     {
         $term = Term::current();
         $rows = $term
-            ? Defense::query()->whereHas('team', fn ($q) => $q->where('term_id', $term->id))->whereHas('grades')
+            ? Defense::query()->forTerm($term)->assigned()->whereHas('grades')
                 ->with(['team.project.staff.user', 'team.project.documents', 'panel.user', 'grades', 'findings', 'signatures', 'approval'])->orderByDesc('scheduled_at')->get()
                 ->map(fn (Defense $d) => ['defense' => $d, 'state' => $this->approvals->state($d)])
             : collect();

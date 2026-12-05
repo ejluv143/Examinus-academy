@@ -20,10 +20,9 @@ beforeEach(function () {
 
 test('up to ten people can be invited to a panel and the eleventh is refused', function () {
     $this->panels->assign($this->defense, User::factory()->faculty()->create(), 'chair', $this->coordinator);
-    foreach (range(1, 8) as $i) {
+    foreach (range(1, 9) as $i) {
         $this->panels->assign($this->defense, User::factory()->faculty()->create(), 'member', $this->coordinator);
     }
-    $this->panels->assign($this->defense, User::factory()->faculty()->create(), 'expert', $this->coordinator);
 
     expect($this->defense->panel()->count())->toBe(10)
         ->and(fn () => $this->panels->assign($this->defense, User::factory()->faculty()->create(), 'member', $this->coordinator))->toThrow(RuleViolation::class, 'at most 10');
@@ -37,13 +36,13 @@ test('a chair and two members complete the panel, and more members keep it compl
     }
 });
 
-test('the panel page offers a seat for another member until the panel is full', function () {
+test('the schedule form has a panel picker with a button to add another member', function () {
     $this->panels->assign($this->defense, User::factory()->faculty()->create(), 'chair', $this->coordinator);
     foreach (range(1, 2) as $i) {
         $this->panels->assign($this->defense, User::factory()->faculty()->create(), 'member', $this->coordinator);
     }
 
-    $this->actingAs($this->coordinator)->get(route('panels.show', $this->defense))->assertOk()->assertSee('Member 3')->assertSee('Invite another');
+    $this->actingAs($this->coordinator)->get(route('panels.index'))->assertOk()->assertSee('Schedule defense')->assertSee('Add another member');
 });
 
 test('every invited member scores, and the verdict waits for all of them', function () {

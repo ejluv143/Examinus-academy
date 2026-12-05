@@ -214,13 +214,13 @@ erDiagram
 | `teams` | alias, term_id, section/EDP code, regroup_locked |
 | `team_members` | team_id, user_id, role (`pm`, `analyst`, `developer`, `qa`, `documenter`), left_at. Unique (team, user); unique (team, role); max 5 active |
 | `projects` | team_id, title, kind, stage (`research`, `capstone1`, `capstone2`), status (5.3), abstract, scope, limitations, hardware/software spec, approved_at, parent_project_id (carries a project across courses) |
-| `project_staff` | project_id, user_id, type (`adviser`, `panel_chair`, `panel_member`, `content_expert`, `patent_searcher`) |
+| `project_staff` | project_id, user_id, type (`adviser`, `panel_chair`, `panel_member`, `patent_searcher`) |
 | `deliverable_types` | code (D1..D19), name, stage, form_appendix, required_format, per_member (bool) |
 | `documents` | project_id, deliverable_type_id, status, current_version_id |
 | `document_versions` | document_id, number, file path, original name, mime, size, sha256, uploaded_by, note |
 | `comments` | version_id, author_id, parent_id, page, text range/anchor, body, status (`open`, `resolved`) |
 | `defenses` | project_id, kind (`pre_proposal`, `proposal`, `final`), scheduled_at, venue, status, verdict, verdict_by, verdict_at |
-| `defense_panelists` | defense_id, user_id, seat (`chair`, `member`, `expert`), confirmed_at |
+| `defense_panelists` | defense_id, user_id, seat (`chair`, `member`), confirmed_at |
 | `score_sheets` | defense_id, panelist_id, member_id (null for project-level), form, total, submitted_at |
 | `score_items` | sheet_id, criterion, max, score, remark |
 | `revision_items` | defense_id, requested_by, text, status (`open`, `done`, `verified`), verified_by |
@@ -248,7 +248,7 @@ Capstone 1 and 2 reuse the same project (`parent_project_id`) with their own sta
 1. Team size 3 to 5 at stage start; at most 5 always; one person per role; regrouping only between Capstone 1 and 2, and only when the team has fewer than 3 members.
 2. Only a student can create a project; the adviser defaults to the section's subject teacher and can be overridden by the coordinator.
 3. A person can be adviser and panelist on the same project; each role keeps its own score parts and signature line.
-4. Panel is chair + 2 members (content expert optional); a defense cannot be marked `scheduled` without 3 confirmed panelists and an adviser endorsement.
+4. Panel is chair + 2 members; a defense cannot be marked `scheduled` without 3 confirmed panelists and an adviser endorsement.
 5. The chair issues the verdict only after every panelist has submitted a score sheet; the verdict must match the computed band unless the chair records a written reason (all changes are audited). Verdicts are final and irrevocable: after recording, only an admin with a reason can reopen.
 6. A hearing notice (D5/D14) needs adviser endorsement before the coordinator can schedule.
 7. Grades are computed per student, never per team (section 7), and lock when the coordinator closes the term.

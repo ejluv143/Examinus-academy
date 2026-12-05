@@ -13,6 +13,8 @@ new MutationObserver(() => {
 window.academyEditor = (el, options) => import('./editor.jsx').then((m) => m.mount(el, options));
 window.academyDiagram = (source) => import('./mermaid.js').then((m) => m.render(source));
 window.academyFlow = (el, options) => import('./flow.jsx').then((m) => m.mount(el, options));
+window.academyPick = (el) => import('./pickers.js').then((m) => m.searchable(el));
+window.academyDate = (el) => import('./pickers.js').then((m) => m.datetime(el));
 window.academyCalendar = (el, options) => import('./calendar.js').then((m) => m.mount(el, options));
 
 /**

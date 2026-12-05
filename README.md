@@ -46,7 +46,7 @@ Screenshots of the running app, taken on the sample data (the people and project
 |---|---|
 | ![Projects](docs/images/projects.jpg) **Projects.** Registry with search, stage tabs and a status filter. | |
 | ![Document Reviews](docs/images/document-reviews.jpg) **Document Reviews.** Manuscript, index and comment threads side by side. |
-| ![Panel Assignments](docs/images/panel-assignments.jpg) **Panel Assignments.** Chair, two members and an optional content expert, with the adviser rule. | ![Defense Schedules](docs/images/defense-schedules.jpg) **Defense Schedules.** Weekly timetable, defense details and conflicts. |
+| ![Panel Assignments](docs/images/panel-assignments.jpg) **Panel Assignments.** Chair and members, with the adviser rule. | ![Defense Schedules](docs/images/defense-schedules.jpg) **Defense Schedules.** Weekly timetable, defense details and conflicts. |
 | ![Evaluations](docs/images/evaluations.jpg) **Evaluations.** Per-student scoring with the SIC weights and a verdict gate. | ![Approvals](docs/images/approvals.jpg) **Approvals.** The approval sheet signature chain, revision list and your decision. |
 | ![Reports](docs/images/reports.jpg) **Reports.** Term results by guideline band, progress, workload and compliance. | |
 
@@ -231,7 +231,7 @@ The home page (`/`) goes straight to the sign-in page at http://localhost:8000/l
 | Advisers | `/advisers` | Assign each team's adviser and see the adviser rule |
 | Document Reviews | `/document-reviews` | Read comment threads, filter All, Mine, Open and Resolved, resolve and reopen. The team's adviser can **return the latest version for revision** (a note is required; it unlocks the student's document) or **approve** it; each deliverable shows Submitted, Revision requested or Approved, and an approved one takes no new version until the adviser returns it |
 | Form Reviews | `/instrument-reviews` | Adviser: the forms your teams shared. Test each item on the system (Confirmed or Not confirmed, with a note), score the rubric, then approve or return with remarks |
-| Panel Assignments | `/panel-assignments` | Seat a chair, as many members as needed (up to 10 people on a panel, at least 2 members) and an optional content expert; the team's adviser can be seated too |
+| Panel Assignments | `/panel-assignments` | Schedule a defense slot and pick its panel in one form (a chair and at least 2 members, up to 10 people; the team's adviser can be seated too), then assign a team to the slot from the list |
 | Defense Schedules | `/defense-schedules` | Pick a session in the weekly calendar, filter by kind, resolve a room or panelist conflict |
 | Evaluations | `/evaluations` | Score each student, switch between final defense and proposal, submit, and reach the verdict gate |
 | Criteria | `/evaluation-criteria` | Edit the rubric criteria, load the defaults and reorder them |

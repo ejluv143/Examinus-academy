@@ -41,7 +41,7 @@ test('the coordinator sees every defense of the term on the calendar and in the 
     $events = $response->viewData('events');
     expect($events)->toHaveCount(2)->and($events[0]['id'])->toBe((string) $mine->id)
         ->and($events[0]['end'])->toBe($mine->scheduled_at->copy()->addMinutes(90)->format('Y-m-d\TH:i:s'))
-        ->and($events[0]['extendedProps']['url'])->toBe(route('panels.show', $mine));
+        ->and($events[0]['extendedProps']['url'])->toBe(route('panels.index'));
 });
 
 test('calendar colors show whether the panel is complete or the defense is past', function () {
