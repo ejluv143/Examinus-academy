@@ -10,10 +10,10 @@ return new class extends Migration
     {
         // Append-only audit log. Rows are never updated or deleted.
         Schema::create('events', function (Blueprint $table) {
-            $table->id();
+            $table->uuid('id')->primary();
             $table->string('subject_type');
-            $table->unsignedBigInteger('subject_id');
-            $table->foreignId('actor_id')->nullable()->constrained('users')->nullOnDelete();
+            $table->uuid('subject_id');
+            $table->foreignUuid('actor_id')->nullable()->constrained('users')->nullOnDelete();
             $table->string('type', 60);
             $table->json('before')->nullable();
             $table->json('after')->nullable();

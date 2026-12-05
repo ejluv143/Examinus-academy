@@ -198,17 +198,17 @@ test('project policy: members edit a draft, only the PM submits, nobody edits a 
         ->and(User::factory()->coordinator()->create()->can('view', $project))->toBeTrue();
 });
 
-function proposalInput(array $fields, ?int $adviserId = null): string
+function proposalInput(array $fields, ?string $adviserId = null): string
 {
     $parts = collect($fields)->map(fn ($v, $k) => $k.': '.json_encode($v));
     if ($adviserId) {
-        $parts->push('adviserId: '.$adviserId);
+        $parts->push('adviserId: "'.$adviserId.'"');
     }
 
     return '{ '.$parts->implode(', ').' }';
 }
 
-function saveProposalQuery(array $fields, ?int $adviserId = null): string
+function saveProposalQuery(array $fields, ?string $adviserId = null): string
 {
     return 'mutation { saveProposal(input: '.proposalInput($fields, $adviserId).') { title status isComplete canEdit canSubmit adviser { name } } }';
 }

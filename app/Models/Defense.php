@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -10,6 +11,8 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 /** A proposal hearing or final defense: when, where and before which panel. A team is attached to the slot later. */
 class Defense extends Model
 {
+    use HasUuids;
+
     /** How long a defense is assumed to take, for spotting a panelist booked twice. */
     public const MINUTES = 90;
 
@@ -32,7 +35,7 @@ class Defense extends Model
         });
     }
 
-    public function scopeForTerm($query, Term|int $term)
+    public function scopeForTerm($query, Term|string $term)
     {
         return $query->where('defenses.term_id', $term instanceof Term ? $term->id : $term);
     }

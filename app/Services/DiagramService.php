@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 class DiagramService
 {
     /** @param  array|null  $graph  the visual editor's boxes and arrows; when given, the Mermaid text is generated from it */
-    public function save(Team $team, User $user, ?int $id, string $title, ?string $source, ?array $graph = null): Diagram
+    public function save(Team $team, User $user, ?string $id, string $title, ?string $source, ?array $graph = null): Diagram
     {
         if (! $team->hasMember($user)) {
             throw new RuleViolation('Only team members can change the team\'s diagrams.');
@@ -58,7 +58,7 @@ class DiagramService
         });
     }
 
-    public function delete(Team $team, User $user, int $id): void
+    public function delete(Team $team, User $user, string $id): void
     {
         if (! $team->hasMember($user)) {
             throw new RuleViolation('Only team members can change the team\'s diagrams.');

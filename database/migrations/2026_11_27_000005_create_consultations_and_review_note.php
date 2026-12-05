@@ -10,9 +10,9 @@ return new class extends Migration
     {
         // The adviser logs each meeting with a team; the guidelines ask for at least two a month.
         Schema::create('consultations', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('project_id')->constrained()->cascadeOnDelete();
-            $table->foreignId('adviser_id')->constrained('users');
+            $table->uuid('id')->primary();
+            $table->foreignUuid('project_id')->constrained()->cascadeOnDelete();
+            $table->foreignUuid('adviser_id')->constrained('users');
             $table->date('held_on');
             $table->text('notes');
             $table->json('attendee_ids')->nullable();       // team_members.id of those who came

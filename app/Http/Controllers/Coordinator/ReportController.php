@@ -48,7 +48,7 @@ class ReportController extends Controller
 
     private function term(Request $request): ?Term
     {
-        return $request->filled('term') ? Term::find($request->integer('term')) : Term::current();
+        return $request->filled('term') ? Term::find($request->input('term')) : Term::current();
     }
 
     /** A cell that starts with = + - or @ would run as a formula in a spreadsheet, so it gets a leading quote. */

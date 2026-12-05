@@ -10,7 +10,7 @@ return new class extends Migration
     {
         // Only the differences from the defaults in App\Enums\Permission. No row means "use the default".
         Schema::create('permission_overrides', function (Blueprint $table) {
-            $table->id();
+            $table->uuid('id')->primary();
             $table->string('role', 20);
             $table->string('permission', 60);
             $table->boolean('granted');

@@ -15,7 +15,7 @@ class AddReviewCommentTool extends ExaminusTool
 {
     public function handle(Request $request, ReviewService $reviews): Response
     {
-        $id = (int) $request->get('version_id');
+        $id = (string) $request->get('version_id');
         $body = (string) $request->get('comment');
         $page = $request->get('page');
 
@@ -34,7 +34,7 @@ class AddReviewCommentTool extends ExaminusTool
     public function schema(JsonSchema $schema): array
     {
         return [
-            'version_id' => $schema->integer()->description('Document version id from team_overview.')->required(),
+            'version_id' => $schema->string()->description('Document version id from team_overview.')->required(),
             'comment' => $schema->string()->description('The revision request, written for the students.')->required(),
             'page' => $schema->integer()->description('PDF page the comment is about (optional).'),
         ];

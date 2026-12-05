@@ -15,7 +15,7 @@ class ReadManuscriptTool extends ExaminusTool
 {
     public function handle(Request $request, AiService $ai): Response
     {
-        $id = (int) $request->get('version_id');
+        $id = (string) $request->get('version_id');
 
         return $this->run($request, function ($user) use ($id, $ai) {
             $version = $this->version($user, $id);
@@ -29,6 +29,6 @@ class ReadManuscriptTool extends ExaminusTool
 
     public function schema(JsonSchema $schema): array
     {
-        return ['version_id' => $schema->integer()->description('Document version id from team_overview.')->required()];
+        return ['version_id' => $schema->string()->description('Document version id from team_overview.')->required()];
     }
 }

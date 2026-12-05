@@ -8,6 +8,7 @@ use App\Models\Event;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 
 /** Role permissions: the defaults in the Permission enum, adjusted by the overrides a super admin saved. */
 class Permissions
@@ -58,7 +59,9 @@ class Permissions
                     if ($want === $default) {
                         DB::table('permission_overrides')->where($key)->delete();
                     } else {
-                        DB::table('permission_overrides')->updateOrInsert($key, ['granted' => $want, 'updated_at' => now(), 'created_at' => now()]);
+                        DB::table('permission_overrides')->where($key)->exists()
+                            ? DB::table('permission_overrides')->where($key)->update(['granted' => $want, 'updated_at' => now()])
+                            : DB::table('permission_overrides')->insert($key + ['id' => (string) Str::uuid7(), 'granted' => $want, 'updated_at' => now(), 'created_at' => now()]);
                     }
 
                     if ($want !== $before[$p->value][$role->value]) {

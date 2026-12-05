@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** The adviser's review of a shared test or research form. */
 class InstrumentReview extends Model
 {
+    use HasUuids;
+
     protected $fillable = ['instrument_id', 'reviewer_id', 'status', 'verification', 'scores', 'total', 'remarks', 'reviewed_at'];
 
     protected function casts(): array

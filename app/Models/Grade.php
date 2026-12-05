@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use LogicException;
@@ -9,6 +10,8 @@ use LogicException;
 /** A student's issued result for a defense. Rows are written once and never changed or removed. */
 class Grade extends Model
 {
+    use HasUuids;
+
     protected $fillable = ['defense_id', 'team_member_id', 'kind', 'components', 'total', 'verdict', 'issued_by', 'issued_at'];
 
     protected function casts(): array

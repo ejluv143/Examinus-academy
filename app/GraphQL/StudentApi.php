@@ -310,7 +310,7 @@ class StudentApi
         $user = $this->student();
         $team = $this->myTeam($user) ?? throw new Error('Create or join a team first.');
 
-        return $this->presentDiagram($this->run(fn () => $this->diagrams->save($team, $user, isset($args['id']) ? (int) $args['id'] : null, $args['title'], $args['source'] ?? null, $this->graphArg($args['graph'] ?? null))));
+        return $this->presentDiagram($this->run(fn () => $this->diagrams->save($team, $user, isset($args['id']) ? (string) $args['id'] : null, $args['title'], $args['source'] ?? null, $this->graphArg($args['graph'] ?? null))));
     }
 
     private function graphArg(?string $json): ?array
@@ -327,7 +327,7 @@ class StudentApi
     {
         $user = $this->student();
         $team = $this->myTeam($user) ?? throw new Error('Create or join a team first.');
-        $this->run(fn () => $this->diagrams->delete($team, $user, (int) $args['id']));
+        $this->run(fn () => $this->diagrams->delete($team, $user, (string) $args['id']));
 
         return true;
     }

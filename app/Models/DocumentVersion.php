@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class DocumentVersion extends Model
 {
+    use HasUuids;
+
     protected $fillable = ['document_id', 'number', 'path', 'original_name', 'mime', 'size', 'sha256', 'uploaded_by', 'note', 'source'];
 
     public function document(): BelongsTo

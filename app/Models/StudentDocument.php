@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** A document a student writes in the app. Only its owner can see it. */
 class StudentDocument extends Model
 {
+    use HasUuids;
+
     protected $fillable = ['user_id', 'title', 'kind', 'content', 'docx_path', 'submitted_code', 'submitted_version', 'submitted_at'];
 
     protected function casts(): array

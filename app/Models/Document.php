@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\Deliverable;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -10,6 +11,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /** One deliverable of one project. Its files are kept as numbered versions. */
 class Document extends Model
 {
+    use HasUuids;
+
     public const SUBMITTED = 'submitted';
 
     public const REVISION_REQUESTED = 'revision_requested';

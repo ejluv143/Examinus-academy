@@ -9,14 +9,14 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('comments', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('document_version_id')->constrained()->cascadeOnDelete();
-            $table->foreignId('author_id')->constrained('users');
-            $table->foreignId('parent_id')->nullable()->constrained('comments')->cascadeOnDelete();  // a reply points at its thread's first comment
+            $table->uuid('id')->primary();
+            $table->foreignUuid('document_version_id')->constrained()->cascadeOnDelete();
+            $table->foreignUuid('author_id')->constrained('users');
+            $table->foreignUuid('parent_id')->nullable()->constrained('comments')->cascadeOnDelete();  // a reply points at its thread's first comment
             $table->unsignedSmallInteger('page')->nullable();                                         // PDF page the comment is about
             $table->text('body');
             $table->string('status', 10)->default('open');                                            // open or resolved; kept on the first comment of a thread
-            $table->foreignId('resolved_by')->nullable()->constrained('users');
+            $table->foreignUuid('resolved_by')->nullable()->constrained('users');
             $table->timestamp('resolved_at')->nullable();
             $table->timestamps();
 

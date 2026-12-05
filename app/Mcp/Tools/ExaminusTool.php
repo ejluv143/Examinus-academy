@@ -48,7 +48,7 @@ abstract class ExaminusTool extends Tool
         return $team;
     }
 
-    protected function version(User $user, int $id): DocumentVersion
+    protected function version(User $user, string $id): DocumentVersion
     {
         $version = DocumentVersion::with('document.project.team')->find($id);
 
