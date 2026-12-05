@@ -50,11 +50,11 @@ test('a coordinator given the adviser and panel roles can be an adviser, sit on 
     giveExtras($this, $this->coordinator, ['faculty', 'panel']);
     $coord = $this->coordinator->fresh();
 
-    // Adviser of one team, so the adviser rule keeps them off that team's panel...
+    // Adviser of one team, and still eligible for that team's panel...
     app(ProjectService::class)->saveDraft(app(ProjectService::class)->forTeam($team), ['title' => 'X'], $coord, $coord);
-    expect(app(PanelService::class)->ineligibleReason($defense, $coord))->toBe('An adviser cannot sit on the panel of their own team.');
+    expect(app(PanelService::class)->ineligibleReason($defense, $coord))->toBeNull();
 
-    // ...but they can sit on another team's panel.
+    // ...and for another team's panel.
     $otherTeam = teamWith($term, 3);
     $otherDefense = Defense::create(['team_id' => $otherTeam->id, 'kind' => 'final', 'scheduled_at' => now()->addWeek(), 'venue' => 'Hall B']);
     expect(app(PanelService::class)->ineligibleReason($otherDefense, $coord))->toBeNull();

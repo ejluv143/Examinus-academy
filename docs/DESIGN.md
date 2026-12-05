@@ -66,7 +66,7 @@ Not in scope for the first release: quizzes/exams (stay in Examinus), plagiarism
 | Coordinator | whole program | assign advisers and panels, schedule, see all, export, unlock |
 | Admin | system | manage users, roles, terms, settings, audit log |
 
-Adviser and panel are **assignments per team/defense**, not global roles. One person can be adviser for one team and a panel member for another, but never both for the same team (rule in 5.3).
+Adviser and panel are **assignments per team/defense**, not global roles. One person can be adviser for one team and a panel member for the same team or another (rule in 5.3).
 
 ## 4. Architecture
 
@@ -247,7 +247,7 @@ Capstone 1 and 2 reuse the same project (`parent_project_id`) with their own sta
 **Rules enforced in services, with tests**
 1. Team size 3 to 5 at stage start; at most 5 always; one person per role; regrouping only between Capstone 1 and 2, and only when the team has fewer than 3 members.
 2. Only a student can create a project; the adviser defaults to the section's subject teacher and can be overridden by the coordinator.
-3. A person cannot be adviser and panelist on the same project.
+3. A person can be adviser and panelist on the same project; each role keeps its own score parts and signature line.
 4. Panel is chair + 2 members (content expert optional); a defense cannot be marked `scheduled` without 3 confirmed panelists and an adviser endorsement.
 5. The chair issues the verdict only after every panelist has submitted a score sheet; the verdict must match the computed band unless the chair records a written reason (all changes are audited). Verdicts are final and irrevocable: after recording, only an admin with a reason can reopen.
 6. A hearing notice (D5/D14) needs adviser endorsement before the coordinator can schedule.
@@ -352,7 +352,7 @@ PHP 8.5 and Composer (installed), Node (assets only, run in Docker), MySQL 8.0 i
 | Non-functional | 60 concurrent users on the proposal list and upload; page weight; host limits | k6 or `ab` against staging |
 | Regression | full suite on every commit | CI (GitHub Actions) with a MySQL 8.0 service container |
 
-Acceptance criteria per requirement are written as test names (for example `adviser_cannot_also_sit_on_the_panel`). Traceability: each requirement ID (F1-F15, N1-N8) maps to at least one test file in `tests/`.
+Acceptance criteria per requirement are written as test names (for example `adviser_may_also_sit_on_the_panel`). Traceability: each requirement ID (F1-F15, N1-N8) maps to at least one test file in `tests/`.
 
 ## 12. Phasing and later integration
 

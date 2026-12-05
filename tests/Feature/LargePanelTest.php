@@ -2,10 +2,12 @@
 
 use App\Exceptions\RuleViolation;
 use App\Models\Defense;
+use App\Models\ProjectStaff;
 use App\Models\User;
 use App\Services\ApprovalService;
 use App\Services\GradingService;
 use App\Services\PanelService;
+use App\Services\ProjectService;
 
 /** A final defense with no adviser on the team, so nothing here depends on one. */
 beforeEach(function () {
@@ -84,4 +86,15 @@ test('the final defense evaluation form opens with the defense details and is fi
     $this->actingAs($this->coordinator)->get(route('evaluations.form', $proposal))->assertNotFound();
     auth()->logout();
     $this->get(route('evaluations.form', $this->defense))->assertRedirect('/login');
+});
+
+test('the adviser can also sit on their own team\'s panel and keeps both sets of score parts and both signature lines', function () {
+    $adviser = User::factory()->faculty()->create(['name' => 'Dr. Both']);
+    ProjectStaff::create(['project_id' => app(ProjectService::class)->forTeam($this->team)->id, 'user_id' => $adviser->id, 'type' => 'adviser']);
+    $proposal = Defense::create(['team_id' => $this->team->id, 'kind' => 'proposal', 'scheduled_at' => now()->addDays(3), 'venue' => 'Hall P']);
+
+    $this->panels->assign($proposal, $adviser, 'chair', $this->coordinator);
+
+    expect(app(GradingService::class)->partsFor($proposal, $adviser))->toBe(['manuscript', 'adviser', 'peer'])
+        ->and(collect(app(ApprovalService::class)->chain($proposal->fresh()))->whereIn('key', ['adviser', 'panel_chair'])->pluck('name')->all())->toBe(['Dr. Both', 'Dr. Both']);
 });
