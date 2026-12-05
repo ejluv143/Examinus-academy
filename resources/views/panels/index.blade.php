@@ -9,7 +9,7 @@
         <div class="mt-space-sm flex flex-col justify-between gap-space-md md:flex-row md:items-end">
             <div>
                 <h1 class="font-heading text-[28px] font-semibold leading-[1.2] tracking-tight text-on-surface">Panel <span class="text-primary">assignments</span></h1>
-                <p class="mt-space-xs max-w-2xl font-body-md text-body-md text-secondary">Schedule a team's proposal hearing or final defense, then choose its panel: a chair and at least two members, plus an optional content expert, up to ten people in all. A team's adviser can never sit on its panel.</p>
+                <p class="mt-space-xs max-w-2xl font-body-md text-body-md text-secondary">Schedule a team's proposal hearing or final defense, then choose its panel: a chair and at least two members, plus an optional content expert, up to ten people in all. A team's adviser may sit on its panel too.</p>
             </div>
             <div class="flex items-end gap-space-lg">
                 <dl class="flex gap-space-lg">

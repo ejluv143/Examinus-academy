@@ -130,12 +130,12 @@ test('a panel with a chair and one member is not complete', function () {
     expect($this->defense->fresh()->isPanelComplete())->toBeFalse();
 });
 
-test('the teams adviser can never sit on its panel', function () {
+test('the teams adviser may also sit on its panel', function () {
     $this->actingAs($this->coordinator)->post(route('panels.assign', $this->defense), ['user_id' => $this->adviser->id, 'role' => 'chair'])
-        ->assertSessionHasErrors('panel');
+        ->assertSessionHasNoErrors();
 
-    expect(PanelMember::count())->toBe(0);
-    $this->actingAs($this->coordinator)->get(route('panels.show', $this->defense))->assertSee('An adviser cannot sit on the panel of their own team.');
+    expect(PanelMember::count())->toBe(1);
+    $this->actingAs($this->coordinator)->get(route('panels.show', $this->defense))->assertDontSee('An adviser cannot sit on the panel of their own team.');
 });
 
 test('the adviser of one team may sit on another teams panel', function () {
@@ -222,5 +222,5 @@ test('the candidate list shows real load and reasons', function () {
     $this->service->assign(defenseOf(teamWith($this->term, 3), 'proposal', now()->addDays(40)->setTime(9, 0)), $helper, 'member', $this->coordinator);
 
     $this->actingAs($this->coordinator)->get(route('panels.show', $this->defense))
-        ->assertOk()->assertSee('Helper — 1 of 5 panels')->assertSee('Dr. Adviser — An adviser cannot sit on the panel of their own team.')->assertSee('Required · empty')->assertSee('Optional');
+        ->assertOk()->assertSee('Helper — 1 of 5 panels')->assertSee('Dr. Adviser — 0 of 5 panels')->assertSee('Required · empty')->assertSee('Optional');
 });

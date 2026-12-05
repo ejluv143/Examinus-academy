@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Defenses and their panels. The guidelines' rules live here: a chair and at least two members (plus an optional
- * content expert), up to ten people in all, faculty only, and the team's adviser can never sit on its panel.
+ * content expert), up to ten people in all, faculty only. The team's adviser may sit on its panel too.
  */
 class PanelService
 {
@@ -116,10 +116,6 @@ class PanelService
     {
         if (! $user->hasRole(UserRole::Faculty)) {
             return 'Only faculty can sit on a panel.';
-        }
-
-        if ($defense->team->project?->isAdvisedBy($user)) {
-            return 'An adviser cannot sit on the panel of their own team.';
         }
 
         if ($defense->panel()->where('user_id', $user->id)->exists()) {
