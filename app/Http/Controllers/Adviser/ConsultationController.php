@@ -35,7 +35,7 @@ class ConsultationController extends Controller
             'counts' => $teams->mapWithKeys(fn (Team $t) => [$t->id => $this->consultations->countInMonth($t->project, now())]),
             'logs' => $teams->mapWithKeys(fn (Team $t) => [$t->id => new ConsultationLog($t)]),
             'live' => $teams->mapWithKeys(fn (Team $t) => [$t->id => $this->consultations->liveFor($t->project)]),
-            'focus' => $request->integer('team'),
+            'focus' => $request->input('team'),
         ]);
     }
 
@@ -46,7 +46,7 @@ class ConsultationController extends Controller
             'held_on' => ['required', 'date_format:Y-m-d', 'before_or_equal:today', 'after:'.now()->subYear()->toDateString()],
             'notes' => ['required', 'string', 'max:3000'],
             'attendees' => ['nullable', 'array'],
-            'attendees.*' => ['integer'],
+            'attendees.*' => ['uuid'],
         ]);
 
         abort_unless($project->isAdvisedBy($request->user()), 403);

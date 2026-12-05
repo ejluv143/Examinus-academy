@@ -10,12 +10,12 @@ return new class extends Migration
     {
         // One signature on the approval sheet of a defense, recorded by the coordinator.
         Schema::create('approval_signatures', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('defense_id')->constrained()->cascadeOnDelete();
+            $table->uuid('id')->primary();
+            $table->foreignUuid('defense_id')->constrained()->cascadeOnDelete();
             $table->string('signatory', 30);                 // a key from config/approval.php
             $table->string('signer_name', 120);
             $table->date('signed_on');
-            $table->foreignId('recorded_by')->constrained('users');
+            $table->foreignUuid('recorded_by')->constrained('users');
             $table->timestamps();
 
             $table->unique(['defense_id', 'signatory']);
@@ -23,10 +23,10 @@ return new class extends Migration
 
         // The sheet is complete: every signature is in, the scan is uploaded and the revisions are cleared. Final once set.
         Schema::create('approvals', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('defense_id')->unique()->constrained()->cascadeOnDelete();
+            $table->uuid('id')->primary();
+            $table->foreignUuid('defense_id')->unique()->constrained()->cascadeOnDelete();
             $table->timestamp('completed_at');
-            $table->foreignId('completed_by')->constrained('users');
+            $table->foreignUuid('completed_by')->constrained('users');
             $table->timestamps();
         });
     }

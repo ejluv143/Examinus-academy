@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Str;
@@ -9,6 +10,8 @@ use Illuminate\Support\Str;
 /** A personal access token for the MCP connector. The plain token is shown once, then only its hash exists. */
 class McpToken extends Model
 {
+    use HasUuids;
+
     protected $fillable = ['user_id', 'name', 'token_hash', 'hint', 'last_used_at'];
 
     protected function casts(): array

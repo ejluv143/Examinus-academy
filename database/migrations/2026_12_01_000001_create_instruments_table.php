@@ -11,8 +11,8 @@ return new class extends Migration
         // Test and research instruments a team fills in (functional test cases, usability test, Appendix E)
         // or uploads as a finished file. Structured answers live in `data`; an uploaded file lives on the private disk.
         Schema::create('instruments', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('team_id')->constrained()->cascadeOnDelete();
+            $table->uuid('id')->primary();
+            $table->foreignUuid('team_id')->constrained()->cascadeOnDelete();
             $table->string('type', 20)->index();            // functional, usability or research
             $table->string('title', 200);
             $table->string('source', 10)->default('app');   // app: filled in here; upload: a finished file
@@ -21,8 +21,8 @@ return new class extends Migration
             $table->string('file_path')->nullable();
             $table->string('original_name')->nullable();
             $table->unsignedInteger('size')->nullable();
-            $table->foreignId('created_by')->constrained('users');
-            $table->foreignId('updated_by')->nullable()->constrained('users')->nullOnDelete();
+            $table->foreignUuid('created_by')->constrained('users');
+            $table->foreignUuid('updated_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamp('finalized_at')->nullable();
             $table->timestamps();
         });

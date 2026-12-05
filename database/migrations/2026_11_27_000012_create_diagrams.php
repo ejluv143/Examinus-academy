@@ -10,12 +10,12 @@ return new class extends Migration
     {
         // A team's workflow and system diagrams, kept as Mermaid text so they stay editable and small.
         Schema::create('diagrams', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('team_id')->constrained()->cascadeOnDelete();
+            $table->uuid('id')->primary();
+            $table->foreignUuid('team_id')->constrained()->cascadeOnDelete();
             $table->string('title', 80);
             $table->text('source');
-            $table->foreignId('created_by')->constrained('users');
-            $table->foreignId('updated_by')->constrained('users');
+            $table->foreignUuid('created_by')->constrained('users');
+            $table->foreignUuid('updated_by')->constrained('users');
             $table->timestamps();
 
             $table->index('team_id');

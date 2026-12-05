@@ -51,7 +51,7 @@ class AdviserController extends Controller
         abort_unless($term && $team->term_id === $term->id, 404);
 
         $data = $request->validate([
-            'adviser_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where(fn ($q) => $q->where('role', UserRole::Faculty->value)->orWhereJsonContains('extra_roles', 'faculty'))],
+            'adviser_id' => ['nullable', 'uuid', Rule::exists('users', 'id')->where(fn ($q) => $q->where('role', UserRole::Faculty->value)->orWhereJsonContains('extra_roles', 'faculty'))],
         ]);
 
         $project = $this->projects->forTeam($team);

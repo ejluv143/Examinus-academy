@@ -23,7 +23,7 @@ new class extends Component
         $this->reset('name');
     }
 
-    public function revoke(int $id): void
+    public function revoke(string $id): void
     {
         McpToken::where('user_id', Auth::id())->whereKey($id)->delete();
         $this->plain = null;

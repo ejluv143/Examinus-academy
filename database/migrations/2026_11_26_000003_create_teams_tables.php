@@ -9,11 +9,11 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('teams', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('term_id')->constrained()->cascadeOnDelete();
+            $table->uuid('id')->primary();
+            $table->foreignUuid('term_id')->constrained()->cascadeOnDelete();
             $table->string('alias', 60);
             $table->string('join_code', 8)->unique();
-            $table->foreignId('created_by')->constrained('users');
+            $table->foreignUuid('created_by')->constrained('users');
             $table->timestamps();
             $table->softDeletes();
 
@@ -21,9 +21,9 @@ return new class extends Migration
         });
 
         Schema::create('team_members', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('team_id')->constrained()->cascadeOnDelete();
-            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            $table->uuid('id')->primary();
+            $table->foreignUuid('team_id')->constrained()->cascadeOnDelete();
+            $table->foreignUuid('user_id')->constrained()->cascadeOnDelete();
             $table->string('role', 20);                 // pm, analyst, developer, qa, documenter
             $table->timestamp('joined_at');
             $table->timestamp('left_at')->nullable();   // set when the student leaves; the row is reused on rejoin

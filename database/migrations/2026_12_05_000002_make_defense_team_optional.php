@@ -11,14 +11,14 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('defenses', function (Blueprint $table) {
-            $table->foreignId('term_id')->nullable()->after('id')->constrained()->cascadeOnDelete();
+            $table->foreignUuid('term_id')->nullable()->after('id')->constrained()->cascadeOnDelete();
         });
 
         DB::statement('update defenses set term_id = (select term_id from teams where teams.id = defenses.team_id)');
 
         Schema::table('defenses', function (Blueprint $table) {
-            $table->unsignedBigInteger('term_id')->nullable(false)->change();
-            $table->unsignedBigInteger('team_id')->nullable()->change();
+            $table->uuid('term_id')->nullable(false)->change();
+            $table->uuid('team_id')->nullable()->change();
         });
     }
 
@@ -27,7 +27,7 @@ return new class extends Migration
         DB::table('defenses')->whereNull('team_id')->delete();
 
         Schema::table('defenses', function (Blueprint $table) {
-            $table->unsignedBigInteger('team_id')->nullable(false)->change();
+            $table->uuid('team_id')->nullable(false)->change();
             $table->dropConstrainedForeignId('term_id');
         });
     }

@@ -20,6 +20,7 @@ Thesis, capstone and research management for San Isidro College, School of IT (B
 - Laravel 13 on PHP 8.3+, Livewire, Blade, Tailwind CSS 4, Vite, MySQL 8.0, Pest 4. One monolith, no separate API.
 - Production is the school's **cPanel shared hosting**: PHP and MySQL only, no daemons, no Docker, no WebSockets. Use the database queue and `schedule:run`. Keep PHP 8.3 compatible.
 - Everything runs in Docker locally: `docker compose exec app php artisan ...`. The database host in `.env` is `db`.
+- Ids are UUIDs (`HasUuids`, `char(36)`), never numbers: type them as `string`, validate with `uuid`, do not cast to `int`. A score about the whole team uses `GradingService::TEAM` (the all-zero UUID).
 - Tests run on the `academy_test` database. `tests/TestCase.php` refuses any other database. Never point tests at `academy`.
 - On the exFAT drive there are no symlinks: install npm packages with `--no-bin-links` and call tools with `node node_modules/...`.
 

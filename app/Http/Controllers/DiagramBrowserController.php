@@ -24,7 +24,7 @@ class DiagramBrowserController extends Controller
             : collect();
         $teams = FacultyMode::filterTeams($user, $teams);
 
-        $only = $teams->firstWhere('id', $request->integer('team'));
+        $only = $teams->firstWhere('id', $request->input('team'));
 
         return view('diagrams.index', [
             'term' => $term,

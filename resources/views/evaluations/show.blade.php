@@ -61,7 +61,7 @@
                                         @if ($part['shared'])
                                             <div class="mt-space-xs flex flex-wrap gap-x-space-md gap-y-1" role="radiogroup" aria-label="Rating for {{ $c['label'] }}">
                                                 @foreach ([5, 4, 3, 2, 1] as $n)
-                                                    <label class="flex cursor-pointer items-center gap-1.5 font-body-md text-body-md text-on-surface"><input type="radio" name="scores[{{ $part['key'] }}][{{ $c['key'] }}]" value="{{ $n }}" @checked((int) old('scores.'.$part['key'].'.'.$c['key'], $values[$part['key'].'|'.$c['key'].'|0'] ?? 0) === $n) class="h-4 w-4 border-outline-variant text-primary focus:ring-0">{{ $n }} <span class="text-secondary">{{ $scale[$n][0] }}</span></label>
+                                                    <label class="flex cursor-pointer items-center gap-1.5 font-body-md text-body-md text-on-surface"><input type="radio" name="scores[{{ $part['key'] }}][{{ $c['key'] }}]" value="{{ $n }}" @checked((int) old('scores.'.$part['key'].'.'.$c['key'], $values[$part['key'].'|'.$c['key'].'|'.\App\Services\GradingService::TEAM] ?? 0) === $n) class="h-4 w-4 border-outline-variant text-primary focus:ring-0">{{ $n }} <span class="text-secondary">{{ $scale[$n][0] }}</span></label>
                                                 @endforeach
                                             </div>
                                         @else
@@ -82,7 +82,7 @@
                         @elseif ($part['shared'])
                             <div class="mt-space-sm flex items-center justify-between gap-space-sm py-space-xs">
                                 <label for="s-{{ $part['key'] }}-team" class="font-body-md text-body-md text-on-surface">Score for the whole team</label>
-                                <input id="s-{{ $part['key'] }}-team" type="number" name="scores[{{ $part['key'] }}]" min="0" max="{{ $part['max'] }}" step="0.25" placeholder="0 to {{ $part['max'] }}" value="{{ old('scores.'.$part['key'], $values[$part['key'].'||0'] ?? '') }}" class="placeholder:font-body-sm placeholder:text-outline w-28 rounded-lg border-0 bg-surface-container-lowest px-space-sm py-space-xs text-right font-data-tabular text-data-tabular text-on-surface focus:outline-none focus:ring-2 focus:ring-primary">
+                                <input id="s-{{ $part['key'] }}-team" type="number" name="scores[{{ $part['key'] }}]" min="0" max="{{ $part['max'] }}" step="0.25" placeholder="0 to {{ $part['max'] }}" value="{{ old('scores.'.$part['key'], $values[$part['key'].'||'.\App\Services\GradingService::TEAM] ?? '') }}" class="placeholder:font-body-sm placeholder:text-outline w-28 rounded-lg border-0 bg-surface-container-lowest px-space-sm py-space-xs text-right font-data-tabular text-data-tabular text-on-surface focus:outline-none focus:ring-2 focus:ring-primary">
                             </div>
                         @else
                             <ul class="mt-space-sm divide-y divide-outline-variant/40">

@@ -12,6 +12,6 @@ class ChatController extends Controller
     {
         abort_unless($chat->canChat($request->user()), 403);
 
-        return view('chat.index', ['open' => $request->integer('c') ?: null, 'me' => (string) $request->user()->id]);
+        return view('chat.index', ['open' => $request->input('c') ?: null, 'me' => (string) $request->user()->id]);
     }
 }

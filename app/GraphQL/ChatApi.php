@@ -32,10 +32,10 @@ class ChatApi
     {
         $user = $this->user();
         $conversation = $this->conversation($args['conversationId'], $user);
-        $after = (int) ($args['after'] ?? 0);
+        $after = $args['after'] ?? null;
 
         $messages = $conversation->messages()->with('author:id,name')
-            ->when($after > 0, fn ($q) => $q->where('id', '>', $after))
+            ->when($after, fn ($q) => $q->where('id', '>', $after))
             ->orderByDesc('id')->limit(100)->get()->reverse()->values();
 
         $this->chat->markRead($conversation, $user);
