@@ -68,11 +68,11 @@ class Defense extends Model
         return self::KINDS[$this->kind] ?? $this->kind;
     }
 
-    /** A chair and two members are what the guidelines require. */
+    /** A chair and at least two members are what the guidelines require; more can be invited, up to ten. */
     public function isPanelComplete(): bool
     {
         $panel = $this->relationLoaded('panel') ? $this->panel : $this->panel()->get();
 
-        return $panel->where('role', 'chair')->count() === 1 && $panel->where('role', 'member')->count() === 2;
+        return $panel->where('role', 'chair')->count() === 1 && $panel->where('role', 'member')->count() >= 2;
     }
 }

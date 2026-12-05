@@ -158,14 +158,14 @@ test('only faculty and only once per panel', function () {
     expect(PanelMember::count())->toBe(1);
 });
 
-test('seats are limited: one chair, two members, one expert', function () {
+test('seats are limited: one chair, one expert, and members up to the ten-person panel', function () {
     $this->service->assign($this->defense, faculty('C1'), 'chair', $this->coordinator);
     $this->service->assign($this->defense, faculty('M1'), 'member', $this->coordinator);
     $this->service->assign($this->defense, faculty('M2'), 'member', $this->coordinator);
     $this->service->assign($this->defense, faculty('X1'), 'expert', $this->coordinator);
 
     expect(fn () => $this->service->assign($this->defense, faculty('C2'), 'chair', $this->coordinator))->toThrow(RuleViolation::class, 'seat is already taken');
-    expect(fn () => $this->service->assign($this->defense, faculty('M3'), 'member', $this->coordinator))->toThrow(RuleViolation::class);
+    $this->service->assign($this->defense, faculty('M3'), 'member', $this->coordinator); // more members can be invited, up to ten in all
     expect(fn () => $this->service->assign($this->defense, faculty('X2'), 'expert', $this->coordinator))->toThrow(RuleViolation::class);
     $this->actingAs($this->coordinator)->post(route('panels.assign', $this->defense), ['user_id' => faculty('Z')->id, 'role' => 'boss'])->assertSessionHasErrors('role');
 });

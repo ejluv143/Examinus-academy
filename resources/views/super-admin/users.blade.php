@@ -58,12 +58,20 @@
                         </div>
 
                         <div class="flex flex-wrap items-center gap-space-xs">
-                            <form method="POST" action="{{ route('super-admin.users.update', $u) }}" class="flex items-center gap-space-xs">
+                            <form method="POST" action="{{ route('super-admin.users.update', $u) }}" class="flex flex-wrap items-center gap-space-xs" x-data="{ role: '{{ $u->role->value }}' }">
                                 @csrf @method('PUT')
                                 <label for="role-{{ $u->id }}" class="sr-only">Role of {{ $u->name }}</label>
-                                <select id="role-{{ $u->id }}" name="role" @disabled($u->is(auth()->user())) class="rounded-lg border-0 bg-surface-container-low px-space-sm py-space-xs font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-60">
+                                <select id="role-{{ $u->id }}" name="role" x-model="role" @disabled($u->is(auth()->user())) class="rounded-lg border-0 bg-surface-container-low px-space-sm py-space-xs font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-60">
                                     @foreach ($roles as $r)<option value="{{ $r->value }}" @selected($u->role === $r)>{{ $r->label() }}</option>@endforeach
                                 </select>
+                                {{-- One coordinator account can also work as an adviser and sit on panels. Only a super admin sets this. --}}
+                                <fieldset x-show="role === 'coordinator'" x-cloak class="flex items-center gap-space-sm rounded-lg bg-surface-container-low px-space-sm py-1" @disabled($u->is(auth()->user()))>
+                                    <legend class="sr-only">Also works as</legend>
+                                    <span class="font-label-sm text-label-sm text-outline">Also</span>
+                                    @foreach (['faculty' => 'Adviser', 'panel' => 'Panel'] as $extra => $extraLabel)
+                                        <label class="flex items-center gap-1 font-label-md text-label-md text-on-surface"><input type="checkbox" name="extra_roles[]" value="{{ $extra }}" @checked(in_array($extra, $u->extraRoles(), true)) @disabled($u->is(auth()->user())) class="rounded border-outline-variant text-primary focus:ring-primary">{{ $extraLabel }}</label>
+                                    @endforeach
+                                </fieldset>
                                 @unless ($u->is(auth()->user()))<button class="rounded-full bg-inverse-surface px-space-md py-1.5 font-label-md text-label-md text-inverse-on-surface hover:bg-on-surface">Save</button>@endunless
                             </form>
                             <button type="button" @click="pw = ! pw" class="rounded-full px-space-sm py-1.5 font-label-md text-label-md font-semibold text-primary hover:bg-surface-container">Reset password</button>

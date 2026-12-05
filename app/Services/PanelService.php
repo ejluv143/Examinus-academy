@@ -14,13 +14,19 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Defenses and their panels. The guidelines' rules live here: a chair and two members (plus an optional
- * content expert), faculty only, and the team's adviser can never sit on its panel.
+ * Defenses and their panels. The guidelines' rules live here: a chair and at least two members (plus an optional
+ * content expert), up to ten people in all, faculty only, and the team's adviser can never sit on its panel.
  */
 class PanelService
 {
-    /** Seats per role. */
-    public const SEATS = ['chair' => 1, 'member' => 2, 'expert' => 1];
+    /** The most people who can be invited to one panel. */
+    public const MAX_PANEL = 10;
+
+    /** The fewest members (besides the chair) a panel needs before it is complete. */
+    public const MIN_MEMBERS = 2;
+
+    /** Seats per role: one chair, up to eight members and an optional content expert make the ten. */
+    public const SEATS = ['chair' => 1, 'member' => 8, 'expert' => 1];
 
     public function schedule(Team $team, string $kind, CarbonInterface $at, string $venue, User $actor): Defense
     {
@@ -79,6 +85,10 @@ class PanelService
 
             if ($reason = $this->ineligibleReason($defense, $user)) {
                 throw new RuleViolation($reason);
+            }
+
+            if ($defense->panel()->count() >= self::MAX_PANEL) {
+                throw new RuleViolation('A panel can have at most '.self::MAX_PANEL.' people.');
             }
 
             if ($defense->panel()->where('role', $role)->count() >= self::SEATS[$role]) {
@@ -159,7 +169,7 @@ class PanelService
      */
     public function candidates(Defense $defense): Collection
     {
-        return User::query()->where('role', UserRole::Faculty->value)->orderBy('name')->get()
+        return User::query()->panelists()->orderBy('name')->get()
             ->map(fn (User $u) => ['user' => $u, 'load' => $this->load($u, $defense->team->term_id), 'reason' => $this->ineligibleReason($defense, $u)]);
     }
 }

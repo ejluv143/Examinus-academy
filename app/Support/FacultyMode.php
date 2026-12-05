@@ -20,18 +20,55 @@ class FacultyMode
 
     public const PANEL = 'panel';
 
-    public const MODES = [self::ADVISER, self::PANEL];
+    public const COORDINATOR = 'coordinator';
 
-    /** The mode in use. Starts as adviser, or as panel for a teacher who advises nobody but sits on a panel. */
+    public const MODES = [self::ADVISER, self::PANEL, self::COORDINATOR];
+
+    /**
+     * The views this person can work in. A teacher has adviser and panel; one given the panel role only has
+     * panel; one who also holds the coordinator role gets the coordinator view too.
+     *
+     * @return list<string>
+     */
+    public static function available(?User $user): array
+    {
+        if (! $user) {
+            return [];
+        }
+
+        $modes = [];
+        if ($user->canAdvise()) {
+            $modes[] = self::ADVISER;
+        }
+        if ($user->hasRole(UserRole::Faculty)) {
+            $modes[] = self::PANEL;
+        }
+        if ($user->hasRole(UserRole::Coordinator)) {
+            $modes[] = self::COORDINATOR;
+        }
+
+        return $modes;
+    }
+
+    /** The mode in use. Starts as the main role's view, or as panel for a teacher who advises nobody but sits on a panel. */
     public static function current(?User $user): string
     {
-        if (! $user || ! $user->hasRole(UserRole::Faculty)) {
+        $available = self::available($user);
+        if (! $user || $available === []) {
             return self::ADVISER;
         }
 
         $chosen = session('faculty_mode');
-        if (in_array($chosen, self::MODES, true)) {
+        if (in_array($chosen, $available, true)) {
             return $chosen;
+        }
+
+        if ($user->role === UserRole::Coordinator) {
+            return self::COORDINATOR;
+        }
+
+        if (! in_array(self::ADVISER, $available, true)) {
+            return $available[0];
         }
 
         $term = Term::current();
@@ -42,6 +79,12 @@ class FacultyMode
     public static function isPanel(?User $user): bool
     {
         return $user?->hasRole(UserRole::Faculty) && self::current($user) === self::PANEL;
+    }
+
+    /** Working as a teacher who advises teams. */
+    public static function isAdviser(?User $user): bool
+    {
+        return $user !== null && $user->canAdvise() && self::current($user) === self::ADVISER;
     }
 
     public static function set(string $mode): void

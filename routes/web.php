@@ -125,6 +125,7 @@ Route::get('defense-schedules', DefenseScheduleController::class)
 
 Route::middleware(['auth', 'verified', 'permission:evaluations.view'])->prefix('evaluations')->name('evaluations.')->group(function () {
     Route::get('/', [EvaluationController::class, 'index'])->name('index');
+    Route::get('{defense}/form', [EvaluationController::class, 'form'])->name('form');
     Route::get('{defense}', [EvaluationController::class, 'show'])->name('show');
     Route::post('{defense}/scores', [EvaluationController::class, 'save'])->name('save');
     Route::post('{defense}/verdict', [EvaluationController::class, 'issue'])->name('issue');

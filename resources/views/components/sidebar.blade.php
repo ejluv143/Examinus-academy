@@ -44,7 +44,8 @@
     }
 
     // An adviser works with their own teams only: no coordinator tools and none of the mockup screens.
-    if (auth()->user()->role->value === 'faculty' && ! $panelMode) {
+    $adviserMode = \App\Support\FacultyMode::isAdviser(auth()->user());
+    if ($adviserMode && $roleValue !== 'super_admin') {
         $items = [
             ['label' => 'Overview',         'icon' => 'dashboard',      'route' => 'dashboard'],
             ['label' => 'My Teams',         'icon' => 'groups',         'route' => 'projects.index', 'match' => 'projects.*', 'permission' => 'projects.view'],
@@ -82,7 +83,7 @@
         </div>
 
         <div class="px-space-md pb-space-xs pt-space-lg">
-            <p class="font-label-sm text-label-sm uppercase tracking-wider text-outline-variant">{{ $roleValue === 'faculty' ? ($panelMode ? 'Panel' : 'Adviser') : ($roleValue === 'super_admin' ? 'Administration' : 'Capstone Management') }}</p>
+            <p class="font-label-sm text-label-sm uppercase tracking-wider text-outline-variant">{{ $roleValue === 'super_admin' ? 'Administration' : ($panelMode ? 'Panel' : ($adviserMode ? 'Adviser' : 'Capstone Management')) }}</p>
         </div>
 
         <nav class="flex flex-col space-y-space-xs px-space-sm">

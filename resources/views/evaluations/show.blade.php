@@ -20,6 +20,7 @@
                 <h1 class="mt-0.5 font-heading text-[28px] font-semibold leading-tight tracking-tight text-on-surface">Team {{ $team->alias }}</h1>
                 <p class="font-body-md text-body-md text-secondary">{{ $defense->kindLabel() }} · {{ $defense->scheduled_at->format('M j, Y · g:i A') }} · {{ $defense->venue }}</p>
             </div>
+            @if ($defense->kind === 'final')<a href="{{ route('evaluations.form', $defense) }}" target="_blank" class="inline-flex items-center gap-1 self-start rounded-lg bg-surface-container-lowest px-space-md py-space-xs font-label-md text-label-md font-medium text-on-surface ring-1 ring-outline-variant/60 transition-colors hover:bg-surface-container md:self-end"><span class="material-symbols-outlined text-[18px]">download</span>Download form (PDF)</a>@endif
             <span class="inline-flex items-center gap-2 self-start rounded-full px-3 py-1 font-label-md text-label-md font-semibold ring-1 ring-outline-variant/60 md:self-end"><span class="h-2 w-2 rounded-full {{ $issued ? 'bg-emerald-500' : ($summary['ready'] ? 'bg-blue-500' : 'bg-amber-500') }}"></span>{{ $issued ? 'Verdict issued' : ($summary['ready'] ? 'Ready to issue' : 'In progress') }}</span>
         </div>
 
@@ -154,7 +155,7 @@
                     </tbody>
                 </table>
             </div>
-            <p class="mt-space-xs font-body-sm text-body-sm text-outline">Panel parts are the average of the chair's and the two members' scores.</p>
+            <p class="mt-space-xs font-body-sm text-body-sm text-outline">Panel parts are the average of the chair's and every member's scores.</p>
         </section>
 
         {{-- What is missing / issue --}}

@@ -106,10 +106,11 @@ test('both kinds of team stay reachable by address whatever the mode', function 
     $this->actingAs($this->teacher)->get("/projects/{$this->other->id}")->assertForbidden();
 });
 
-test('only faculty can switch, and only between the two modes', function () {
+test('only faculty can switch, and only between the views their account holds', function () {
     $this->actingAs($this->coordinator)->post('/mode', ['mode' => 'panel'])->assertForbidden();
     $this->actingAs(User::factory()->student()->create())->post('/mode', ['mode' => 'panel'])->assertForbidden();
-    $this->actingAs($this->teacher)->post('/mode', ['mode' => 'coordinator'])->assertSessionHasErrors('mode');
+    $this->actingAs($this->teacher)->post('/mode', ['mode' => 'coordinator'])->assertForbidden();
+    $this->actingAs($this->teacher)->post('/mode', ['mode' => 'boss'])->assertSessionHasErrors('mode');
 
     $this->actingAs($this->coordinator)->get('/projects')->assertOk()->assertDontSee('Working as', false);
     expect(FacultyMode::isPanel($this->coordinator))->toBeFalse();

@@ -5,7 +5,6 @@ namespace App\GraphQL;
 use App\Enums\Deliverable;
 use App\Enums\ProjectCategory;
 use App\Enums\TeamRole;
-use App\Enums\UserRole;
 use App\Exceptions\RuleViolation;
 use App\Models\Comment;
 use App\Models\Diagram;
@@ -70,7 +69,7 @@ class StudentApi
     {
         $this->student();
 
-        return User::query()->where('role', UserRole::Faculty->value)->orderBy('name')->get()->map(fn (User $u) => $this->person($u))->all();
+        return User::query()->advisers()->orderBy('name')->get()->map(fn (User $u) => $this->person($u))->all();
     }
 
     public function createTeam($root, array $args): array
