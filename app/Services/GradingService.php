@@ -15,7 +15,7 @@ use Illuminate\Support\Str;
 
 /**
  * Scores, per-student totals and verdicts (docs/DESIGN.md, section 7). Panel parts are averaged across the
- * three panelists; the adviser supplies the adviser and peer parts; the panel chair issues the verdict. The coordinator
+ * every panelist (at least three); the adviser supplies the adviser and peer parts; the panel chair issues the verdict. The coordinator
  * and admin only read the results.
  */
 class GradingService
@@ -26,7 +26,7 @@ class GradingService
         return config('grading.kinds.'.$kind) ?? throw new RuleViolation('Unknown defense kind.');
     }
 
-    /** The people whose scores count for the panel parts: the chair and the two members. */
+    /** The people whose scores count for the panel parts: the chair and every member. */
     public function scorers(Defense $defense): Collection
     {
         return $defense->panel()->with('user')->whereIn('role', ['chair', 'member'])->get();
@@ -207,7 +207,7 @@ class GradingService
         $missing = [];
 
         if (! $defense->isPanelComplete()) {
-            $missing[] = 'The panel needs a chair and two members.';
+            $missing[] = 'The panel needs a chair and at least two members.';
         }
 
         $rows = $students->map(function (TeamMember $student) use ($defense, $profile, $rubric, $scores, $panelists, $issued, &$missing) {
@@ -221,10 +221,10 @@ class GradingService
                 if ($part['by'] === 'panel') {
                     $counted = $byScorer->filter(fn ($v, $scorerId) => $panelists->contains($scorerId));
                     $values[$part['key']] = $counted->isEmpty() ? null : $counted->avg();
-                    $ok = $panelists->count() === 3 && $counted->count() === 3;
+                    $ok = $panelists->count() >= 3 && $counted->count() === $panelists->count();
                     $who = $part['shared'] ? '' : ' for '.$student->user->name;
                     if (! $ok) {
-                        $missing[$part['label'].$who] = $part['label'].$who.': '.$counted->count().' of 3 panelists finished.';
+                        $missing[$part['label'].$who] = $part['label'].$who.': '.$counted->count().' of '.max(3, $panelists->count()).' panelists finished.';
                     }
                 } else {
                     $values[$part['key']] = $byScorer->first();

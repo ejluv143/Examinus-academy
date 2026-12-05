@@ -34,7 +34,7 @@ class DashboardController extends Controller
             return app(Panel\DashboardController::class)($request);
         }
 
-        if ($user->hasRole(UserRole::Faculty)) {
+        if (FacultyMode::isAdviser($user)) {
             return app(Adviser\DashboardController::class)($request, app(ConsultationService::class));
         }
 

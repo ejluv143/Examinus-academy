@@ -31,7 +31,54 @@ class User extends Authenticatable implements MustVerifyEmail
             'password' => 'hashed',
             'deactivated_at' => 'datetime',
             'role' => UserRole::class,
+            'extra_roles' => 'array',
         ];
+    }
+
+    /** The extra roles a super admin can give on top of the main one. "panel" lets a person sit on defense panels. */
+    public const EXTRA_ROLES = ['coordinator' => 'Coordinator', 'faculty' => 'Faculty (adviser)', 'panel' => 'Panel'];
+
+    /** @return list<string> the extra roles on this account, only the known ones */
+    public function extraRoles(): array
+    {
+        return array_values(array_intersect(array_keys(self::EXTRA_ROLES), (array) $this->extra_roles));
+    }
+
+    /**
+     * Every role this account holds: the main one and the extras. A panel-only extra counts as faculty for what
+     * faculty may open and do, but it does not make the person an adviser (see canAdvise).
+     *
+     * @return list<UserRole>
+     */
+    public function heldRoles(): array
+    {
+        $held = [$this->role];
+        foreach ($this->extraRoles() as $extra) {
+            $role = $extra === 'coordinator' ? UserRole::Coordinator : UserRole::Faculty;
+            if (! in_array($role, $held, true)) {
+                $held[] = $role;
+            }
+        }
+
+        return $held;
+    }
+
+    /** Can this person be a team's adviser? The main role or an extra must be faculty, not just panel. */
+    public function canAdvise(): bool
+    {
+        return $this->role === UserRole::Faculty || in_array('faculty', $this->extraRoles(), true);
+    }
+
+    /** Faculty people who can advise teams. */
+    public function scopeAdvisers($query)
+    {
+        return $query->where(fn ($q) => $q->where('role', UserRole::Faculty->value)->orWhereJsonContains('extra_roles', 'faculty'));
+    }
+
+    /** People who can sit on a defense panel: faculty, or anyone given the panel role. */
+    public function scopePanelists($query)
+    {
+        return $query->where(fn ($q) => $q->where('role', UserRole::Faculty->value)->orWhereJsonContains('extra_roles', 'faculty')->orWhereJsonContains('extra_roles', 'panel'));
     }
 
     public function isStudent(): bool
@@ -51,13 +98,25 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public function hasRole(UserRole ...$roles): bool
     {
-        return in_array($this->role, $roles, true);
+        foreach ($roles as $role) {
+            if (in_array($role, $this->heldRoles(), true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** What this role may do, as set on the super admin's Permissions page. */
     public function hasPermission(Permission $permission): bool
     {
-        return app(Permissions::class)->allows($this->role, $permission);
+        foreach ($this->heldRoles() as $role) {
+            if (app(Permissions::class)->allows($role, $permission)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function isActive(): bool

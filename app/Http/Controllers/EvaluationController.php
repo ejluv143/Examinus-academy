@@ -53,6 +53,22 @@ class EvaluationController extends Controller
         ]);
     }
 
+    /** The official Evaluation for Capstone Final Defense form, filled with the defense's details, ready to print or save as PDF. */
+    public function form(Defense $defense)
+    {
+        $this->authorize('evaluate', $defense);
+        abort_unless($defense->kind === 'final', 404);
+        $defense->load(['team.term', 'team.project', 'team.activeMembers.user']);
+
+        return view('evaluations.form', [
+            'defense' => $defense,
+            'team' => $defense->team,
+            'project' => $defense->team->project,
+            'students' => $defense->team->activeMembers->values(),
+            'bands' => $this->grading->profile('final')['bands'],
+        ]);
+    }
+
     public function show(Request $request, Defense $defense, PeerEvaluationService $peers)
     {
         $this->authorize('evaluate', $defense);

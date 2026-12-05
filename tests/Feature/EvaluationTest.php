@@ -172,7 +172,7 @@ test('a total is not worked out until every part is in', function () {
 });
 
 test('the panel must be complete before there is a verdict', function () {
-    expect($this->service->summary($this->final)['missing'][0])->toBe('The panel needs a chair and two members.');
+    expect($this->service->summary($this->final)['missing'][0])->toBe('The panel needs a chair and at least two members.');
 });
 
 // ---- issuing ------------------------------------------------------------------------------------------

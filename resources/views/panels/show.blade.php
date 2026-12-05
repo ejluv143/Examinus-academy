@@ -1,10 +1,10 @@
 @php
-    $seats = [
-        ['chair', 'Chair', $chair, true],
-        ['member', 'Member 1', $members[0] ?? null, true],
-        ['member', 'Member 2', $members[1] ?? null, true],
-        ['expert', 'Content expert', $expert, false],
-    ];
+    // The two required members, then every extra member already invited, then one empty seat to invite another (ten in all).
+    $seats = [['chair', 'Chair', $chair, true]];
+    foreach ($members as $i => $m) { $seats[] = ['member', 'Member '.($i + 1), $m, $i < 2]; }
+    for ($i = $members->count(); $i < max(2, min($members->count() + 1, 8)); $i++) { $seats[] = ['member', 'Member '.($i + 1), null, $i < 2]; }
+    $seats[] = ['expert', 'Content expert', $expert, false];
+    $full = $defense->panel->count() >= \App\Services\PanelService::MAX_PANEL;
     $eligible = $candidates->whereNull('reason')->count();
 @endphp
 
@@ -44,14 +44,14 @@
 
         {{-- The panel --}}
         <section class="mt-space-xl">
-            <div class="flex items-baseline justify-between"><h2 class="font-headline-sm text-headline-sm text-on-surface">Panel</h2><span class="font-label-sm text-label-sm text-outline">A chair and two members are required. Each faculty member can sit on up to {{ $max }} panels a term.</span></div>
+            <div class="flex items-baseline justify-between"><h2 class="font-headline-sm text-headline-sm text-on-surface">Panel</h2><span class="font-label-sm text-label-sm text-outline">A chair and at least two members are required; up to {{ \App\Services\PanelService::MAX_PANEL }} people can be invited ({{ $defense->panel->count() }} so far). Each faculty member can sit on up to {{ $max }} panels a term.</span></div>
 
             <ul class="mt-space-sm divide-y divide-outline-variant/40 border-y border-outline-variant/40">
                 @foreach ($seats as [$role, $label, $seat, $required])
                     <li class="flex flex-col gap-space-sm py-space-md md:flex-row md:items-center md:justify-between">
                         <div class="w-40 shrink-0">
                             <div class="font-label-md text-label-md font-semibold text-on-surface">{{ $label }}</div>
-                            <div class="font-body-sm text-body-sm {{ $required && ! $seat ? 'text-amber-800' : 'text-outline' }}">{{ $required ? ($seat ? 'Required' : 'Required · empty') : 'Optional' }}</div>
+                            <div class="font-body-sm text-body-sm {{ $required && ! $seat ? 'text-amber-800' : 'text-outline' }}">{{ $required ? ($seat ? 'Required' : 'Required · empty') : ($role === 'member' && ! $seat ? 'Invite another' : 'Optional') }}</div>
                         </div>
 
                         @if ($seat)
@@ -62,6 +62,8 @@
                                 </div>
                                 <form method="POST" action="{{ route('panels.remove', $seat) }}">@csrf @method('DELETE')<button class="font-label-md text-label-md font-medium text-error hover:underline">Remove</button></form>
                             </div>
+                        @elseif ($full)
+                            <p class="flex-1 font-body-sm text-body-sm text-outline">The panel is full ({{ \App\Services\PanelService::MAX_PANEL }} people).</p>
                         @else
                             <form method="POST" action="{{ route('panels.assign', $defense) }}" class="flex flex-1 flex-wrap items-center gap-space-xs">
                                 @csrf
