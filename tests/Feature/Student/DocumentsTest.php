@@ -13,7 +13,7 @@ beforeEach(function () {
     $this->member = $this->team->activeMembers()->first()->user;
 });
 
-function saveDoc(?string $id, string $title, string $content)
+function saveDoc(?int $id, string $title, string $content)
 {
     return gql('mutation($id: ID, $t: String, $c: String) { saveMyDocument(id: $id, title: $t, content: $c) { id title content wordCount } }', ['id' => $id, 't' => $title, 'c' => $content]);
 }
@@ -21,7 +21,7 @@ function saveDoc(?string $id, string $title, string $content)
 test('a student creates, edits, lists and deletes their own documents', function () {
     $this->actingAs($this->member);
 
-    $id = (string) saveDoc(null, 'Chapter 1', "# Intro\n\nSome words here.")->assertJsonPath('data.saveMyDocument.title', 'Chapter 1')->json('data.saveMyDocument.id');
+    $id = (int) saveDoc(null, 'Chapter 1', "# Intro\n\nSome words here.")->assertJsonPath('data.saveMyDocument.title', 'Chapter 1')->json('data.saveMyDocument.id');
     saveDoc($id, 'Chapter 1 draft', "# Intro\n\nMore words than before here.")->assertJsonPath('data.saveMyDocument.title', 'Chapter 1 draft');
 
     $list = gql('{ myDocuments { id title content wordCount } }')->json('data.myDocuments');
@@ -173,7 +173,7 @@ test('a word document cannot be sent in from the server, and deleting it removes
 
 test('a document sent in is locked: no edits, no delete, no Word re-save; a copy can be revised', function () {
     $this->actingAs($this->member);
-    $id = (string) saveDoc(null, 'Proposal text', "# Problem\n\nSomething worth writing down here.")->json('data.saveMyDocument.id');
+    $id = (int) saveDoc(null, 'Proposal text', "# Problem\n\nSomething worth writing down here.")->json('data.saveMyDocument.id');
 
     gql('mutation($id: ID!) { submitMyDocument(id: $id, code: "D4") { number } }', ['id' => $id])->assertJsonPath('data.submitMyDocument.number', 1);
 
@@ -187,7 +187,7 @@ test('a document sent in is locked: no edits, no delete, no Word re-save; a copy
 
     $copy = gql('mutation($id: ID!) { reviseMyDocument(id: $id) { id title locked content } }', ['id' => $id])->assertJsonPath('data.reviseMyDocument.locked', false)->json('data.reviseMyDocument');
     expect($copy['id'])->not->toBe((string) $id)->and($copy['title'])->toBe('Proposal text (revision)');
-    saveDoc((string) $copy['id'], 'Proposal text (revision)', "# Problem\n\nA changed and longer sentence than before.")->assertJsonMissingPath('errors');
+    saveDoc((int) $copy['id'], 'Proposal text (revision)', "# Problem\n\nA changed and longer sentence than before.")->assertJsonMissingPath('errors');
     gql('mutation($id: ID!) { submitMyDocument(id: $id, code: "D4") { number } }', ['id' => $copy['id']])->assertJsonPath('data.submitMyDocument.number', 2);
 });
 

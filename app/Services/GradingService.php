@@ -20,9 +20,6 @@ use Illuminate\Support\Str;
  */
 class GradingService
 {
-    /** The "member" of a score about the whole team: the all-zero UUID, which is nobody's id. */
-    public const TEAM = '00000000-0000-0000-0000-000000000000';
-
     /** The grading profile of a defense kind. */
     public function profile(string $kind): array
     {
@@ -118,16 +115,16 @@ class GradingService
                 // Flatten the form into [criterion key, member id (0 = team), value] rows.
                 $rows = [];
                 if ($criteria->isEmpty()) {
-                    foreach ($part['shared'] ? [self::TEAM => $value] : (array) $value as $memberId => $score) {
-                        $rows[] = ['', (string) $memberId, $score];
+                    foreach ($part['shared'] ? [0 => $value] : (array) $value as $memberId => $score) {
+                        $rows[] = ['', (int) $memberId, $score];
                     }
                 } else {
                     foreach ((array) $value as $criterionKey => $entry) {
                         if (! $criteria->has((string) $criterionKey)) {
                             throw new RuleViolation('Unknown criterion for '.$part['label'].'.');
                         }
-                        foreach ($part['shared'] ? [self::TEAM => $entry] : (array) $entry as $memberId => $score) {
-                            $rows[] = [(string) $criterionKey, (string) $memberId, $score];
+                        foreach ($part['shared'] ? [0 => $entry] : (array) $entry as $memberId => $score) {
+                            $rows[] = [(string) $criterionKey, (int) $memberId, $score];
                         }
                     }
                 }
@@ -153,7 +150,7 @@ class GradingService
                     }
 
                     EvaluationScore::updateOrCreate(
-                        ['defense_id' => $defense->id, 'scorer_id' => $user->id, 'part' => $key, 'criterion' => $criterionKey, 'team_member_id' => $part['shared'] ? self::TEAM : $memberId],
+                        ['defense_id' => $defense->id, 'scorer_id' => $user->id, 'part' => $key, 'criterion' => $criterionKey, 'team_member_id' => $part['shared'] ? 0 : $memberId],
                         ['score' => $score],
                     );
                     $saved++;
@@ -174,7 +171,7 @@ class GradingService
      *
      * @return Collection<int, float> scorer id => points
      */
-    public function valuesByScorer(Collection $scores, array $part, string $memberId, array $criteria): Collection
+    public function valuesByScorer(Collection $scores, array $part, int $memberId, array $criteria): Collection
     {
         $mine = $scores->where('part', $part['key'])->where('team_member_id', $memberId);
 
@@ -218,7 +215,7 @@ class GradingService
             $complete = true;
 
             foreach ($profile['parts'] as $part) {
-                $memberId = $part['shared'] ? self::TEAM : $student->id;
+                $memberId = $part['shared'] ? 0 : $student->id;
                 $byScorer = $this->valuesByScorer($scores, $part, $memberId, $rubric[$part['key']] ?? []);
 
                 if ($part['by'] === 'panel') {

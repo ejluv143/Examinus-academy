@@ -2,15 +2,12 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** One member's progress journal entry (D19) for one week. */
 class Journal extends Model
 {
-    use HasUuids;
-
     protected $fillable = ['team_member_id', 'week_of', 'body', 'hours', 'adviser_ack_at'];
 
     protected function casts(): array

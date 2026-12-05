@@ -10,8 +10,8 @@ return new class extends Migration
     {
         // A team's proposal hearing or final defense, with when and where it happens.
         Schema::create('defenses', function (Blueprint $table) {
-            $table->uuid('id')->primary();
-            $table->foreignUuid('team_id')->constrained()->cascadeOnDelete();
+            $table->id();
+            $table->foreignId('team_id')->constrained()->cascadeOnDelete();
             $table->string('kind', 10);                     // proposal or final
             $table->dateTime('scheduled_at');
             $table->string('venue', 120);
@@ -23,9 +23,9 @@ return new class extends Migration
 
         // Who sits on the panel: one chair, two members and an optional content expert.
         Schema::create('panel_members', function (Blueprint $table) {
-            $table->uuid('id')->primary();
-            $table->foreignUuid('defense_id')->constrained()->cascadeOnDelete();
-            $table->foreignUuid('user_id')->constrained()->cascadeOnDelete();
+            $table->id();
+            $table->foreignId('defense_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
             $table->string('role', 10);                     // chair, member or expert
             $table->timestamps();
 

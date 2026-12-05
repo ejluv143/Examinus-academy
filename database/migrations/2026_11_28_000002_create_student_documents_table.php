@@ -10,8 +10,8 @@ return new class extends Migration
     {
         // A student's own writing space: drafts of manuscripts and notes that can be downloaded or sent in as a deliverable.
         Schema::create('student_documents', function (Blueprint $table) {
-            $table->uuid('id')->primary();
-            $table->foreignUuid('user_id')->constrained()->cascadeOnDelete();
+            $table->id();
+            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
             $table->string('title', 200);
             $table->longText('content');                         // Markdown
             $table->timestamps();

@@ -96,7 +96,7 @@ class ConsultationService
     }
 
     /** Mark a team member present while the session is open (any member can mark any member). */
-    public function markPresent(Consultation $consultation, User $actor, string $memberId): void
+    public function markPresent(Consultation $consultation, User $actor, int $memberId): void
     {
         $team = $this->liveTeam($consultation, $actor);
         $member = $team->activeMembers()->whereKey($memberId)->first() ?? throw new RuleViolation('That student is not in your team.');
@@ -108,7 +108,7 @@ class ConsultationService
     }
 
     /** Take a mistaken "present" back. The student who started the session always stays. */
-    public function markAbsent(Consultation $consultation, User $actor, string $memberId): void
+    public function markAbsent(Consultation $consultation, User $actor, int $memberId): void
     {
         $team = $this->liveTeam($consultation, $actor);
         $starterMember = $consultation->started_by ? $team->activeMembers()->where('user_id', $consultation->started_by)->first() : null;

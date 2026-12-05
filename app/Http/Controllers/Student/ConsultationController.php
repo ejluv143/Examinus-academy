@@ -48,7 +48,7 @@ class ConsultationController extends Controller
     public function start(Request $request): RedirectResponse
     {
         $team = $this->team($request) ?? abort(404);
-        $data = $request->validate(['topic' => ['nullable', 'string', 'max:160'], 'present' => ['nullable', 'array'], 'present.*' => ['uuid']]);
+        $data = $request->validate(['topic' => ['nullable', 'string', 'max:160'], 'present' => ['nullable', 'array'], 'present.*' => ['integer']]);
 
         return $this->attempt(fn () => $this->consultations->start($team, $request->user(), $data['topic'] ?? null, $data['present'] ?? []), 'The consultation has started. The clock is running.');
     }
@@ -56,7 +56,7 @@ class ConsultationController extends Controller
     public function present(Request $request, Consultation $consultation): RedirectResponse
     {
         $this->owns($request, $consultation);
-        $data = $request->validate(['member' => ['required', 'uuid']]);
+        $data = $request->validate(['member' => ['required', 'integer']]);
 
         return $this->attempt(fn () => $this->consultations->markPresent($consultation, $request->user(), $data['member']), 'Marked present.');
     }
@@ -64,7 +64,7 @@ class ConsultationController extends Controller
     public function absent(Request $request, Consultation $consultation): RedirectResponse
     {
         $this->owns($request, $consultation);
-        $data = $request->validate(['member' => ['required', 'uuid']]);
+        $data = $request->validate(['member' => ['required', 'integer']]);
 
         return $this->attempt(fn () => $this->consultations->markAbsent($consultation, $request->user(), $data['member']), 'Marked absent.');
     }

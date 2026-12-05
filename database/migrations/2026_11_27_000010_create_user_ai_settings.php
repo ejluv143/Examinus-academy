@@ -10,8 +10,8 @@ return new class extends Migration
     {
         // A teacher's own AI connection. The key is stored encrypted and is never shown again.
         Schema::create('user_ai_settings', function (Blueprint $table) {
-            $table->uuid('id')->primary();
-            $table->foreignUuid('user_id')->unique()->constrained()->cascadeOnDelete();
+            $table->id();
+            $table->foreignId('user_id')->unique()->constrained()->cascadeOnDelete();
             $table->string('provider', 20);          // anthropic, openai or gemini
             $table->string('model', 80);
             $table->text('api_key');                 // encrypted by the model cast

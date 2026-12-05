@@ -17,7 +17,7 @@ class AuditLogController extends Controller
 
         $events = Event::query()->with('actor')
             ->when($type !== '', fn ($q) => $q->where('type', 'like', $type.'%'))
-            ->when($actor, fn ($q) => $q->where('actor_id', (string) $actor))
+            ->when($actor, fn ($q) => $q->where('actor_id', (int) $actor))
             ->latest('id')->paginate(30)->withQueryString();
 
         return view('super-admin.audit-log', [

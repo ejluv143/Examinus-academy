@@ -18,9 +18,6 @@ use Illuminate\Support\Facades\DB;
  */
 class ChatService
 {
-    /** "Nothing read yet": the all-zero UUID sorts before every message id. */
-    private const NONE = '00000000-0000-0000-0000-000000000000';
-
     public function canChat(User $user): bool
     {
         return $user->hasRole(UserRole::Student, UserRole::Faculty);
@@ -99,7 +96,7 @@ class ChatService
             throw new RuleViolation('You can only message your teammates and your adviser.');
         }
 
-        [$low, $high] = strcmp($user->id, $other->id) < 0 ? [$user->id, $other->id] : [$other->id, $user->id];
+        [$low, $high] = $user->id < $other->id ? [$user->id, $other->id] : [$other->id, $user->id];
 
         return Conversation::firstOrCreate(['user_low_id' => $low, 'user_high_id' => $high], ['type' => 'direct']);
     }
@@ -124,9 +121,9 @@ class ChatService
         });
     }
 
-    public function markRead(Conversation $conversation, User $user, ?string $upTo = null): void
+    public function markRead(Conversation $conversation, User $user, ?int $upTo = null): void
     {
-        $upTo ??= $conversation->messages()->max('id') ?? self::NONE;
+        $upTo ??= (int) $conversation->messages()->max('id');
 
         DB::table('conversation_reads')->upsert(
             [['conversation_id' => $conversation->id, 'user_id' => $user->id, 'last_read_message_id' => $upTo]],
@@ -138,7 +135,7 @@ class ChatService
     /** Unread messages from other people in one conversation. */
     public function unreadIn(Conversation $conversation, User $user): int
     {
-        $read = DB::table('conversation_reads')->where('conversation_id', $conversation->id)->where('user_id', $user->id)->value('last_read_message_id') ?? self::NONE;
+        $read = (int) DB::table('conversation_reads')->where('conversation_id', $conversation->id)->where('user_id', $user->id)->value('last_read_message_id');
 
         return $conversation->messages()->where('id', '>', $read)->where('user_id', '!=', $user->id)->count();
     }
