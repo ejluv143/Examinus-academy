@@ -36,13 +36,7 @@ class SystemHealth
         $ms = round(array_sum($times) / count($times), 1);
         $slowest = round(max($times), 1);
 
-        $connections = null;
-        try {
-            $row = DB::selectOne("show status like 'Threads_connected'");
-            $connections = $row ? (int) ($row->Value ?? $row->value ?? 0) : null;
-        } catch (Throwable) {
-            // Not every server or plan lets a user read this.
-        }
+        $connections = $this->connections();
 
         $driver = DB::getDriverName();
         $name = DB::getDatabaseName();
@@ -83,6 +77,37 @@ class SystemHealth
             'ru_quota' => (int) config('academy.database.request_units_quota'), 'console_url' => config('academy.database.console_url'),
             'tables' => $tables, 'pending_migrations' => $pending,
         ];
+    }
+
+    /**
+     * Open sessions on the database server. MySQL reports them in SHOW STATUS; TiDB does not, so its process list is
+     * counted instead. Null when neither can be read (some plans do not let a user see this).
+     */
+    private function connections(): ?int
+    {
+        $attempts = [
+            ["show status like 'Threads_connected'", fn (object $row) => $row->Value ?? $row->value ?? null],
+            ['select count(*) as total from information_schema.processlist', fn (object $row) => $row->total ?? $row->TOTAL ?? null],
+        ];
+
+        foreach ($attempts as [$sql, $pick]) {
+            try {
+                $row = $this->firstRow($sql);
+                $count = $row ? $pick($row) : null;
+                if ($count !== null) {
+                    return (int) $count;
+                }
+            } catch (Throwable) {
+                // Try the next way of counting.
+            }
+        }
+
+        return null;
+    }
+
+    protected function firstRow(string $sql): ?object
+    {
+        return DB::selectOne($sql);
     }
 
     private function queue(): array
