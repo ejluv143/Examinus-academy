@@ -46,9 +46,9 @@ class PanelController extends Controller
             'kind' => ['required', Rule::in(array_keys(Defense::KINDS))],
             'scheduled_at' => ['required', 'date_format:Y-m-d\TH:i', 'after:now'],
             'venue' => ['required', 'string', 'max:120'],
-            'chair' => ['nullable', 'uuid', 'exists:users,id'],
+            'chair' => ['nullable', 'integer', 'exists:users,id'],
             'members' => ['nullable', 'array', 'max:'.PanelService::SEATS['member']],
-            'members.*' => ['nullable', 'uuid', 'exists:users,id'],
+            'members.*' => ['nullable', 'integer', 'exists:users,id'],
         ]);
 
         try {
@@ -75,7 +75,7 @@ class PanelController extends Controller
 
     public function assign(Request $request, Defense $defense): RedirectResponse
     {
-        $data = $request->validate(['user_id' => ['required', 'uuid', 'exists:users,id'], 'role' => ['required', Rule::in(array_keys(PanelMember::ROLES))]]);
+        $data = $request->validate(['user_id' => ['required', 'integer', 'exists:users,id'], 'role' => ['required', Rule::in(array_keys(PanelMember::ROLES))]]);
 
         try {
             $seat = $this->panels->assign($defense, User::findOrFail($data['user_id']), $data['role'], $request->user());
@@ -88,7 +88,7 @@ class PanelController extends Controller
 
     public function assignTeam(Request $request, Defense $defense): RedirectResponse
     {
-        $data = $request->validate(['team_id' => ['required', 'uuid', Rule::exists('teams', 'id')->where('term_id', $defense->term_id)->whereNull('deleted_at')]]);
+        $data = $request->validate(['team_id' => ['required', 'integer', Rule::exists('teams', 'id')->where('term_id', $defense->term_id)->whereNull('deleted_at')]]);
 
         try {
             $this->panels->assignTeam($defense, Team::findOrFail($data['team_id']), $request->user());
@@ -102,9 +102,9 @@ class PanelController extends Controller
     public function save(Request $request, Defense $defense): RedirectResponse
     {
         $data = $request->validate([
-            'chair' => ['nullable', 'uuid', 'exists:users,id'],
+            'chair' => ['nullable', 'integer', 'exists:users,id'],
             'members' => ['nullable', 'array', 'max:'.PanelService::SEATS['member']],
-            'members.*' => ['nullable', 'uuid', 'exists:users,id'],
+            'members.*' => ['nullable', 'integer', 'exists:users,id'],
         ]);
 
         try {

@@ -150,10 +150,10 @@ class PanelService
             if ($id === null || $id === '') {
                 continue;
             }
-            if (isset($desired[(string) $id])) {
+            if (isset($desired[(int) $id])) {
                 throw new RuleViolation('Each person can take only one seat on the panel.');
             }
-            $desired[(string) $id] = $role;
+            $desired[(int) $id] = $role;
         }
 
         if (count($desired) > self::MAX_PANEL) {
@@ -223,13 +223,13 @@ class PanelService
      *
      * @return Collection<int, array{user: User, load: int}>
      */
-    public function roster(string $termId): Collection
+    public function roster(int $termId): Collection
     {
         return User::query()->panelists()->orderBy('name')->get()->map(fn (User $u) => ['user' => $u, 'load' => $this->load($u, $termId)]);
     }
 
     /** Panels a faculty member sits on in a term. */
-    public function load(User $user, string $termId): int
+    public function load(User $user, int $termId): int
     {
         return PanelMember::query()->where('user_id', $user->id)->whereHas('defense', fn ($q) => $q->forTerm($termId))->count();
     }

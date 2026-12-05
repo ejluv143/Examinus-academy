@@ -85,7 +85,7 @@ test('the proposal is saved and only the Project Manager submits it', function (
     $other = $team->activeMembers()->where('role', '!=', 'pm')->first()->user;
     $adviser = User::factory()->faculty()->create();
 
-    $input = 'input: { title: "Crop Doctor", category: "web", scope: "s", limitations: "l", plan: "p", adviserId: "'.$adviser->id.'" }';
+    $input = 'input: { title: "Crop Doctor", category: "web", scope: "s", limitations: "l", plan: "p", adviserId: '.$adviser->id.' }';
     $this->actingAs($other);
     gql("mutation { saveProposal($input) { title isComplete adviser { name } canSubmit } }")
         ->assertJsonPath('data.saveProposal.title', 'Crop Doctor')->assertJsonPath('data.saveProposal.adviser.name', $adviser->name)

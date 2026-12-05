@@ -9,8 +9,8 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('journals', function (Blueprint $table) {
-            $table->uuid('id')->primary();
-            $table->foreignUuid('team_member_id')->constrained()->cascadeOnDelete();
+            $table->id();
+            $table->foreignId('team_member_id')->constrained()->cascadeOnDelete();
             $table->date('week_of');                              // the Monday of the week
             $table->text('body');
             $table->decimal('hours', 4, 1)->default(0);

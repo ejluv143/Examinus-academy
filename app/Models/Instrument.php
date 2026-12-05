@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -10,8 +9,6 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 /** A test or research form a team fills in here (source "app") or uploads as a finished file (source "upload"). */
 class Instrument extends Model
 {
-    use HasUuids;
-
     public const TYPES = [
         'functional' => 'Functional Test Case Form',
         'usability' => 'Usability Test',

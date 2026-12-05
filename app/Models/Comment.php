@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -10,8 +9,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /** A review comment on one version of a deliverable. A thread is a first comment (parent_id null) and its replies. */
 class Comment extends Model
 {
-    use HasUuids;
-
     protected $fillable = ['document_version_id', 'author_id', 'parent_id', 'page', 'body', 'status', 'resolved_by', 'resolved_at'];
 
     protected function casts(): array

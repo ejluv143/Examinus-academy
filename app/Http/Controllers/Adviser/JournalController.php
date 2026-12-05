@@ -26,7 +26,7 @@ class JournalController extends Controller
                 ->with('activeMembers.user')->orderBy('alias')->get()
             : collect();
 
-        $selected = $teams->firstWhere('id', $request->input('team'));
+        $selected = $teams->firstWhere('id', $request->integer('team'));
         $shown = $selected ? collect([$selected]) : $teams;
 
         $entries = Journal::query()->whereIn('team_member_id', $shown->flatMap->activeMembers->pluck('id'))

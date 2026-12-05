@@ -12,7 +12,7 @@ return new class extends Migration
             // submitted (waiting for the adviser), revision_requested, approved
             $table->string('status', 20)->default('submitted');
             $table->text('review_note')->nullable();
-            $table->foreignUuid('reviewed_by')->nullable()->constrained('users')->nullOnDelete();
+            $table->foreignId('reviewed_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamp('reviewed_at')->nullable();
         });
 

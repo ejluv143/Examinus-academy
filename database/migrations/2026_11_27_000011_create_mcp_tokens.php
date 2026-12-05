@@ -10,8 +10,8 @@ return new class extends Migration
     {
         // A teacher's personal access token for connecting their own Claude (MCP). Only a hash is kept.
         Schema::create('mcp_tokens', function (Blueprint $table) {
-            $table->uuid('id')->primary();
-            $table->foreignUuid('user_id')->constrained()->cascadeOnDelete();
+            $table->id();
+            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
             $table->string('name', 60);
             $table->string('token_hash', 64)->unique();
             $table->string('hint', 6);

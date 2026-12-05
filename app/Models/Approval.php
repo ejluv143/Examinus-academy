@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use LogicException;
@@ -10,8 +9,6 @@ use LogicException;
 /** A completed approval sheet. Written once; nothing changes it afterwards. */
 class Approval extends Model
 {
-    use HasUuids;
-
     protected $fillable = ['defense_id', 'completed_at', 'completed_by'];
 
     protected function casts(): array

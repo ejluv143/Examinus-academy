@@ -11,7 +11,7 @@ return new class extends Migration
         // The coordinator's criteria for a part of an evaluation form. Each is rated 1 to 5 and carries a weight in
         // percent; a part's criteria add up to 100 (SIC Capstone Project Review Guide, ISO/IEC 25010:2023).
         Schema::create('rubric_criteria', function (Blueprint $table) {
-            $table->uuid('id')->primary();
+            $table->id();
             $table->string('kind', 10);                  // proposal or final
             $table->string('part', 20);                  // a part key from config/grading.php
             $table->string('label', 160);
@@ -29,7 +29,7 @@ return new class extends Migration
         Schema::table('defenses', fn (Blueprint $table) => $table->json('rubric')->nullable()->after('venue'));
 
         Schema::table('evaluation_scores', function (Blueprint $table) {
-            $table->string('criterion', 40)->default('')->after('part');      // criterion key inside the defense's rubric, '' for a single score
+            $table->string('criterion', 20)->default('')->after('part');      // criterion key inside the defense's rubric, '' for a single score
             // The new index goes in before the old one is dropped: the foreign key on defense_id needs an index to stand on.
             $table->unique(['defense_id', 'scorer_id', 'part', 'criterion', 'team_member_id'], 'evaluation_scores_unique_v2');
         });
@@ -37,15 +37,15 @@ return new class extends Migration
 
         // Defects found during a review, with the action required and whether it was verified (guide, section 8).
         Schema::create('findings', function (Blueprint $table) {
-            $table->uuid('id')->primary();
-            $table->foreignUuid('defense_id')->constrained()->cascadeOnDelete();
-            $table->foreignUuid('raised_by')->constrained('users');
+            $table->id();
+            $table->foreignId('defense_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('raised_by')->constrained('users');
             $table->string('characteristic', 160)->nullable();
             $table->text('finding');
             $table->string('severity', 10);              // minor, major or critical
             $table->text('corrective_action');
             $table->string('status', 10)->default('open');   // open or verified
-            $table->foreignUuid('verified_by')->nullable()->constrained('users');
+            $table->foreignId('verified_by')->nullable()->constrained('users');
             $table->timestamp('verified_at')->nullable();
             $table->timestamps();
         });

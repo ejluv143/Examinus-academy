@@ -188,7 +188,7 @@ test('a team chat is its students and its adviser, and whoever is added later is
     $newcomer = User::factory()->student()->create();
     app(TeamService::class)->join($newcomer, $term, $team->join_code, TeamRole::cases()[3]);
     expect($chat->canAccess($newcomer, $conversation))->toBeTrue();
-    expect($this->actingAs($newcomer)->postJson('/graphql', ['query' => '{ messages(conversationId: "'.$conversation->id.'") { body } }'])->json('data.messages.0.body'))->toBe('Hello team, meeting at 3?');
+    expect($this->actingAs($newcomer)->postJson('/graphql', ['query' => '{ messages(conversationId: '.$conversation->id.') { body } }'])->json('data.messages.0.body'))->toBe('Hello team, meeting at 3?');
     expect($chat->memberNames($conversation, $members[0]->user))->toHaveCount(5);
 
     // The coordinator changes the adviser: the new one is in, the old one is out.
