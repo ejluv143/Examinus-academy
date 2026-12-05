@@ -33,7 +33,7 @@ class ReportService
     {
         $teams = $this->teams($term);
         $projects = $teams->pluck('project')->filter();
-        $defenses = Defense::query()->whereHas('team', fn ($q) => $q->where('term_id', $term->id))->with(['grades', 'findings', 'approval', 'team.project', 'panel'])->get();
+        $defenses = Defense::query()->forTerm($term)->assigned()->with(['grades', 'findings', 'approval', 'team.project', 'panel'])->get();
         $grades = $defenses->flatMap->grades;
 
         return [

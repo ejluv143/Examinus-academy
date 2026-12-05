@@ -31,7 +31,7 @@
                     <h2 class="font-label-md text-label-md font-semibold text-amber-900">Panel still incomplete within two weeks</h2>
                     <ul class="mt-1 space-y-0.5">
                         @foreach ($attention as $d)
-                            <li class="font-body-md text-body-md text-amber-900">Team {{ $d->team->alias }} · {{ $d->kindLabel() }} · {{ $d->scheduled_at->format('M j, g:i A') }}@if ($manage) · <a href="{{ route('panels.show', $d) }}" class="font-semibold underline">Complete the panel</a>@endif</li>
+                            <li class="font-body-md text-body-md text-amber-900">{{ $d->team ? 'Team '.$d->team->alias : 'No team yet' }} · {{ $d->kindLabel() }} · {{ $d->scheduled_at->format('M j, g:i A') }}@if ($manage) · <a href="{{ route('panels.index') }}" class="font-semibold underline">Complete the panel</a>@endif</li>
                         @endforeach
                     </ul>
                 </section>
@@ -55,7 +55,7 @@
                     <div class="flex flex-col justify-between gap-space-md md:flex-row">
                         <div>
                             <div class="font-label-sm text-label-sm uppercase tracking-wider text-outline" x-text="sel.kind"></div>
-                            <h2 class="font-headline-sm text-headline-sm text-on-surface" x-text="'Team ' + sel.team"></h2>
+                            <h2 class="font-headline-sm text-headline-sm text-on-surface" x-text="(sel.team ? 'Team ' + sel.team : 'No team yet')"></h2>
                             <p class="font-body-md text-body-md text-secondary" x-text="sel.project || 'Untitled proposal'"></p>
                             <p class="mt-space-xs font-label-md text-label-md text-on-surface"><span x-text="sel.when"></span> · <span x-text="sel.venue"></span></p>
                             <p class="font-body-sm text-body-sm text-secondary" x-show="sel.adviser" x-text="'Adviser: ' + sel.adviser"></p>
@@ -83,7 +83,7 @@
                             @php $chair = $d->panel->firstWhere('role', 'chair'); @endphp
                             <li class="grid grid-cols-1 gap-x-space-lg gap-y-1 py-space-sm md:grid-cols-12 md:items-center">
                                 <div class="md:col-span-3"><div class="font-label-md text-label-md font-semibold text-on-surface">{{ $d->scheduled_at->format('D, M j') }}</div><div class="font-body-sm text-body-sm text-secondary">{{ $d->scheduled_at->format('g:i A') }} · {{ $d->scheduled_at->diffForHumans() }}</div></div>
-                                <div class="md:col-span-4"><div class="font-label-md text-label-md text-on-surface">Team {{ $d->team->alias }}</div><div class="font-body-sm text-body-sm text-secondary">{{ $d->kindLabel() }} · {{ $d->venue }}</div></div>
+                                <div class="md:col-span-4"><div class="font-label-md text-label-md text-on-surface">{{ $d->team ? 'Team '.$d->team->alias : 'No team yet' }}</div><div class="font-body-sm text-body-sm text-secondary">{{ $d->kindLabel() }} · {{ $d->venue }}</div></div>
                                 <div class="md:col-span-3 font-body-sm text-body-sm text-secondary">{{ $chair ? 'Chair: '.$chair->user->name : 'No chair yet' }}</div>
                                 <div class="md:col-span-2 md:text-right"><span class="inline-flex items-center gap-1.5 font-label-md text-label-md text-on-surface"><span class="h-2 w-2 rounded-full {{ $d->isPanelComplete() ? 'bg-emerald-500' : 'bg-amber-500' }}"></span>{{ $d->isPanelComplete() ? 'Panel complete' : 'Needs panel' }}</span></div>
                             </li>

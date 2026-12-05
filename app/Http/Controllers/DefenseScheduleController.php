@@ -21,7 +21,7 @@ class DefenseScheduleController extends Controller
         $manage = $user->hasPermission(Permission::TeamsViewAll);
 
         $defenses = $term
-            ? Defense::query()->whereHas('team', fn ($q) => $q->where('term_id', $term->id))
+            ? Defense::query()->forTerm($term)
                 ->with(['team.project.staff.user', 'panel.user'])
                 ->when(! $manage, fn ($q) => $q->where(fn ($w) => $w
                     ->whereHas('panel', fn ($p) => $p->where('user_id', $user->id))
@@ -36,17 +36,17 @@ class DefenseScheduleController extends Controller
         $events = $defenses->map(function (Defense $d) use ($manage, $user, $now) {
             $complete = $d->isPanelComplete();
             $past = $d->scheduled_at->copy()->addMinutes(Defense::MINUTES)->lt($now);
-            $adviser = $d->team->project?->staff->firstWhere('type', 'adviser')?->user;
+            $adviser = $d->team?->project?->staff->firstWhere('type', 'adviser')?->user;
 
             return [
                 'id' => (string) $d->id,
-                'title' => $d->team->alias.' · '.($d->kind === 'final' ? 'Final' : 'Proposal'),
+                'title' => ($d->team?->alias ?? 'No team yet').' · '.($d->kind === 'final' ? 'Final' : 'Proposal'),
                 'start' => $d->scheduled_at->format('Y-m-d\TH:i:s'),
                 'end' => $d->scheduled_at->copy()->addMinutes(Defense::MINUTES)->format('Y-m-d\TH:i:s'),
                 'color' => $past ? '#737686' : ($complete ? '#2563eb' : '#b45309'),
                 'extendedProps' => [
-                    'team' => $d->team->alias,
-                    'project' => $d->team->project?->title,
+                    'team' => $d->team?->alias,
+                    'project' => $d->team?->project?->title,
                     'kind' => $d->kindLabel(),
                     'when' => $d->scheduled_at->format('l, M j, Y · g:i A'),
                     'venue' => $d->venue,
@@ -54,7 +54,7 @@ class DefenseScheduleController extends Controller
                     'panel' => $d->panel->map(fn ($m) => ['name' => $m->user->name, 'role' => $m->roleLabel(), 'me' => $m->user_id === $user->id])->values()->all(),
                     'complete' => $complete,
                     'past' => $past,
-                    'url' => $manage ? route('panels.show', $d) : null,
+                    'url' => $manage ? route('panels.index') : null,
                 ],
             ];
         })->values();

@@ -28,7 +28,7 @@ class AccountController extends Controller
         } elseif ($term && $user->hasRole(UserRole::Faculty)) {
             $advised = Project::query()->where('term_id', $term->id)
                 ->whereHas('staff', fn ($q) => $q->where('user_id', $user->id)->where('type', 'adviser'))->count();
-            $seats = Defense::query()->whereHas('team', fn ($q) => $q->where('term_id', $term->id))
+            $seats = Defense::query()->forTerm($term)
                 ->whereHas('panel', fn ($q) => $q->where('user_id', $user->id))->count();
             $context = [
                 ['Teams advised', (string) $advised],

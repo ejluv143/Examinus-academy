@@ -28,7 +28,7 @@ class EvaluationController extends Controller
         $term = Term::current();
 
         $defenses = $term
-            ? Defense::query()->whereHas('team', fn ($q) => $q->where('term_id', $term->id))
+            ? Defense::query()->forTerm($term)->assigned()
                 ->with(['team.project.staff', 'team.activeMembers', 'panel.user', 'grades'])->orderBy('scheduled_at')->get()
                 ->filter(fn (Defense $d) => $user->can('evaluate', $d))->values()
             : collect();

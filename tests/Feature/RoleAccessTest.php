@@ -25,7 +25,7 @@ function superAdminPages(): array
 
 function coordinatorPages($test): array
 {
-    return ['/advisers', '/panel-assignments', '/panel-assignments/'.$test->defense->id, '/evaluation-criteria', '/approvals', '/approvals/'.$test->defense->id, '/reports'];
+    return ['/advisers', '/panel-assignments', '/evaluation-criteria', '/approvals', '/approvals/'.$test->defense->id, '/reports'];
 }
 
 test('faculty, a panelist and a student cannot open any super admin page', function () {

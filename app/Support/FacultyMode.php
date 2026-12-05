@@ -112,7 +112,7 @@ class FacultyMode
     /** The defenses of this term the user sits on the panel of. */
     public static function panelDefenses(User $user, ?Term $term)
     {
-        return Defense::query()->when($term, fn ($q) => $q->whereHas('team', fn ($t) => $t->where('term_id', $term->id)), fn ($q) => $q->whereRaw('1 = 0'))
+        return Defense::query()->assigned()->when($term, fn ($q) => $q->forTerm($term), fn ($q) => $q->whereRaw('1 = 0'))
             ->whereHas('panel', fn ($q) => $q->where('user_id', $user->id));
     }
 
