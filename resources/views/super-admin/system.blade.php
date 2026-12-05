@@ -71,7 +71,11 @@
                     </div>
                     <div class="rounded-xl bg-surface-container-low p-space-md">
                         <div class="font-label-md text-label-md text-secondary">Connections now</div>
-                        <div class="mt-1 font-heading text-[26px] font-semibold text-on-surface">{{ $db['connections'] ?? 'n/a' }}</div>
+                        @if ($db['connections'] !== null)
+                            <div class="mt-1 font-heading text-[26px] font-semibold text-on-surface">{{ $db['connections'] }}</div>
+                        @else
+                            <div class="mt-1 font-heading text-[18px] font-semibold text-on-surface">Not readable on this database</div>
+                        @endif
                         <p class="mt-1 font-body-sm text-body-sm text-secondary">Open sessions on the database server.</p>
                     </div>
                     <div class="rounded-xl bg-surface-container-low p-space-md">
