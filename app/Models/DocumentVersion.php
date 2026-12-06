@@ -5,6 +5,9 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
+use Throwable;
 
 class DocumentVersion extends Model
 {
@@ -42,5 +45,20 @@ class DocumentVersion extends Model
         return $this->size >= 1048576
             ? number_format($this->size / 1048576, 1).' MB'
             : number_format(max(1, $this->size / 1024), 0).' KB';
+    }
+
+    /**
+     * Is the file in storage? A storage service that cannot be reached or refuses the request counts as "no", with the
+     * real reason logged, so one bad setting shows a message on the page and not a server error.
+     */
+    public function fileExists(): bool
+    {
+        try {
+            return Storage::disk('local')->exists($this->path);
+        } catch (Throwable $e) {
+            Log::error('Could not check the document file in storage', ['version' => $this->id, 'path' => $this->path, 'reason' => ($e->getPrevious() ?? $e)->getMessage()]);
+
+            return false;
+        }
     }
 }

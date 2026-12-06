@@ -79,7 +79,7 @@ class DocumentReviewController extends Controller
         $this->authorize('view', $version);
         abort_unless($version->isPdf(), 404);
 
-        if (! Storage::disk('local')->exists($version->path)) {
+        if (! $version->fileExists()) {
             Log::warning('Document file missing from storage', ['version' => $version->id, 'path' => $version->path]);
             abort(404);
         }
