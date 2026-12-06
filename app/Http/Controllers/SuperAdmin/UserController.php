@@ -33,6 +33,7 @@ class UserController extends Controller
             ->when($role, fn ($query) => $query->where('role', $role->value))
             ->when($state === 'inactive', fn ($query) => $query->whereNotNull('deactivated_at'))
             ->when($state === 'active', fn ($query) => $query->whereNull('deactivated_at'))
+            ->when($state === 'unverified', fn ($query) => $query->whereNull('email_verified_at'))
             ->orderBy('name')->paginate(25)->withQueryString();
 
         return view('super-admin.users', ['users' => $users, 'q' => $q, 'role' => $role, 'state' => $state, 'roles' => UserRole::cases()]);
@@ -119,6 +120,35 @@ class UserController extends Controller
         Event::record('user.reactivated', $user, $request->user());
 
         return back()->with('status', $user->name.' can sign in again.');
+    }
+
+    /** Send the email-confirmation link again, for someone who never got it or lost it. Once every two minutes per person. */
+    public function verification(Request $request, User $user): RedirectResponse
+    {
+        if ($user->hasVerifiedEmail()) {
+            return back()->withErrors(['verification' => $user->name.' has already confirmed their email.']);
+        }
+        if (! $user->isActive()) {
+            return back()->withErrors(['verification' => $user->name.' is deactivated. Reactivate the account first.']);
+        }
+
+        $key = 'verification-resend:'.$user->id;
+        if (RateLimiter::tooManyAttempts($key, 1)) {
+            return back()->withErrors(['verification' => 'An email was just sent to '.$user->email.'. Wait '.RateLimits::human(RateLimiter::availableIn($key)).' before sending another.']);
+        }
+
+        try {
+            $user->sendEmailVerificationNotification();
+        } catch (Throwable $e) {
+            report($e);
+
+            return back()->withErrors(['verification' => 'The email could not be sent to '.$user->email.'. Check the mail settings, then try again.']);
+        }
+
+        RateLimiter::hit($key, 120);
+        Event::record('user.verification_resent', $user, $request->user(), null, ['email' => $user->email]);
+
+        return back()->with('status', 'Sent a new confirmation email to '.$user->email.'.');
     }
 
     public function password(Request $request, User $user): RedirectResponse
