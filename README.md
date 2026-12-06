@@ -232,7 +232,7 @@ The home page (`/`) goes straight to the sign-in page at http://localhost:8000/l
 | Advisers | `/advisers` | Assign each team's adviser and see the adviser rule |
 | Document Reviews | `/document-reviews` | Read comment threads, filter All, Mine, Open and Resolved, resolve and reopen. The team's adviser can **return the latest version for revision** (a note is required; it unlocks the student's document) or **approve** it; each deliverable shows Submitted, Revision requested or Approved, and an approved one takes no new version until the adviser returns it |
 | Form Reviews | `/instrument-reviews` | Adviser: the forms your teams shared. Test each item on the system (Confirmed or Not confirmed, with a note), score the rubric, then approve or return with remarks |
-| Panel Assignments | `/panel-assignments` | Schedule a defense slot and pick its panel in one form (a chair and at least 2 members, up to 10 people; the team's adviser can be seated too), then assign a team to the slot from the list |
+| Panel Assignments | `/panel-assignments` | Schedule a defense slot and pick its panel in one form (a chair and at least 2 members, up to 10 people; the team's adviser can be seated too), then assign a team to the slot from the list. Coordinators can edit a defense's date, venue and panel from an Edit card, and archive it (it is kept in the database and the team can be scheduled again) |
 | Defense Schedules | `/defense-schedules` | Pick a session in the weekly calendar, filter by kind, resolve a room or panelist conflict |
 | Evaluations | `/evaluations` | Score each student, switch between final defense and proposal, submit, and reach the verdict gate |
 | Criteria | `/evaluation-criteria` | Edit the rubric criteria, load the defaults and reorder them |

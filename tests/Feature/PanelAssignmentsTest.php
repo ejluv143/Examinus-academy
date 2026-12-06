@@ -260,3 +260,44 @@ test('a defense is scheduled together with its panel, or not at all', function (
     expect(Defense::where('venue', 'Hall Z')->first()->panel()->count())->toBe(3);
     $this->actingAs($this->coordinator)->get(route('panels.index'))->assertOk()->assertSee('Schedule defense');
 });
+
+test('archiving a defense hides it, keeps its panel, frees the team slot and is audited', function () {
+    $this->service->assign($this->defense, faculty('Dr. Chair'), 'chair', $this->coordinator);
+
+    $this->actingAs($this->coordinator)->from('/panel-assignments')->delete(route('panels.archive', $this->defense))
+        ->assertRedirect('/panel-assignments')->assertSessionHas('status');
+
+    $archived = Defense::withTrashed()->find($this->defense->id);
+    expect(Defense::find($this->defense->id))->toBeNull()
+        ->and($archived->trashed())->toBeTrue()
+        ->and($archived->team_id)->toBeNull()
+        ->and($archived->archived_team_id)->toBe($this->team->id)
+        ->and(PanelMember::where('defense_id', $this->defense->id)->exists())->toBeTrue()
+        ->and(Event::where('type', 'defense.archived')->exists())->toBeTrue();
+
+    // the same team can be given the same kind of defense again
+    expect(defenseOf($this->team)->exists)->toBeTrue();
+});
+
+test('only staff with panel access can archive a defense, and the button shows on the page', function () {
+    $this->actingAs($this->adviser)->delete(route('panels.archive', $this->defense))->assertForbidden();
+    expect(Defense::find($this->defense->id))->not->toBeNull();
+
+    $this->actingAs($this->coordinator)->get('/panel-assignments')->assertOk()->assertSee(route('panels.archive', $this->defense), false);
+});
+
+test('the page has an edit form per defense and the coordinator can change date, venue and panel', function () {
+    $chair = faculty('Dr. Chair');
+    $m1 = faculty('Dr. One');
+    $m2 = faculty('Dr. Two');
+    $at = now()->addDays(20)->setTime(10, 0)->format('Y-m-d\TH:i');
+
+    $this->actingAs($this->coordinator)->get('/panel-assignments')->assertOk()
+        ->assertSee(route('panels.update', $this->defense), false)->assertSee(route('panels.save', $this->defense), false);
+
+    $this->actingAs($this->coordinator)->put(route('panels.update', $this->defense), ['scheduled_at' => $at, 'venue' => 'Hall Z'])->assertSessionHasNoErrors();
+    $this->actingAs($this->coordinator)->put(route('panels.save', $this->defense), ['chair' => $chair->id, 'members' => [$m1->id, $m2->id]])->assertSessionHasNoErrors();
+
+    expect($this->defense->fresh()->venue)->toBe('Hall Z')
+        ->and($this->defense->fresh()->isPanelComplete())->toBeTrue();
+});

@@ -73,6 +73,17 @@ class PanelController extends Controller
         return back()->with('status', 'Date and venue updated.');
     }
 
+    public function archive(Request $request, Defense $defense): RedirectResponse
+    {
+        try {
+            $this->panels->archive($defense, $request->user());
+        } catch (RuleViolation $e) {
+            return back()->withErrors(['panel' => $e->getMessage()]);
+        }
+
+        return back()->with('status', 'Defense archived. You can schedule it again.');
+    }
+
     public function assign(Request $request, Defense $defense): RedirectResponse
     {
         $data = $request->validate(['user_id' => ['required', 'integer', 'exists:users,id'], 'role' => ['required', Rule::in(array_keys(PanelMember::ROLES))]]);

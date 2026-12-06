@@ -183,6 +183,7 @@ Route::middleware(['auth', 'verified', 'permission:panels.manage'])->group(funct
     Route::post('panel-assignments', [PanelController::class, 'store'])->name('panels.store');
     Route::delete('panel-assignments/seats/{seat}', [PanelController::class, 'remove'])->name('panels.remove');
     Route::put('panel-assignments/{defense}', [PanelController::class, 'update'])->name('panels.update');
+    Route::delete('panel-assignments/{defense}', [PanelController::class, 'archive'])->name('panels.archive');
     Route::put('panel-assignments/{defense}/team', [PanelController::class, 'assignTeam'])->name('panels.team');
     Route::put('panel-assignments/{defense}/panel', [PanelController::class, 'save'])->name('panels.save');
     Route::post('panel-assignments/{defense}/assign', [PanelController::class, 'assign'])->name('panels.assign');

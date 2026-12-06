@@ -109,6 +109,27 @@ class PanelService
         });
     }
 
+    /** Archiving hides a defense but keeps its panel and scores. It frees the team's slot so the defense can be scheduled again. Refused once a verdict is out. */
+    public function archive(Defense $defense, User $actor): void
+    {
+        DB::transaction(function () use ($defense, $actor) {
+            $defense = Defense::query()->lockForUpdate()->findOrFail($defense->id);
+
+            if ($defense->isIssued()) {
+                throw new RuleViolation('A verdict was already issued for this defense, so it cannot be archived.');
+            }
+
+            Event::record('defense.archived', $defense, $actor, [
+                'kind' => $defense->kind,
+                'team_id' => $defense->team_id,
+                'at' => $defense->scheduled_at->toDateTimeString(),
+                'venue' => $defense->venue,
+            ], null);
+            $defense->update(['archived_team_id' => $defense->team_id, 'team_id' => null]);
+            $defense->delete();
+        });
+    }
+
     public function assign(Defense $defense, User $user, string $role, User $actor): PanelMember
     {
         if (! array_key_exists($role, self::SEATS)) {
