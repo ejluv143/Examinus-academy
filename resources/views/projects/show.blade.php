@@ -78,7 +78,7 @@
                     <section id="panel-doc" x-show="tab === 'doc'" x-cloak x-data="{ full: false, files: @js($panel['files']), cur: @js($pv->id),
                                 chapters: { 'Research Subject': 'Chapters 1–3', 'Capstone 1': 'Chapters 1–4', 'Capstone 2': 'Chapters 1–5' },
                                 groups() { const g = []; for (const f of this.files) { let x = g.find(y => y.stage === f.stage); if (! x) g.push(x = { stage: f.stage, items: [] }); x.items.push(f); } return g; },
-                                current() { return this.files.find(f => f.id === this.cur); } }" @keydown.escape.window="full = false" x-effect="document.body.style.overflow = full ? 'hidden' : ''"
+                                current() { return this.files.find(f => f.id === this.cur); } }" @keydown.escape.window="full = false" x-effect="document.body.style.overflow = full ? 'hidden' : ''" x-init="$watch('full', v => $refs.frame?.contentWindow?.postMessage({ panelFull: v }, location.origin))"
                         :class="full ? 'fixed inset-0 z-[60] flex flex-col overflow-hidden bg-surface p-space-sm' : 'mt-space-md rounded-xl bg-surface-container-lowest p-space-md ring-1 ring-outline-variant/40'" aria-label="The submitted document">
                         {{-- Files by stage, as on the student's Submissions page. The workspace inside shows the title, download and comments. --}}
                         <div class="flex flex-wrap items-center justify-between gap-space-sm">
@@ -91,7 +91,7 @@
                             <button type="button" @click="full = ! full" :aria-pressed="full" class="inline-flex items-center gap-1 rounded-lg bg-primary px-space-md py-space-xs font-label-md text-label-md font-semibold text-on-primary hover:opacity-90"><span class="material-symbols-outlined text-[18px]" x-text="full ? 'fullscreen_exit' : 'fullscreen'"></span><span x-text="full ? 'Exit full screen' : 'Full screen'"></span></button>
                         </div>
                         <template x-if="tab === 'doc'">
-                            <iframe src="{{ route('reviews.show', ['version' => $pv, 'embed' => 1]) }}" x-ref="frame" title="{{ $pv->original_name }}, with comments" :class="full ? 'min-h-0 flex-1' : 'h-[85vh]'" class="mt-space-xs w-full rounded-lg border-0 bg-surface"></iframe>
+                            <iframe src="{{ route('reviews.show', ['version' => $pv, 'embed' => 1]) }}" x-ref="frame" @load="$refs.frame.contentWindow.postMessage({ panelFull: full }, location.origin)" title="{{ $pv->original_name }}, with comments" :class="full ? 'min-h-0 flex-1' : 'h-[85vh]'" class="mt-space-xs w-full rounded-lg border-0 bg-surface"></iframe>
                         </template>
                     </section>
                 @endif
