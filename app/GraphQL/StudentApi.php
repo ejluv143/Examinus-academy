@@ -459,7 +459,7 @@ class StudentApi
 
         return [
             'id' => $c->id, 'author' => $c->author->name, 'role' => $c->author->role->label(), 'mine' => $c->author_id === $me->id,
-            'page' => $c->page, 'body' => $c->body, 'resolved' => $c->isResolved(), 'createdAt' => $c->created_at,
+            'page' => $c->page, 'quote' => $c->anchor['quote'] ?? null, 'body' => $c->body, 'resolved' => $c->isResolved(), 'createdAt' => $c->created_at,
             'replies' => $c->replies->map(fn (Comment $r) => [
                 'id' => $r->id, 'author' => $r->author->name, 'role' => $r->author->role->label(), 'mine' => $r->author_id === $me->id,
                 'body' => $r->body, 'createdAt' => $r->created_at,

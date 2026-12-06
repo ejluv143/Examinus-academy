@@ -156,15 +156,60 @@ class DocumentReviewController extends Controller
     public function comment(Request $request, DocumentVersion $version): RedirectResponse
     {
         $this->authorize('view', $version);
-        $data = $request->validate(['body' => ['required', 'string', 'max:3000'], 'page' => ['nullable', 'integer', 'min:1', 'max:9999']]);
+        $data = $request->validate([
+            'body' => ['required', 'string', 'max:3000'],
+            'page' => ['nullable', 'integer', 'min:1', 'max:9999'],
+            // The selection the comment points at, sent by the reader as JSON: the quoted text and its boxes as fractions of the page.
+            'anchor' => ['nullable', 'json'],
+        ]);
+        $anchor = isset($data['anchor']) ? $this->cleanAnchor(json_decode($data['anchor'], true)) : null;
+        if (isset($data['anchor']) && $anchor === null) {
+            return back()->withInput()->withErrors(['review' => 'That selection could not be used. Select the text again.']);
+        }
+
+        // A comment on a selection belongs to the page the selection is on, whatever the Page box says by then.
+        $page = $anchor !== null ? $anchor['page'] : ($data['page'] ?? null);
 
         try {
-            $this->reviews->comment($version, $request->user(), $data['body'], $data['page'] ?? null);
+            $this->reviews->comment($version, $request->user(), $data['body'], $page, $anchor);
         } catch (RuleViolation $e) {
             return back()->withInput()->withErrors(['review' => $e->getMessage()]);
         }
 
         return redirect()->route('reviews.show', $this->stay($request, ['version' => $version, 'p' => $data['page'] ?? 1]))->with('status', 'Comment added.');
+    }
+
+    /** Keep only what the reader is allowed to send: the page, the quote (trimmed) and up to 40 boxes, each four numbers from 0 to 1. Anything else is rejected. */
+    private function cleanAnchor(mixed $raw): ?array
+    {
+        if (! is_array($raw) || ! is_string($raw['quote'] ?? null) || ! is_array($raw['rects'] ?? null)) {
+            return null;
+        }
+
+        $quote = trim(preg_replace('/\s+/u', ' ', $raw['quote']));
+        $rects = [];
+        foreach (array_slice($raw['rects'], 0, 40) as $r) {
+            if (! is_array($r) || count($r) !== 4) {
+                return null;
+            }
+            [$x, $y, $w, $h] = array_values($r);
+            foreach ([$x, $y, $w, $h] as $n) {
+                if (! is_int($n) && ! is_float($n)) {
+                    return null;
+                }
+            }
+            if ($x < 0 || $y < 0 || $w <= 0 || $h <= 0 || $x + $w > 1.001 || $y + $h > 1.001) {
+                return null;
+            }
+            $rects[] = [round($x, 5), round($y, 5), round($w, 5), round($h, 5)];
+        }
+
+        $page = $raw['page'] ?? null;
+        if (! is_int($page) || $page < 1 || $page > 9999) {
+            return null;
+        }
+
+        return $quote === '' || $rects === [] ? null : ['page' => $page, 'quote' => mb_substr($quote, 0, 500), 'rects' => $rects];
     }
 
     public function reply(Request $request, Comment $comment): RedirectResponse
