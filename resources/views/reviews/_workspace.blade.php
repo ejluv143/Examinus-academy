@@ -251,8 +251,18 @@
                     </div>
                 </form>
 
+                @php($counts = ['all' => $threads->count(), 'open' => $threads->where('status', 'open')->count(), 'mine' => $threads->where('author_id', auth()->id())->count(), 'resolved' => $threads->where('status', 'resolved')->count()])
+                <div x-data="{ filter: 'all', counts: @js($counts), show(status, mine) { return this.filter === 'all' || (this.filter === 'open' && status === 'open') || (this.filter === 'resolved' && status === 'resolved') || (this.filter === 'mine' && mine); } }" class="space-y-space-md">
+                @if ($threads->count() > 1)
+                    <div class="flex flex-wrap gap-space-xs" role="group" aria-label="Filter comments">
+                        @foreach (['all' => 'All', 'open' => 'Open', 'mine' => 'Mine', 'resolved' => 'Resolved'] as $key => $label)
+                            <button type="button" @click="filter = '{{ $key }}'" :aria-pressed="filter === '{{ $key }}'" :class="filter === '{{ $key }}' ? 'bg-primary text-on-primary' : 'bg-surface-container text-on-surface-variant hover:bg-surface-container-high'" class="rounded-full px-3 py-1 font-label-md text-label-md font-semibold transition-colors">{{ $label }} <span class="opacity-80" x-text="counts['{{ $key }}']"></span></button>
+                        @endforeach
+                    </div>
+                    <p x-show="counts[filter] === 0" x-cloak class="font-body-md text-body-md text-secondary">No comments match this filter.</p>
+                @endif
                 @forelse ($threads as $t)
-                    <article id="comment-{{ $t->id }}" x-data="{ reply: false }" @class(['rounded-xl p-space-md ring-1', 'bg-surface-container-lowest ring-outline-variant/50' => ! $t->isResolved(), 'bg-surface-container-low/50 ring-transparent' => $t->isResolved()])>
+                    <article id="comment-{{ $t->id }}" x-data="{ reply: false }" x-show="show('{{ $t->status }}', {{ $t->author_id == auth()->id() ? 'true' : 'false' }})" @class(['rounded-xl p-space-md ring-1', 'bg-surface-container-lowest ring-outline-variant/50' => ! $t->isResolved(), 'bg-surface-container-low/50 ring-transparent' => $t->isResolved()])>
                         <div class="flex items-center justify-between gap-space-sm">
                             @if ($t->page && $version->isPdf())
                                 <span class="flex min-w-0 items-center gap-space-xs">
@@ -284,6 +294,7 @@
                 @empty
                     <p class="font-body-md text-body-md text-secondary">No comments on this version yet.</p>
                 @endforelse
+                </div>
             </aside>
           </div>
         </div>
