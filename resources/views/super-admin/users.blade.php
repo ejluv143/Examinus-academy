@@ -75,6 +75,9 @@
                                 @unless ($u->is(auth()->user()))<button class="rounded-full bg-inverse-surface px-space-md py-1.5 font-label-md text-label-md text-inverse-on-surface hover:bg-on-surface">Save</button>@endunless
                             </form>
                             <button type="button" @click="pw = ! pw" class="rounded-full px-space-sm py-1.5 font-label-md text-label-md font-semibold text-primary hover:bg-surface-container">Reset password</button>
+                            @if (! $u->is(auth()->user()) && $u->isActive() && $u->role !== \App\Enums\UserRole::SuperAdmin)
+                                <form method="POST" action="{{ route('super-admin.users.impersonate', $u) }}">@csrf<button title="Open the app as {{ $u->name }}, to see what they see" class="rounded-full px-space-sm py-1.5 font-label-md text-label-md font-semibold text-primary hover:bg-surface-container">View as</button></form>
+                            @endif
                             @unless ($u->is(auth()->user()))
                                 <form method="POST" action="{{ route('super-admin.users.toggle', $u) }}">@csrf<button class="rounded-full px-space-sm py-1.5 font-label-md text-label-md font-semibold {{ $u->isActive() ? 'text-rose-700' : 'text-emerald-700' }} hover:bg-surface-container">{{ $u->isActive() ? 'Deactivate' : 'Reactivate' }}</button></form>
                             @endunless

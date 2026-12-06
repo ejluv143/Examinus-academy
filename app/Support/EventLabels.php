@@ -22,6 +22,8 @@ class EventLabels
         'comment.resolved' => 'resolved a comment', 'comment.reopened' => 'reopened a comment',
         'term.created' => 'added a term', 'term.made_current' => 'made a term the current one',
         'permissions.updated' => 'changed role permissions', 'permissions.reset' => 'reset role permissions to the defaults',
+        'user.impersonation_started' => 'started viewing the app as this person', 'user.impersonation_stopped' => 'stopped viewing the app as this person',
+        'system.storage_checked' => 'ran the storage test', 'document.file_missing' => 'told a team to upload a missing file again',
         'user.created' => 'created an account', 'user.role_changed' => 'changed an account role', 'user.deactivated' => 'deactivated an account',
         'user.reactivated' => 'reactivated an account', 'user.password_reset' => 'reset an account password',
     ];

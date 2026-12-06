@@ -199,6 +199,7 @@ Route::middleware(['auth', 'verified', 'role:super_admin'])->prefix('super-admin
     Route::post('users', [SuperAdmin\UserController::class, 'store'])->name('users.store');
     Route::put('users/{user}', [SuperAdmin\UserController::class, 'update'])->name('users.update');
     Route::post('users/{user}/toggle', [SuperAdmin\UserController::class, 'toggle'])->name('users.toggle');
+    Route::post('users/{user}/impersonate', [SuperAdmin\ImpersonationController::class, 'start'])->middleware('throttle:20,1')->name('users.impersonate');
     Route::put('users/{user}/password', [SuperAdmin\UserController::class, 'password'])->name('users.password');
 
     Route::get('permissions', [SuperAdmin\PermissionController::class, 'index'])->name('permissions.index');
@@ -208,9 +209,13 @@ Route::middleware(['auth', 'verified', 'role:super_admin'])->prefix('super-admin
     Route::get('audit-log', [SuperAdmin\AuditLogController::class, 'index'])->name('audit.index');
 
     Route::get('system', SuperAdmin\SystemController::class)->name('system');
+    Route::post('system/storage-check', [SuperAdmin\SystemController::class, 'storage'])->middleware('throttle:6,1')->name('system.storage');
 
     Route::get('logs', [SuperAdmin\LogController::class, 'index'])->name('logs.index');
     Route::get('logs/feed', [SuperAdmin\LogController::class, 'feed'])->name('logs.feed');
+
+    Route::get('missing-files', [SuperAdmin\MissingFilesController::class, 'index'])->name('missing-files.index');
+    Route::post('missing-files/{document}/notify', [SuperAdmin\MissingFilesController::class, 'notify'])->middleware('throttle:20,1')->name('missing-files.notify');
 
     Route::get('terms', [SuperAdmin\TermController::class, 'index'])->name('terms.index');
     Route::post('terms', [SuperAdmin\TermController::class, 'store'])->name('terms.store');
@@ -223,6 +228,8 @@ Route::middleware(['auth', 'verified', 'permission:reports.view'])->group(functi
 });
 
 Route::middleware(['auth'])->group(function () {
+    // Open to whoever is signed in during an impersonation, since that is the person being viewed.
+    Route::post('impersonation/stop', [SuperAdmin\ImpersonationController::class, 'stop'])->name('impersonation.stop');
     Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
     Route::get('notifications/feed', [NotificationController::class, 'feed'])->name('notifications.feed');
     Route::post('notifications/read-all', [NotificationController::class, 'readAll'])->name('notifications.read-all');
