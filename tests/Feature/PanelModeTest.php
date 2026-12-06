@@ -236,3 +236,17 @@ test('the panel reads the manuscript for the defense that is coming', function (
     $page = $this->actingAs($this->teacher)->get(route('projects.show', $this->paneled))->assertOk();
     $page->assertSee('<iframe src="'.route('reviews.show', ['version' => $d16, 'embed' => 1]).'"', false)->assertDontSee('<iframe src="'.route('reviews.show', ['version' => $d4, 'embed' => 1]).'"', false)->assertSee('D16');
 });
+
+test('a coordinator who is also faculty sees every defense and team while working as coordinator', function () {
+    $both = User::factory()->coordinator()->create(['extra_roles' => ['faculty']]);
+    $this->actingAs($both);
+
+    expect(FacultyMode::current($both))->toBe('coordinator');
+    $this->get('/defense-schedules')->assertOk()->assertSee('Panel Hall');
+    expect($this->get('/projects')->viewData('rows'))->toHaveCount(3);
+
+    // switching to the panel view narrows it again
+    $this->post('/mode', ['mode' => 'panel'])->assertRedirect();
+    expect(FacultyMode::current($both))->toBe('panel');
+    $this->get('/defense-schedules')->assertOk()->assertDontSee('Panel Hall');
+});

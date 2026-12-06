@@ -116,10 +116,10 @@ class FacultyMode
             ->whereHas('panel', fn ($q) => $q->where('user_id', $user->id));
     }
 
-    /** Keep only the teams that belong to the mode in use. Anyone who is not faculty keeps all of them. */
+    /** Keep only the teams that belong to the mode in use. Anyone who is not faculty, or who is working as coordinator, keeps all of them. */
     public static function filterTeams(User $user, Collection $teams): Collection
     {
-        if (! $user->hasRole(UserRole::Faculty)) {
+        if (! $user->hasRole(UserRole::Faculty) || self::current($user) === self::COORDINATOR) {
             return $teams;
         }
 
@@ -132,7 +132,7 @@ class FacultyMode
     /** Keep only the defenses that belong to the mode in use. */
     public static function filterDefenses(User $user, Collection $defenses): Collection
     {
-        if (! $user->hasRole(UserRole::Faculty)) {
+        if (! $user->hasRole(UserRole::Faculty) || self::current($user) === self::COORDINATOR) {
             return $defenses;
         }
 
