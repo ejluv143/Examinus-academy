@@ -6,16 +6,19 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 /** A proposal hearing or final defense: when, where and before which panel. A team is attached to the slot later. */
 class Defense extends Model
 {
+    use SoftDeletes;
+
     /** How long a defense is assumed to take, for spotting a panelist booked twice. */
     public const MINUTES = 90;
 
     public const KINDS = ['proposal' => 'Proposal hearing', 'final' => 'Final defense'];
 
-    protected $fillable = ['term_id', 'team_id', 'kind', 'scheduled_at', 'venue', 'rubric'];
+    protected $fillable = ['term_id', 'team_id', 'archived_team_id', 'kind', 'scheduled_at', 'venue', 'rubric'];
 
     protected function casts(): array
     {
