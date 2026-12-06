@@ -199,6 +199,7 @@ Route::middleware(['auth', 'verified', 'role:super_admin'])->prefix('super-admin
     Route::post('users', [SuperAdmin\UserController::class, 'store'])->name('users.store');
     Route::put('users/{user}', [SuperAdmin\UserController::class, 'update'])->name('users.update');
     Route::post('users/{user}/toggle', [SuperAdmin\UserController::class, 'toggle'])->name('users.toggle');
+    Route::post('users/{user}/verification', [SuperAdmin\UserController::class, 'verification'])->name('users.verification');
     Route::post('users/{user}/impersonate', [SuperAdmin\ImpersonationController::class, 'start'])->middleware('throttle:20,1')->name('users.impersonate');
     Route::put('users/{user}/password', [SuperAdmin\UserController::class, 'password'])->name('users.password');
 

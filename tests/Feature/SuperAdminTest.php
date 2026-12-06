@@ -8,9 +8,11 @@ use App\Models\User;
 use App\Notifications\StaffInvitation;
 use App\Services\StorageProbe;
 use App\Services\SystemHealth;
+use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
@@ -357,5 +359,69 @@ test('the storage test says where uploads go and never prints credentials', func
 test('only a super admin can run the storage test', function () {
     foreach (['admin', 'coordinator', 'faculty', 'student'] as $role) {
         $this->actingAs(User::factory()->{$role}()->create())->post(route('super-admin.system.storage'))->assertForbidden();
+    }
+});
+
+// ---- Resending the email confirmation ----
+
+test('an account that has not confirmed its email is tagged, and can be sent the link again', function () {
+    Notification::fake();
+    $student = User::factory()->unverified()->create(['name' => 'Adrian Stuck', 'email' => 'stuck@sic.edu.ph']);
+    $verified = User::factory()->create(['name' => 'Vera Fied']);
+
+    $page = $this->actingAs($this->boss)->get(route('super-admin.users.index'))->assertOk();
+    $page->assertSee('Email not confirmed')->assertSee(route('super-admin.users.verification', $student), false)
+        ->assertDontSee(route('super-admin.users.verification', $verified), false);
+
+    $this->actingAs($this->boss)->post(route('super-admin.users.verification', $student))->assertSessionHas('status');
+
+    Notification::assertSentTo($student, VerifyEmail::class);
+    expect(Event::where('type', 'user.verification_resent')->where('subject_id', $student->id)->where('actor_id', $this->boss->id)->count())->toBe(1);
+});
+
+test('the confirmation link is not sent twice within two minutes', function () {
+    Notification::fake();
+    $student = User::factory()->unverified()->create();
+
+    $this->actingAs($this->boss)->post(route('super-admin.users.verification', $student))->assertSessionHas('status');
+    $this->actingAs($this->boss)->post(route('super-admin.users.verification', $student))->assertSessionHasErrors('verification');
+
+    Notification::assertSentToTimes($student, VerifyEmail::class, 1);
+});
+
+test('nothing is sent to a confirmed or a deactivated account', function () {
+    Notification::fake();
+    $confirmed = User::factory()->create();
+    $off = User::factory()->unverified()->create(['deactivated_at' => now()]);
+
+    foreach ([$confirmed, $off] as $user) {
+        $this->actingAs($this->boss)->post(route('super-admin.users.verification', $user))->assertSessionHasErrors('verification');
+    }
+
+    Notification::assertNothingSent();
+    expect(Event::where('type', 'user.verification_resent')->count())->toBe(0);
+});
+
+test('a mail failure is reported and does not use up the wait', function () {
+    $student = User::factory()->unverified()->create();
+    Notification::shouldReceive('send')->andThrow(new RuntimeException('SMTP down'));
+    $this->actingAs($this->boss)->post(route('super-admin.users.verification', $student))->assertSessionHasErrors('verification');
+
+    expect(Event::where('type', 'user.verification_resent')->count())->toBe(0)
+        ->and(RateLimiter::tooManyAttempts('verification-resend:'.$student->id, 1))->toBeFalse();
+});
+
+test('the accounts list can show only the accounts that have not confirmed their email', function () {
+    User::factory()->unverified()->create(['name' => 'Waiting Wanda']);
+    User::factory()->create(['name' => 'Done Dana']);
+
+    $this->actingAs($this->boss)->get(route('super-admin.users.index', ['state' => 'unverified']))->assertOk()
+        ->assertSee('Waiting Wanda')->assertDontSee('Done Dana');
+});
+
+test('only a super admin can resend a confirmation email', function () {
+    $student = User::factory()->unverified()->create();
+    foreach (['admin', 'coordinator', 'faculty', 'student'] as $role) {
+        $this->actingAs(User::factory()->{$role}()->create())->post(route('super-admin.users.verification', $student))->assertForbidden();
     }
 });

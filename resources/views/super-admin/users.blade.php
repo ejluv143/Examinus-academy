@@ -36,7 +36,7 @@
                 <select name="role" class="rounded-lg border-0 bg-surface-container-low px-space-sm py-space-xs font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"><option value="">All</option>@foreach ($roles as $r)<option value="{{ $r->value }}" @selected($role === $r)>{{ $r->label() }}</option>@endforeach</select>
             </label>
             <label class="flex flex-col gap-1 font-label-md text-label-md text-secondary">State
-                <select name="state" class="rounded-lg border-0 bg-surface-container-low px-space-sm py-space-xs font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"><option value="">All</option><option value="active" @selected($state === 'active')>Active</option><option value="inactive" @selected($state === 'inactive')>Deactivated</option></select>
+                <select name="state" class="rounded-lg border-0 bg-surface-container-low px-space-sm py-space-xs font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"><option value="">All</option><option value="active" @selected($state === 'active')>Active</option><option value="inactive" @selected($state === 'inactive')>Deactivated</option><option value="unverified" @selected($state === 'unverified')>Email not confirmed</option></select>
             </label>
             <button class="rounded-full bg-inverse-surface px-space-md py-1.5 font-label-md text-label-md text-inverse-on-surface hover:bg-on-surface">Filter</button>
         </form>
@@ -51,6 +51,7 @@
                             <div class="flex items-center gap-space-sm">
                                 <span class="font-title-md text-[15px] font-semibold text-on-surface">{{ $u->name }}</span>
                                 @if (! $u->isActive())<span class="rounded-full bg-amber-100 px-2 py-0.5 font-label-sm text-label-sm font-semibold text-amber-900">Deactivated</span>@endif
+                                @unless ($u->hasVerifiedEmail())<span class="rounded-full bg-rose-100 px-2 py-0.5 font-label-sm text-label-sm font-semibold text-rose-800" title="They have not opened the confirmation link yet">Email not confirmed</span>@endunless
                                 @if ($u->is(auth()->user()))<span class="rounded-full bg-surface-container px-2 py-0.5 font-label-sm text-label-sm font-semibold text-secondary">You</span>@endif
                             </div>
                             <div class="font-body-sm text-body-sm text-secondary">{{ $u->email }}{{ $u->student_no ? ' · '.$u->student_no : '' }}</div>
@@ -74,6 +75,9 @@
                                 </fieldset>
                                 @unless ($u->is(auth()->user()))<button class="rounded-full bg-inverse-surface px-space-md py-1.5 font-label-md text-label-md text-inverse-on-surface hover:bg-on-surface">Save</button>@endunless
                             </form>
+                            @if (! $u->hasVerifiedEmail() && $u->isActive())
+                                <form method="POST" action="{{ route('super-admin.users.verification', $u) }}">@csrf<button title="Send the confirmation link to {{ $u->email }} again" class="rounded-full px-space-sm py-1.5 font-label-md text-label-md font-semibold text-primary hover:bg-surface-container">Resend confirmation</button></form>
+                            @endif
                             <button type="button" @click="pw = ! pw" class="rounded-full px-space-sm py-1.5 font-label-md text-label-md font-semibold text-primary hover:bg-surface-container">Reset password</button>
                             @if (! $u->is(auth()->user()) && $u->isActive() && $u->role !== \App\Enums\UserRole::SuperAdmin)
                                 <form method="POST" action="{{ route('super-admin.users.impersonate', $u) }}">@csrf<button title="Open the app as {{ $u->name }}, to see what they see" class="rounded-full px-space-sm py-1.5 font-label-md text-label-md font-semibold text-primary hover:bg-surface-container">View as</button></form>
