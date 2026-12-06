@@ -6,9 +6,12 @@ use App\Models\Event;
 use App\Models\Term;
 use App\Models\User;
 use App\Notifications\StaffInvitation;
+use App\Services\StorageProbe;
 use App\Services\SystemHealth;
+use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Livewire\Volt\Volt;
@@ -314,4 +317,45 @@ test('the accounts list scrolls inside its own box', function () {
 test('the audit log scrolls inside its own box', function () {
     $this->actingAs($this->boss)->get('/super-admin/audit-log')->assertOk()
         ->assertSee('aria-label="Audit log entries"', false)->assertSee('overflow-y-auto', false)->assertSee('max-h-[62vh]', false);
+});
+
+// ---- The upload storage test ----
+
+test('the storage test writes, reads and deletes a file and says so', function () {
+    $disk = Storage::fake('probe');
+    app()->bind(StorageProbe::class, fn () => new StorageProbe(fn () => $disk));
+
+    $this->actingAs($this->boss)->post(route('super-admin.system.storage'))->assertRedirect(route('super-admin.system'));
+    $this->actingAs($this->boss)->get(route('super-admin.system'))->assertOk()->assertSee('Upload storage');
+
+    $result = null;
+    $this->actingAs($this->boss)->followingRedirects()->post(route('super-admin.system.storage'))
+        ->assertSee('Storage works')->assertSee('Write a test file')->assertSee('Delete it');
+    expect($disk->allFiles())->toBeEmpty()
+        ->and(Event::where('type', 'system.storage_checked')->count())->toBe(2);
+});
+
+test('the storage test shows the real reason when storage refuses, without the key or secret', function () {
+    config(['filesystems.disks.local.key' => 'AKIA-TOP-KEY', 'filesystems.disks.local.secret' => 'sup3r-s3cret-value']);
+    $broken = Mockery::mock(Filesystem::class);
+    $broken->shouldReceive('put')->andThrow(new RuntimeException('Forbidden: signature for AKIA-TOP-KEY with sup3r-s3cret-value does not match'));
+    app()->bind(StorageProbe::class, fn () => new StorageProbe(fn () => $broken));
+
+    $this->actingAs($this->boss)->followingRedirects()->post(route('super-admin.system.storage'))
+        ->assertSee('Storage has a problem')->assertSee('Forbidden: signature for')->assertSee('***')
+        ->assertDontSee('AKIA-TOP-KEY')->assertDontSee('sup3r-s3cret-value')->assertDontSee('Check its size');
+});
+
+test('the storage test says where uploads go and never prints credentials', function () {
+    config(['filesystems.disks.local' => ['driver' => 's3', 'key' => 'AKIA-TOP-KEY', 'secret' => 'sup3r-s3cret-value', 'region' => 'ap-southeast-1', 'bucket' => 'uploads', 'endpoint' => 'https://s3.example.test']]);
+
+    $this->actingAs($this->boss)->get(route('super-admin.system'))->assertOk()
+        ->assertSee('ap-southeast-1')->assertSee('uploads')->assertSee('https://s3.example.test')->assertSee('key and secret are set')
+        ->assertDontSee('AKIA-TOP-KEY')->assertDontSee('sup3r-s3cret-value');
+});
+
+test('only a super admin can run the storage test', function () {
+    foreach (['admin', 'coordinator', 'faculty', 'student'] as $role) {
+        $this->actingAs(User::factory()->{$role}()->create())->post(route('super-admin.system.storage'))->assertForbidden();
+    }
 });

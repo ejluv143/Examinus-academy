@@ -59,11 +59,11 @@
                                     @endforeach
                                 </div>
                                 @break
-                            @case('ai')<div class="max-w-xl"><livewire:profile.ai-assistant-form /></div>@break
-                            @case('connector')<div class="max-w-xl"><livewire:profile.mcp-access-form /></div>@break
-                            @case('password')<div class="max-w-xl"><livewire:profile.update-password-form /></div>@break
-                            @case('sessions')<div class="max-w-xl"><livewire:profile.sessions-form /></div>@break
-                            @case('delete')<div class="max-w-xl"><livewire:profile.delete-user-form /></div>@break
+                            @case('ai')<div class="max-w-xl">@if (session('impersonator_id'))<x-impersonation-locked /> @else <livewire:profile.ai-assistant-form /> @endif</div>@break
+                            @case('connector')<div class="max-w-xl">@if (session('impersonator_id'))<x-impersonation-locked /> @else <livewire:profile.mcp-access-form /> @endif</div>@break
+                            @case('password')<div class="max-w-xl">@if (session('impersonator_id'))<x-impersonation-locked /> @else <livewire:profile.update-password-form /> @endif</div>@break
+                            @case('sessions')<div class="max-w-xl">@if (session('impersonator_id'))<x-impersonation-locked /> @else <livewire:profile.sessions-form /> @endif</div>@break
+                            @case('delete')<div class="max-w-xl">@if (session('impersonator_id'))<x-impersonation-locked /> @else <livewire:profile.delete-user-form /> @endif</div>@break
                         @endswitch
                     </div>
                 </section>

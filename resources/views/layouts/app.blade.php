@@ -47,6 +47,7 @@
                 {{ $slot }}
             </main>
         </div>
+        <x-impersonation-banner />
         @livewireScripts
     </body>
 </html>

@@ -18,6 +18,8 @@
     <body class="min-h-screen bg-surface font-body text-body-md text-on-surface antialiased">
         {{ $slot }}
 
+        <x-impersonation-banner />
+
         @livewireScripts
     </body>
 </html>

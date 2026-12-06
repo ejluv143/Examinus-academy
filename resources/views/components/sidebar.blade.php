@@ -25,6 +25,7 @@
             ['label' => 'Terms',       'icon' => 'event_note',      'route' => 'super-admin.terms.index'],
             ['label' => 'Audit Log',   'icon' => 'history',         'route' => 'super-admin.audit.index'],
             ['label' => 'System Health', 'icon' => 'monitor_heart', 'route' => 'super-admin.system'],
+            ['label' => 'Missing Files', 'icon' => 'folder_off', 'route' => 'super-admin.missing-files.index'],
             ['label' => 'Logs',        'icon' => 'terminal',        'route' => 'super-admin.logs.index'],
             ['label' => 'Reports',     'icon' => 'bar_chart',       'route' => 'reports.index', 'match' => 'reports.*', 'permission' => 'reports.view'],
             ['label' => 'Settings',    'icon' => 'settings',        'route' => 'settings'],
