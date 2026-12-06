@@ -91,6 +91,7 @@ Route::middleware(['auth', 'verified', 'role:student'])->prefix('student')->name
 
     Route::get('submissions', [SubmissionController::class, 'index'])->name('submissions.index');
     Route::get('submissions/files/{version}', [SubmissionController::class, 'download'])->name('submissions.download');
+    Route::get('submissions/files/{version}/comments', [SubmissionController::class, 'printComments'])->name('submissions.comments');
     Route::delete('submissions/files/{version}', [SubmissionController::class, 'destroy'])->name('submissions.destroy');
 });
 
@@ -138,6 +139,7 @@ Route::middleware(['auth', 'verified', 'permission:reviews.view'])->prefix('docu
     Route::post('comments/{comment}/reply', [DocumentReviewController::class, 'reply'])->name('reply');
     Route::post('comments/{comment}/resolve', [DocumentReviewController::class, 'resolve'])->name('resolve');
     Route::get('{version}/file', [DocumentReviewController::class, 'file'])->name('file');
+    Route::get('{version}/print', [DocumentReviewController::class, 'print'])->name('print');
     Route::post('{version}/comments', [DocumentReviewController::class, 'comment'])->name('comment');
     Route::post('{version}/return', [DocumentReviewController::class, 'returnForRevision'])->middleware('role:faculty')->name('return');
     Route::post('{version}/approve', [DocumentReviewController::class, 'approve'])->middleware('role:faculty')->name('approve');

@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -61,5 +62,17 @@ class DocumentVersion extends Model
 
             return false;
         }
+    }
+
+    /**
+     * The comments for the printed report: the first comment of each thread, grouped by whoever wrote it, then in page order.
+     * Pass an author to get only their own comments (a panelist prints their own; students and advisers print everyone's).
+     */
+    public function printableComments(?int $onlyAuthorId = null): Collection
+    {
+        return $this->comments()->whereNull('parent_id')
+            ->when($onlyAuthorId, fn ($q) => $q->where('author_id', $onlyAuthorId))
+            ->with('author:id,name')->orderByRaw('page is null')->orderBy('page')->orderBy('id')->get()
+            ->sortBy(fn ($c) => mb_strtolower($c->author->name ?? ''))->values();
     }
 }

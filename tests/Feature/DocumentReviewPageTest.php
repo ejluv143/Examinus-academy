@@ -288,3 +288,47 @@ test('the frame shows only the final version, and strangers still cannot open it
     $this->actingAs($stranger)->get(route('reviews.show', ['version' => $v1, 'embed' => 1]))->assertForbidden();
     $this->actingAs($this->member)->get(route('reviews.show', ['version' => $v1, 'embed' => 1]))->assertForbidden();
 });
+
+// ---- Printing the comments, and Enter to post ----
+
+function panelistOn($team, $coordinator, string $name): User
+{
+    $panelist = User::factory()->faculty()->create(['name' => $name]);
+    $defense = Defense::firstOrCreate(['team_id' => $team->id, 'kind' => 'final'], ['scheduled_at' => now()->addDays(3)->setTime(9, 0), 'venue' => 'Room 1']);
+    app(PanelService::class)->assign($defense, $panelist, 'member', $coordinator);
+
+    return $panelist;
+}
+
+test('a panelist prints only their own comments, an adviser prints everyone\'s', function () {
+    $version = uploadFor($this->member);
+    $one = panelistOn($this->team, $this->coordinator, 'Prof Pia Panel');
+    $two = panelistOn($this->team, $this->coordinator, 'Prof Ben Board');
+    $this->actingAs($one)->post(route('reviews.comment', $version), ['body' => 'Pia says fix the abstract', 'page' => 3]);
+    $this->actingAs($two)->post(route('reviews.comment', $version), ['body' => 'Ben says cite more sources', 'page' => 7]);
+
+    $this->actingAs($one)->post('/mode', ['mode' => 'panel']);
+    $this->actingAs($one)->get(route('reviews.print', $version))->assertOk()
+        ->assertSee('Pia says fix the abstract')->assertDontSee('Ben says cite more sources')->assertSee('PDF page 3')->assertSee('1 comment');
+
+    $this->flushSession(); // the next person signs in with a fresh session, not the panelist's chosen mode
+    $this->actingAs($this->adviser)->get(route('reviews.print', $version))->assertOk()
+        ->assertSee('Pia says fix the abstract')->assertSee('Ben says cite more sources')->assertSee('Prof Ben Board')->assertSee('2 comments');
+});
+
+test('the team can print what the reviewers wrote, other teams cannot', function () {
+    $version = uploadFor($this->member);
+    $this->actingAs($this->adviser)->post(route('reviews.comment', $version), ['body' => 'Rewrite chapter two', 'page' => 12]);
+    $stranger = teamWith($this->term, 2)->activeMembers()->first()->user;
+
+    $this->actingAs($this->member)->get(route('student.submissions.comments', $version))->assertOk()
+        ->assertSee('Rewrite chapter two')->assertSee('Dr. Ada Adviser')->assertSee('PDF page 12');
+    $this->actingAs($stranger)->get(route('student.submissions.comments', $version))->assertForbidden();
+});
+
+test('the comment box posts on Enter and the workspace links to the printed report', function () {
+    $version = uploadFor($this->member);
+
+    $this->actingAs($this->adviser)->get(route('reviews.show', $version))->assertOk()
+        ->assertSee('Press Enter to post', false)->assertSee('requestSubmit', false)->assertSee(route('reviews.print', $version), false);
+});
