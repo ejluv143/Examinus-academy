@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Throwable;
 
 class DocumentVersion extends Model
@@ -56,7 +57,7 @@ class DocumentVersion extends Model
         try {
             return Storage::disk('local')->exists($this->path);
         } catch (Throwable $e) {
-            Log::error('Could not check the document file in storage', ['version' => $this->id, 'path' => $this->path, 'reason' => ($e->getPrevious() ?? $e)->getMessage()]);
+            Log::error('Could not check the document file in storage', ['version' => $this->id, 'path' => $this->path, 'reason' => Str::limit(preg_replace('/\s+/', ' ', ($e->getPrevious() ?? $e)->getMessage()), 900), 'chain' => collect([$e, $e->getPrevious(), $e->getPrevious()?->getPrevious()])->filter()->map(fn (Throwable $t) => class_basename($t).': '.Str::limit(preg_replace('/\s+/', ' ', $t->getMessage()), 300))->all()]);
 
             return false;
         }
