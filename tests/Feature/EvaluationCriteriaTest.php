@@ -118,7 +118,7 @@ test('a part whose weights do not add up to 100 stays a single score', function 
     $this->criteria->add('final', 'output', 'Half done', 50, null, null, null, $this->coordinator);
 
     expect($this->grading->rubric($this->final))->toBe([]);
-    $this->actingAs($this->panel[0])->get(route('evaluations.show', $this->final))->assertSee('out of 60')->assertDontSee('Half done');
+    $this->actingAs($this->panel[0])->get(route('evaluations.show', $this->final))->assertSee('Group debugging')->assertDontSee('Half done');
 });
 
 test('panelists rate each criterion from 1 to 5 and the guides formula gives the points', function () {

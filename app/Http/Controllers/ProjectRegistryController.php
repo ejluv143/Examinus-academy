@@ -13,6 +13,7 @@ use App\Models\Journal;
 use App\Models\Project;
 use App\Models\Team;
 use App\Models\Term;
+use App\Models\User;
 use App\Services\ConsultationLog;
 use App\Services\ConsultationService;
 use App\Services\ProjectService;
@@ -64,7 +65,7 @@ class ProjectRegistryController extends Controller
      *
      * @return array{version: ?DocumentVersion, tabs: list<array<string, mixed>>, diagrams: list<array<string, mixed>>}
      */
-    private function panelTabs(Team $team, ?Project $project, $documents, $instruments, $diagrams): array
+    private function panelTabs(Team $team, ?Project $project, $documents, $instruments, $diagrams, User $user): array
     {
         // The manuscript the panel reads: for a proposal defense the revised (D6) or complete (D4) proposal; for a
         // final defense the ACM-formatted (D15) or complete (D16) manuscript; otherwise the newest file there is.
@@ -90,7 +91,12 @@ class ProjectRegistryController extends Controller
                 'url' => route('reviews.show', ['version' => $d->versions->first(), 'embed' => 1]), 'download' => route('projects.download', $d->versions->first())])
             ->values()->all();
 
+        // The score sheet of the defense this person sits on the panel of (the next one if it is theirs).
+        $mine = ($next && $next->panel()->where('user_id', $user->id)->exists()) ? $next : $defenses->first(fn ($d) => $d->panel()->where('user_id', $user->id)->exists());
+        $score = $mine ? ['url' => route('evaluations.show', $mine), 'stat' => $mine->kindLabel().' · '.$mine->scheduled_at->format('M j, g:i A').($mine->isIssued() ? ' · verdict issued' : '')] : null;
+
         return [
+            'score' => $score,
             'version' => $version,
             'files' => $files,
             'tabs' => [
@@ -131,7 +137,8 @@ class ProjectRegistryController extends Controller
 
         // Consultations and attendance are for the adviser and the coordinator; a panel member does not need them.
         $user = $request->user();
-        $seesConsultations = $project && ($project->isAdvisedBy($user) || $user->hasPermission(Permission::TeamsViewAll));
+        // Working as a panel member means the panel's view, even for someone who is also an adviser or a coordinator.
+        $seesConsultations = $project && ! FacultyMode::isPanel($user) && ($project->isAdvisedBy($user) || $user->hasPermission(Permission::TeamsViewAll));
 
         $journals = Journal::query()->whereIn('team_member_id', $team->activeMembers->pluck('id'))
             ->selectRaw('team_member_id, count(*) as entries, max(week_of) as latest')->groupBy('team_member_id')->get()->keyBy('team_member_id');
@@ -149,7 +156,7 @@ class ProjectRegistryController extends Controller
 
         return view('projects.show', [
             'fullView' => (bool) $seesConsultations,
-            'panel' => $seesConsultations ? null : $this->panelTabs($team, $project, $documents, $instruments, $diagrams),
+            'panel' => $seesConsultations ? null : $this->panelTabs($team, $project, $documents, $instruments, $diagrams, $user),
             'resultScores' => $seesConsultations ? collect() : $this->resultScores($instruments),
             'consultationLog' => $seesConsultations ? new ConsultationLog($team) : null,
             'liveConsultation' => $seesConsultations ? app(ConsultationService::class)->liveFor($project) : null,
@@ -191,7 +198,7 @@ class ProjectRegistryController extends Controller
     public function download(DocumentVersion $version): StreamedResponse
     {
         $this->authorize('view', $version);
-        abort_unless(Storage::disk('local')->exists($version->path), 404);
+        abort_unless($version->fileExists(), 404);
 
         return Storage::disk('local')->download($version->path, $version->original_name);
     }

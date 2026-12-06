@@ -9,7 +9,9 @@
  * or "adviser" (who also enters the peer evaluation, collected from the team on the official form).
  * The coordinator only reads scores: they sit outside the panel and score nothing.
  *
- * The official forms' criteria items are not in the guidelines, so each part is a single score for now.
+ * A part may list "items": the official form's criteria, each with the points it is worth (they add up to the part's
+ * maximum). The score sheet then shows one box per item and the part's score is their sum. A coordinator's own
+ * criteria (Evaluation Criteria) take over from the items, and a part without items stays a single score.
  */
 return [
     'kinds' => [
@@ -29,9 +31,19 @@ return [
             'label' => 'Final defense',
             'form' => 'Capstone Final Defense Evaluation Form',
             'parts' => [
-                ['key' => 'output', 'label' => 'Capstone project output (system / application)', 'max' => 60, 'shared' => true, 'by' => 'panel'],
-                ['key' => 'oral', 'label' => 'Individual oral examination', 'max' => 20, 'shared' => false, 'by' => 'panel'],
-                ['key' => 'skills', 'label' => 'Skills test (debugging and code explanation)', 'max' => 20, 'shared' => false, 'by' => 'panel'],
+                ['key' => 'output', 'label' => 'Capstone project output (system / application)', 'max' => 60, 'shared' => true, 'by' => 'panel', 'items' => [
+                    ['key' => 'objectives', 'label' => 'The output is consistent with the objectives defined during the proposal stage', 'max' => 25],
+                    ['key' => 'modules', 'label' => "All major modules and features of the system's output defined after the proposal stage are delivered (credit is based on the percentage of delivered items)", 'max' => 25],
+                    ['key' => 'debugging', 'label' => 'Group debugging: the team shows competence in resolving planted bugs', 'max' => 10],
+                ]],
+                ['key' => 'oral', 'label' => 'Individual oral examination', 'max' => 20, 'shared' => false, 'by' => 'panel', 'items' => [
+                    ['key' => 'comprehension', 'label' => 'Comprehensiveness of the answer / ideas', 'max' => 10],
+                    ['key' => 'contribution', 'label' => 'Contribution / support to the team', 'max' => 5],
+                    ['key' => 'delivery', 'label' => 'Delivery / manner of speaking', 'max' => 5],
+                ]],
+                ['key' => 'skills', 'label' => 'Skills test (debugging and code explanation)', 'max' => 20, 'shared' => false, 'by' => 'panel', 'items' => [
+                    ['key' => 'demonstrated', 'label' => 'Skills demonstrated', 'max' => 20],
+                ]],
             ],
             'bands' => [[70, 'Accepted'], [65, 'Re-defense'], [0, 'Not Accepted']],
             'rule' => 'Accepted 70–100 · Re-defense 65–69 · Not Accepted below 65',

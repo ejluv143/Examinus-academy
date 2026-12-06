@@ -111,10 +111,22 @@ class GradingService
 
                 $part = $profile[$key];
                 $criteria = collect($rubric[$key] ?? [])->keyBy('key');
+                $items = collect($part['items'] ?? [])->keyBy('key');
+                // The form's own items: [item => points] for the team, [item => [member id => points]] per student.
+                $useItems = $criteria->isEmpty() && $items->isNotEmpty() && is_array($value) && $value !== [] && $items->has((string) array_key_first($value));
 
                 // Flatten the form into [criterion key, member id (0 = team), value] rows.
                 $rows = [];
-                if ($criteria->isEmpty()) {
+                if ($useItems) {
+                    foreach ($value as $itemKey => $entry) {
+                        if (! $items->has((string) $itemKey)) {
+                            throw new RuleViolation('Unknown item for '.$part['label'].'.');
+                        }
+                        foreach ($part['shared'] ? [0 => $entry] : (array) $entry as $memberId => $score) {
+                            $rows[] = [(string) $itemKey, (int) $memberId, $score];
+                        }
+                    }
+                } elseif ($criteria->isEmpty()) {
                     foreach ($part['shared'] ? [0 => $value] : (array) $value as $memberId => $score) {
                         $rows[] = ['', (int) $memberId, $score];
                     }
@@ -140,6 +152,12 @@ class GradingService
                     if ($criterionKey === '') {
                         if (! is_numeric($score) || $score < 0 || $score > $part['max']) {
                             throw new RuleViolation($part['label'].' must be between 0 and '.$part['max'].'.');
+                        }
+                        $score = round((float) $score, 2);
+                    } elseif ($useItems) {
+                        $itemMax = $items[$criterionKey]['max'];
+                        if (! is_numeric($score) || $score < 0 || $score > $itemMax) {
+                            throw new RuleViolation('"'.Str::limit($items[$criterionKey]['label'], 40).'" must be between 0 and '.$itemMax.'.');
                         }
                         $score = round((float) $score, 2);
                     } else {
@@ -176,7 +194,20 @@ class GradingService
         $mine = $scores->where('part', $part['key'])->where('team_member_id', $memberId);
 
         if ($criteria === []) {
-            return $mine->where('criterion', '')->mapWithKeys(fn ($s) => [$s->scorer_id => (float) $s->score]);
+            $single = $mine->where('criterion', '')->mapWithKeys(fn ($s) => [$s->scorer_id => (float) $s->score]);
+            $items = $part['items'] ?? [];
+            if ($items === []) {
+                return $single;
+            }
+
+            // With the form's items the part's score is their sum, once every item has a score.
+            $fromItems = $mine->where('criterion', '!=', '')->groupBy('scorer_id')->map(function (Collection $own) use ($items) {
+                $byKey = $own->keyBy('criterion');
+
+                return collect($items)->contains(fn ($i) => ! $byKey->has($i['key'])) ? null : (float) collect($items)->sum(fn ($i) => $byKey[$i['key']]->score);
+            })->filter(fn ($v) => $v !== null);
+
+            return $fromItems->union($single);
         }
 
         return $mine->where('criterion', '!=', '')->groupBy('scorer_id')->map(function (Collection $own) use ($criteria, $part) {

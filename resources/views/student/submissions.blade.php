@@ -141,8 +141,15 @@
                     } catch (e) { this.error = e.message; window.scrollTo({ top: 0, behavior: 'smooth' }); }
                     this.busy = null;
                 },
-                async removeVersion(d, v) {
-                    if (! confirm('Delete v' + v.number + ' of ' + d.code + '? Its file and comments are removed. The other versions stay.')) return;
+                removeVersion(d, v) {
+                    this.$dispatch('confirm-action', {
+                        title: 'Delete v' + v.number + ' of ' + d.code + '?',
+                        text: 'Its file and comments are removed. The other versions stay.',
+                        confirm: 'Delete', icon: 'delete', tone: 'danger',
+                        run: () => this.deleteVersion(d, v),
+                    });
+                },
+                async deleteVersion(d, v) {
                     this.busy = 'del' + v.id; this.error = ''; this.status = '';
                     try {
                         const r = await fetch('/student/submissions/files/' + v.id, { method: 'DELETE', headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content, 'Accept': 'application/json' } });

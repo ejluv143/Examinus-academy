@@ -36,7 +36,7 @@ class SubmissionController extends Controller
     {
         $this->authorize('view', $version);
 
-        abort_unless(Storage::disk('local')->exists($version->path), 404);
+        abort_unless($version->fileExists(), 404);
 
         return Storage::disk('local')->download($version->path, $version->original_name);
     }
