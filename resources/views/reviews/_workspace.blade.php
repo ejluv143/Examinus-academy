@@ -1,7 +1,8 @@
-    <div class="mx-auto w-full max-w-7xl {{ $embed ? 'px-space-sm py-space-sm' : 'px-space-lg py-space-lg' }}"
-        x-data="{ full: false, showComments: true, page: {{ $page }}, viewPage: {{ $page }}, jump: 0, base: @js($version->isPdf() ? route('reviews.file', $version) : null),
+    <div class="mx-auto w-full {{ $embed ? 'px-space-sm py-space-sm' : 'px-space-lg py-space-lg' }}" :class="outer ? 'flex h-screen max-w-none flex-col overflow-hidden' : 'max-w-7xl'"
+        @message.window="if ($event.origin === location.origin && $event.data && typeof $event.data.panelFull === 'boolean') outer = $event.data.panelFull"
+        x-data="{ full: false, outer: false, showComments: true, page: {{ $page }}, viewPage: {{ $page }}, jump: 0, base: @js($version->isPdf() ? route('reviews.file', $version) : null),
             // The PDF viewer ignores a changed #page on a loaded frame, so every jump also changes the query to reload it.
-            get src() { return this.base ? this.base + '?j=' + this.jump + '#page=' + this.viewPage + '&view=FitH' : null },
+            get src() { return this.base ? this.base + '?j=' + this.jump + '#page=' + this.viewPage + '&view=FitH&navpanes=0' : null },
             goTo(n) { this.page = n; this.viewPage = n; this.jump++ } }"
         @keydown.escape.window="full = false">
 
@@ -62,7 +63,7 @@
             @endif
         </div>
 
-        <div :class="full ? 'fixed inset-0 z-[60] flex flex-col bg-surface p-space-sm' : 'mt-space-md'" x-effect="document.body.style.overflow = full ? 'hidden' : ''">
+        <div :class="full ? 'fixed inset-0 z-[60] flex flex-col bg-surface p-space-sm' : (outer ? 'mt-space-md flex min-h-0 flex-1 flex-col' : 'mt-space-md')" x-effect="document.body.style.overflow = full ? 'hidden' : ''">
             {{-- Full view toolbar --}}
             <div x-show="full" x-cloak class="flex items-center justify-between gap-space-sm pb-space-xs">
                 <div class="min-w-0"><div class="truncate font-label-md text-label-md font-semibold text-on-surface">{{ $document->deliverable->value }} · {{ $document->deliverable->title() }}</div><div class="truncate font-body-sm text-body-sm text-secondary">Team {{ $team->alias }} · v{{ $version->number }} · {{ $version->original_name }}</div></div>
@@ -72,9 +73,9 @@
                 </div>
             </div>
 
-          <div :class="full ? 'grid min-h-0 flex-1 gap-space-sm ' + (showComments ? 'grid-cols-[minmax(0,1fr)_22rem]' : 'grid-cols-1') : 'grid grid-cols-1 gap-space-lg lg:grid-cols-12'">
+          <div :class="full ? 'grid min-h-0 flex-1 gap-space-sm ' + (showComments ? 'grid-cols-[minmax(0,1fr)_22rem]' : 'grid-cols-1') : (outer ? 'grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_24rem] gap-space-md' : 'grid grid-cols-1 gap-space-lg lg:grid-cols-12')">
             {{-- The file --}}
-            <section :class="full ? 'h-full min-h-0' : 'lg:col-span-8'" aria-label="Document">
+            <section :class="full || outer ? 'h-full min-h-0' : 'lg:col-span-8'" aria-label="Document">
                 @if ($version->isPdf() && ! $version->fileExists())
                     <div class="flex h-[40vh] flex-col items-center justify-center gap-space-xs rounded-xl bg-surface-container-low p-space-lg text-center ring-1 ring-outline-variant/40">
                         <span class="material-symbols-outlined text-[32px] text-error">error</span>
@@ -82,7 +83,7 @@
                         <p class="font-body-sm text-body-sm text-secondary">Ask the team to upload {{ $version->original_name }} again.</p>
                     </div>
                 @elseif ($version->isPdf())
-                    <iframe :src="src" title="{{ $version->original_name }}" :class="full ? 'h-full' : 'h-[75vh]'" class="w-full rounded-xl bg-surface-container-low ring-1 ring-outline-variant/40"></iframe>
+                    <iframe :src="src" title="{{ $version->original_name }}" :class="full || outer ? 'h-full' : 'h-[75vh]'" class="w-full rounded-xl bg-surface-container-low ring-1 ring-outline-variant/40"></iframe>
                 @else
                     <div class="flex h-64 flex-col items-center justify-center gap-space-xs rounded-xl bg-surface-container-low text-center">
                         <span class="material-symbols-outlined text-[40px] text-outline">draft</span>
@@ -92,7 +93,7 @@
             </section>
 
             {{-- Comments --}}
-            <aside x-show="! full || showComments" :class="full ? 'min-h-0 overflow-y-auto rounded-xl bg-surface-container-lowest p-space-sm' : 'lg:col-span-4'" class="space-y-space-md" aria-label="Comments">
+            <aside x-show="! full || showComments" :class="full ? 'min-h-0 overflow-y-auto rounded-xl bg-surface-container-lowest p-space-sm' : (outer ? 'min-h-0 overflow-y-auto' : 'lg:col-span-4')" class="space-y-space-md" aria-label="Comments">
                 <div class="flex items-baseline justify-between"><h2 class="font-headline-sm text-headline-sm text-on-surface">Comments</h2><span class="font-data-tabular text-data-tabular text-secondary">{{ $openCount }} open · {{ $threads->count() - $openCount }} resolved</span></div>
 
                 @if ($version->isPdf() && auth()->user()->hasRole(\App\Enums\UserRole::Faculty))
