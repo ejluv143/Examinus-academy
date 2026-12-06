@@ -1,5 +1,10 @@
 <x-app-layout>
     <x-slot name="title">Messages</x-slot>
+@php
+    $notices = \App\Models\Announcement::query()->live()->for(auth()->user())->latest()->limit(20)->get(['title']);
+    $noticeCount = $notices->count();
+    $noticeLatest = $notices->first()?->title;
+@endphp
 
     <div class="mx-auto h-[calc(100vh-4rem)] w-full max-w-6xl p-space-md"
         x-data="chatApp({ open: @js($open), me: @js($me) })"
@@ -26,6 +31,10 @@
                     <p x-show="contacts.length === 0" class="px-space-xs font-body-sm text-body-sm text-secondary">Nobody to message yet. Join a team or get an adviser first.</p>
                 </div>
 
+                <a href="{{ route('notices.index') }}" class="flex items-center gap-space-sm border-b border-outline-variant/40 px-space-md py-space-sm transition-colors hover:bg-surface-container-low">
+                    <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-container text-on-primary"><span class="material-symbols-outlined text-[20px]" aria-hidden="true">campaign</span></span>
+                    <span class="min-w-0 flex-1"><span class="block font-body-md text-body-md font-semibold text-on-surface">Announcements</span><span class="block truncate font-body-sm text-body-sm text-secondary">{{ $noticeCount ? $noticeCount.' current · '.$noticeLatest : 'Nothing new from the coordinator' }}</span></span>
+                </a>
                 <ul class="flex-1 overflow-y-auto">
                     <template x-for="c in summary" :key="c.id">
                         <li>

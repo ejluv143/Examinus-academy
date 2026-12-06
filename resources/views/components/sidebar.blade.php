@@ -12,6 +12,7 @@
         ['label' => 'Evaluations',       'icon' => 'assignment_turned_in','route' => 'evaluations.index', 'match' => 'evaluations.*', 'permission' => 'evaluations.view'],
         ['label' => 'Evaluation Criteria', 'icon' => 'rule', 'route' => 'criteria.index', 'match' => 'criteria.*', 'permission' => 'criteria.manage'],
         ['label' => 'Approvals',         'icon' => 'check_circle',        'route' => 'approvals.index', 'match' => 'approvals.*', 'permission' => 'approvals.manage'],
+        ['label' => 'Announcements', 'icon' => 'campaign', 'route' => 'announcements.index', 'match' => 'announcements.*', 'permission' => 'announcements.manage'],
         ['label' => 'Reports',           'icon' => 'bar_chart',           'route' => 'reports.index', 'match' => 'reports.*', 'permission' => 'reports.view'],
         ['label' => 'Settings',          'icon' => 'settings',            'route' => 'settings'],
     ];
@@ -40,6 +41,7 @@
             ['label' => 'Panel Teams',      'icon' => 'groups',         'route' => 'projects.index', 'match' => 'projects.*', 'permission' => 'projects.view'],
             ['label' => 'Defense Schedule', 'icon' => 'calendar_today', 'route' => 'schedule.index', 'permission' => 'schedule.view'],
             ['label' => 'Score Sheets',     'icon' => 'assignment_turned_in', 'route' => 'evaluations.index', 'match' => 'evaluations.*', 'permission' => 'evaluations.view'],
+            ['label' => 'Announcements', 'icon' => 'campaign', 'route' => 'notices.index', 'match' => 'notices.*'],
             ['label' => 'Settings',         'icon' => 'settings',       'route' => 'settings'],
         ];
     }
@@ -61,7 +63,9 @@
             ['label' => 'Panel Assignments', 'icon' => 'group',         'route' => 'panels.index', 'match' => 'panels.*', 'permission' => 'panels.manage'],
             ['label' => 'Evaluation Criteria', 'icon' => 'rule',        'route' => 'criteria.index', 'match' => 'criteria.*', 'permission' => 'criteria.manage'],
             ['label' => 'Approvals',        'icon' => 'check_circle',   'route' => 'approvals.index', 'match' => 'approvals.*', 'permission' => 'approvals.manage'],
+            ['label' => 'Announcements', 'icon' => 'campaign', 'route' => 'announcements.index', 'match' => 'announcements.*', 'permission' => 'announcements.manage'],
             ['label' => 'Reports',          'icon' => 'bar_chart',      'route' => 'reports.index', 'match' => 'reports.*', 'permission' => 'reports.view'],
+            ['label' => 'Announcements', 'icon' => 'campaign', 'route' => 'notices.index', 'match' => 'notices.*'],
             ['label' => 'Settings',         'icon' => 'settings',       'route' => 'settings'],
         ];
     }

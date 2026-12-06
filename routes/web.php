@@ -2,8 +2,10 @@
 
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\Adviser;
+use App\Http\Controllers\AnnouncementBoardController;
 use App\Http\Controllers\ChatController;
 use App\Http\Controllers\Coordinator\AdviserController;
+use App\Http\Controllers\Coordinator\AnnouncementController;
 use App\Http\Controllers\Coordinator\ApprovalController;
 use App\Http\Controllers\Coordinator\CriteriaController;
 use App\Http\Controllers\Coordinator\PanelController;
@@ -171,6 +173,13 @@ Route::middleware(['auth', 'verified', 'permission:approvals.manage'])->group(fu
     Route::post('approvals/{defense}/complete', [ApprovalController::class, 'complete'])->name('approvals.complete');
 });
 
+Route::middleware(['auth', 'verified', 'permission:announcements.manage'])->group(function () {
+    Route::get('announcements', [AnnouncementController::class, 'index'])->name('announcements.index');
+    Route::post('announcements', [AnnouncementController::class, 'store'])->name('announcements.store');
+    Route::put('announcements/{announcement}', [AnnouncementController::class, 'update'])->name('announcements.update');
+    Route::delete('announcements/{announcement}', [AnnouncementController::class, 'destroy'])->name('announcements.destroy');
+});
+
 Route::middleware(['auth', 'verified', 'permission:criteria.manage'])->group(function () {
     Route::get('evaluation-criteria', [CriteriaController::class, 'index'])->name('criteria.index');
     Route::post('evaluation-criteria', [CriteriaController::class, 'store'])->name('criteria.store');
@@ -227,6 +236,8 @@ Route::middleware(['auth', 'verified', 'permission:reports.view'])->group(functi
     Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
     Route::get('reports/export/{type}', [ReportController::class, 'export'])->name('reports.export');
 });
+
+Route::get('announcements/board', AnnouncementBoardController::class)->middleware(['auth', 'verified'])->name('notices.index');
 
 Route::middleware(['auth'])->group(function () {
     // Open to whoever is signed in during an impersonation, since that is the person being viewed.

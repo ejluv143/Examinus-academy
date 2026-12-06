@@ -246,7 +246,7 @@ The home page (`/`) goes straight to the sign-in page at http://localhost:8000/l
 | Diagrams | `/diagrams` | Pick a project, then view its team's diagrams at full size, with zoom and pan; faculty, coordinators and admins only |
 | Project page | `/projects/{team}` | Adviser and coordinator: milestones, deliverables, forms, activity, consultations and diagrams. Panel member: three buttons that open on the page itself (the submitted document with its comments and a full screen mode, the test and research results, and the system diagram with zoom) |
 
-Which of these screens a role can open is set by a super admin on **Roles & Permissions** (`/super-admin/permissions`). The defaults match the table above: faculty get the read screens and see only the teams they advise or sit on the panel of; coordinators and admins get everything.
+Which of these screens a role can open is set by a super admin on **Roles & Permissions** (`/super-admin/permissions`). The defaults match the table above: faculty get the read screens and see only the teams they advise or sit on the panel of; coordinators and admins get everything. Coordinators can post announcements for students, faculty or everyone; they show on the dashboards, on an Announcements page, in Messages and in the bell.
 
 ### Super admin screens
 

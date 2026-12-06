@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Notifications\AppNotification;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Throwable;
 
 /**
@@ -55,6 +56,7 @@ class Notifier
                 }
             }),
             'document.uploaded', 'document.written' => $this->document($subject, fn (Project $p, Team $t) => $this->tell($this->advisers($p), $actor, 'New file from Team '.$t->alias, ($after['deliverable'] ?? 'A deliverable').(isset($after['version']) ? ', version '.$after['version'] : '').' was sent in.', route('reviews.index'), 'upload_file', 'file')),
+            'announcement.posted' => $this->tell($subject->recipients(), $actor, $subject->title, Str::limit(preg_replace('/\s+/', ' ', $subject->body), 140), route('notices.index'), 'campaign', 'general'),
             'document.file_missing' => $this->document($subject, fn (Project $p, Team $t) => $this->tell($this->members($t), $actor, 'Please upload a file again', ($after['deliverable'] ?? 'A deliverable').' ('.($after['file'] ?? 'your file').') is no longer on the server. Open Submissions and upload it again.', route('student.submissions.index'), 'upload_file', 'team')),
             'document.approved' => $this->document($subject, fn (Project $p, Team $t) => $this->tell($this->members($t), $actor, 'Deliverable approved', $who.' approved '.($after['deliverable'] ?? 'your deliverable').'.', route('student.submissions.index'), 'task_alt', 'file')),
             'document.revision_requested' => $this->document($subject, fn (Project $p, Team $t) => $this->tell($this->members($t), $actor, 'Changes requested', $who.' asked for changes to '.($after['deliverable'] ?? 'a deliverable').'.', route('student.submissions.index'), 'rate_review', 'file')),
