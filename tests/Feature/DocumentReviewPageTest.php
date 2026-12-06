@@ -378,3 +378,21 @@ test('the quote shows in the printed report, on the page and to the student', fu
     $versions = collect(test()->postJson('/graphql', ['query' => '{ deliverables { code versions { comments { quote page body } } } }'])->json('data.deliverables'))->firstWhere('code', 'D4')['versions'];
     expect($versions[0]['comments'][0])->toMatchArray(['quote' => 'The system shall record every violation.', 'page' => 5, 'body' => 'Say who records it']);
 });
+
+test('the comment panel offers All, Open, Mine and Resolved with counts', function () {
+    $version = uploadFor($this->member);
+    $this->actingAs($this->adviser)->post(route('reviews.comment', $version), ['body' => 'First note.', 'page' => 1]);
+    $this->actingAs($this->coordinator)->post(route('reviews.comment', $version), ['body' => 'Second note.', 'page' => 2]);
+    $this->actingAs($this->adviser)->post(route('reviews.resolve', Comment::where('body', 'First note.')->sole()));
+
+    $page = $this->actingAs($this->adviser)->get(route('reviews.show', $version))->assertOk();
+    $page->assertSee('Filter comments')->assertSee('Mine')->assertSee('Resolved')
+        ->assertSee('{\u0022all\u0022:2,\u0022open\u0022:1,\u0022mine\u0022:1,\u0022resolved\u0022:1}', false);
+});
+
+test('the filter is not shown when there is a single comment', function () {
+    $version = uploadFor($this->member);
+    $this->actingAs($this->adviser)->post(route('reviews.comment', $version), ['body' => 'Only note.', 'page' => 1]);
+
+    $this->actingAs($this->adviser)->get(route('reviews.show', $version))->assertOk()->assertDontSee('Filter comments');
+});
