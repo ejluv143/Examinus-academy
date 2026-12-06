@@ -332,3 +332,49 @@ test('the comment box posts on Enter and the workspace links to the printed repo
     $this->actingAs($this->adviser)->get(route('reviews.show', $version))->assertOk()
         ->assertSee('Press Enter to post', false)->assertSee('requestSubmit', false)->assertSee(route('reviews.print', $version), false);
 });
+
+// ---- Comments on a selection inside the document ----
+
+function selectionJson(array $over = []): string
+{
+    return json_encode(array_merge(['page' => 5, 'quote' => 'The system shall record every violation.', 'rects' => [[0.1, 0.2, 0.5, 0.02], [0.1, 0.22, 0.3, 0.02]]], $over));
+}
+
+test('a comment on a selection keeps the quote and the boxes, and belongs to the selection\'s page', function () {
+    $version = uploadFor($this->member);
+
+    $this->actingAs($this->adviser)->post(route('reviews.comment', $version), ['body' => 'Say who records it', 'page' => 99, 'anchor' => selectionJson()])
+        ->assertSessionHasNoErrors();
+
+    $comment = Comment::latest('id')->first();
+    expect($comment->page)->toBe(5)
+        ->and($comment->anchor['quote'])->toBe('The system shall record every violation.')
+        ->and($comment->anchor['rects'])->toHaveCount(2);
+});
+
+test('a selection that is not valid is refused and nothing is posted', function (string $bad) {
+    $version = uploadFor($this->member);
+
+    $this->actingAs($this->adviser)->post(route('reviews.comment', $version), ['body' => 'x marks it', 'anchor' => $bad])
+        ->assertSessionHasErrors('review');
+
+    expect(Comment::count())->toBe(0);
+})->with([
+    'a box outside the page' => fn () => selectionJson(['rects' => [[0.9, 0.2, 0.5, 0.02]]]),
+    'no boxes' => fn () => selectionJson(['rects' => []]),
+    'an empty quote' => fn () => selectionJson(['quote' => '   ']),
+    'no page' => fn () => selectionJson(['page' => null]),
+    'a box that is not numbers' => fn () => selectionJson(['rects' => [['a', 'b', 'c', 'd']]]),
+]);
+
+test('the quote shows in the printed report, on the page and to the student', function () {
+    $version = uploadFor($this->member);
+    $this->actingAs($this->adviser)->post(route('reviews.comment', $version), ['body' => 'Say who records it', 'anchor' => selectionJson()]);
+
+    $this->actingAs($this->adviser)->get(route('reviews.print', $version))->assertSee('The system shall record every violation.');
+    $this->actingAs($this->adviser)->get(route('reviews.show', $version))->assertSee('The system shall record every violation.')->assertSee('data-comments', false);
+
+    $this->actingAs($this->member);
+    $versions = collect(test()->postJson('/graphql', ['query' => '{ deliverables { code versions { comments { quote page body } } } }'])->json('data.deliverables'))->firstWhere('code', 'D4')['versions'];
+    expect($versions[0]['comments'][0])->toMatchArray(['quote' => 'The system shall record every violation.', 'page' => 5, 'body' => 'Say who records it']);
+});

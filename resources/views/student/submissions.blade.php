@@ -57,6 +57,7 @@
                                 <template x-for="c in d.versions[0].comments" :key="c.id">
                                     <li class="rounded-lg bg-surface-container-low p-space-sm">
                                         <div class="font-label-sm text-label-sm text-secondary"><span class="font-semibold text-on-surface" x-text="c.author"></span> <span x-show="c.page" x-text="'· page ' + c.page"></span> <span x-show="c.resolved" class="rounded-full bg-emerald-100 px-1.5 text-emerald-800">Resolved</span></div>
+                                        <p x-show="c.quote" class="mt-1 rounded border-l-4 border-yellow-400 bg-yellow-50 px-space-sm py-1 font-body-sm text-body-sm italic text-on-surface" x-text="'“' + c.quote + '”'"></p>
                                         <p class="mt-1 whitespace-pre-line font-body-md text-body-md text-on-surface" x-text="c.body"></p>
                                         <ul x-show="c.replies.length" class="mt-space-xs space-y-space-xs border-l-2 border-outline-variant/60 pl-space-sm">
                                             <template x-for="r in c.replies" :key="r.id"><li><div class="font-label-sm text-label-sm text-secondary"><span class="font-semibold text-on-surface" x-text="r.mine ? 'You' : r.author"></span></div><p class="whitespace-pre-line font-body-md text-body-md text-on-surface" x-text="r.body"></p></li></template>
@@ -79,7 +80,7 @@
     </div>
 
     <script>
-        const UPLOAD_FIELDS = 'id number originalName humanSize note isWritten uploadedBy canDelete createdAt downloadUrl comments { id author role mine page body resolved createdAt replies { id author role mine body createdAt } }';
+        const UPLOAD_FIELDS = 'id number originalName humanSize note isWritten uploadedBy canDelete createdAt downloadUrl comments { id author role mine page quote body resolved createdAt replies { id author role mine body createdAt } }';
 
         function submissionsApp(maxMb) {
             return {

@@ -1,9 +1,38 @@
     <div class="mx-auto w-full {{ $embed ? 'px-space-sm py-space-sm' : 'px-space-lg py-space-lg' }}" :class="outer ? 'flex h-screen max-w-none flex-col overflow-hidden' : 'max-w-7xl'"
         @message.window="if ($event.origin === location.origin && $event.data && typeof $event.data.panelFull === 'boolean') outer = $event.data.panelFull"
+        @pdf-started.window="started = true"
+        @pdf-ready.window="reader = 'ready'; total = $event.detail.pages"
+        @pdf-failed.window="reader = 'failed'"
+        @pdf-page.window="page = viewPage = $event.detail.page"
+        @pdf-zoom.window="zoom = $event.detail.percent"
+        @pdf-selection.window="anchor = $event.detail; page = viewPage = anchor.page; cmd('pending', { anchor }); showComments = true; $nextTick(() => document.getElementById('body')?.focus())"
+        @pdf-comment-click.window="openThread($event.detail.id)"
+        @pdf-find.window="findCount = $event.detail"
+        @pdf-open-search.window="openSearch()"
+        @pdf-chapters.window="chapters = $event.detail.items; chapterSource = $event.detail.source"
+        @pdf-progress.window="loadedPct = $event.detail.total ? Math.round($event.detail.loaded / $event.detail.total * 100) : 0"
+        x-init="// The reader module may start before this page listens, so read its state from the element too.
+            const t0 = Date.now(), watch = setInterval(() => {
+                const h = document.querySelector('[data-pdf-reader]'), st = h?.dataset.state
+                if (reader !== 'loading') return clearInterval(watch)
+                if (st === 'ready') { reader = 'ready'; total = +h.dataset.pages }
+                else if (st === 'failed' || (! st && Date.now() - t0 > 10000)) reader = 'failed'
+            }, 400)"
         x-data="{ full: false, outer: false, showComments: true, page: {{ $page }}, viewPage: {{ $page }}, jump: 0, base: @js($version->isPdf() ? route('reviews.file', $version) : null),
-            // The PDF viewer ignores a changed #page on a loaded frame, so every jump also changes the query to reload it.
+            // The reader (PDF.js) shows the file; if it cannot start, the browser's own viewer in a frame takes over.
+            reader: 'loading', started: false, total: 0, zoom: 0, loadedPct: 0, chapters: [], chapterSource: '', chaptersOpen: false, anchor: null, searching: false, query: '', lastQuery: '', findCount: { current: 0, total: 0, pending: false },
+            // The chapter the reader is in: the last one that starts on or before the current page.
+            get chapterNow() { let c = null; for (const i of this.chapters) { if (i.page <= this.page) c = i; } return c },
+            // That frame ignores a changed #page on a loaded frame, so every jump also changes the query to reload it.
             get src() { return this.base ? this.base + '?j=' + this.jump + '#page=' + this.viewPage + '&view=FitH&navpanes=0' : null },
-            goTo(n) { this.page = n; this.viewPage = n; this.jump++ } }"
+            cmd(name, extra = {}) { window.dispatchEvent(new CustomEvent('pdf-cmd', { detail: { cmd: name, ...extra } })) },
+            chapterFor(n) { let c = null; for (const i of this.chapters) { if (i.level === 0 && i.page <= n) c = i } return c ? c.title : '' },
+            openSearch() { this.searching = true; this.$nextTick(() => { const i = this.$refs.search; i?.focus(); i?.select() }) },
+            find(back = false) { const q = this.query.trim(); if (! q) return this.closeSearch(); this.cmd('find', { query: q, back, again: q === this.lastQuery }); this.lastQuery = q },
+            closeSearch() { this.searching = false; this.query = ''; this.lastQuery = ''; this.findCount = { current: 0, total: 0, pending: false }; this.cmd('findClear') },
+            clearAnchor() { this.anchor = null; this.cmd('pending', { anchor: null }) },
+            openThread(id) { this.showComments = true; this.$nextTick(() => { const el = document.getElementById('comment-' + id); el?.scrollIntoView({ block: 'center', behavior: 'smooth' }); el?.animate([{ boxShadow: '0 0 0 4px #2563eb' }, { boxShadow: '0 0 0 4px transparent' }], { duration: 1400 }) }) },
+            goTo(n) { n = Math.max(1, parseInt(n, 10) || 1); this.page = n; this.viewPage = n; if (this.reader === 'failed') this.jump++; else this.cmd('page', { page: n }) } }"
         @keydown.escape.window="full = false">
 
         @unless ($embed)
@@ -83,7 +112,45 @@
                         <p class="font-body-sm text-body-sm text-secondary">Ask the team to upload {{ $version->original_name }} again.</p>
                     </div>
                 @elseif ($version->isPdf())
-                    <iframe :src="src" title="{{ $version->original_name }}" :class="full || outer ? 'h-full' : 'h-[75vh]'" class="w-full rounded-xl bg-surface-container-low ring-1 ring-outline-variant/40"></iframe>
+                    @vite('resources/js/pdf-reader.js')
+                    <div x-show="reader !== 'failed'" :class="full || outer ? 'h-full' : 'h-[75vh]'" class="flex flex-col overflow-hidden rounded-xl bg-surface-container-low ring-1 ring-outline-variant/40">
+                        <div class="flex shrink-0 items-center gap-space-sm bg-inverse-surface px-space-sm py-space-xs text-inverse-on-surface">
+                            <label class="flex items-center gap-1.5 font-label-md text-label-md">Page
+                                <input type="number" min="1" :max="total || null" :value="page" @change="goTo($event.target.value)" aria-label="Go to page" class="w-16 rounded-md border-0 bg-surface-container-lowest px-2 py-0.5 text-center font-data-tabular text-data-tabular text-on-surface focus:outline-none focus:ring-2 focus:ring-primary">
+                                <span x-show="total" x-text="'of ' + total"></span>
+                            </label>
+                            <button type="button" x-show="chapters.length" x-cloak @click="chaptersOpen = ! chaptersOpen" :aria-expanded="chaptersOpen" class="flex min-w-0 items-center gap-1 rounded-md px-2 py-1 font-label-md text-label-md hover:bg-white/15"><span class="material-symbols-outlined text-[18px]">list</span><span class="max-w-[14rem] truncate" x-text="chapterNow ? chapterNow.title : 'Chapters'"></span></button>
+                            <span class="flex-1"></span>
+                            <button type="button" @click="searching ? closeSearch() : openSearch()" :aria-expanded="searching" aria-label="Search the document" class="flex h-7 w-7 items-center justify-center rounded-md hover:bg-white/15"><span class="material-symbols-outlined text-[18px]">search</span></button>
+                            <button type="button" @click="cmd('zoomOut')" aria-label="Zoom out" class="flex h-7 w-7 items-center justify-center rounded-md hover:bg-white/15"><span class="material-symbols-outlined text-[18px]">remove</span></button>
+                            <span class="w-12 text-center font-data-tabular text-data-tabular" x-text="zoom ? zoom + '%' : ''"></span>
+                            <button type="button" @click="cmd('zoomIn')" aria-label="Zoom in" class="flex h-7 w-7 items-center justify-center rounded-md hover:bg-white/15"><span class="material-symbols-outlined text-[18px]">add</span></button>
+                            <button type="button" @click="cmd('fit')" class="rounded-md px-2 py-1 font-label-md text-label-md hover:bg-white/15">Fit width</button>
+                        </div>
+                        <div x-show="searching" x-cloak class="flex shrink-0 items-center gap-space-xs bg-surface-container-high px-space-sm py-space-xs">
+                            <input x-ref="search" type="search" x-model="query" @keydown.enter.prevent="find($event.shiftKey)" @keydown.escape.stop="closeSearch()" placeholder="Search the document" aria-label="Search the document" class="min-w-0 flex-1 rounded-md border-0 bg-surface-container-lowest px-space-sm py-1 font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary">
+                            <span class="w-24 shrink-0 text-center font-data-tabular text-data-tabular text-secondary" x-text="findCount.pending ? 'Searching…' : (lastQuery ? (findCount.total ? findCount.current + ' of ' + findCount.total : 'No matches') : '')"></span>
+                            <button type="button" @click="find(true)" :disabled="! findCount.total" aria-label="Previous match" class="flex h-7 w-7 items-center justify-center rounded-md hover:bg-surface-container disabled:opacity-40"><span class="material-symbols-outlined text-[18px]">keyboard_arrow_up</span></button>
+                            <button type="button" @click="find(false)" aria-label="Next match" class="flex h-7 w-7 items-center justify-center rounded-md hover:bg-surface-container"><span class="material-symbols-outlined text-[18px]">keyboard_arrow_down</span></button>
+                            <button type="button" @click="closeSearch()" aria-label="Close search" class="flex h-7 w-7 items-center justify-center rounded-md hover:bg-surface-container"><span class="material-symbols-outlined text-[18px]">close</span></button>
+                        </div>
+                        <div class="relative min-h-0 flex-1">
+                            <div data-pdf-reader data-url="{{ route('reviews.file', $version) }}" data-page="{{ $page }}" data-comments="{{ json_encode($threads->filter(fn ($t) => $t->anchor && $t->page)->map(fn ($t) => ['id' => $t->id, 'page' => $t->page, 'resolved' => $t->isResolved(), 'anchor' => $t->anchor])->values()) }}" class="absolute inset-0 overflow-auto bg-surface-container-high" tabindex="0" aria-label="{{ $version->original_name }}"><div class="pdfViewer"></div></div>
+                            <div x-show="chaptersOpen" x-cloak @click.outside="chaptersOpen = false" @keydown.escape.stop="chaptersOpen = false" class="absolute left-2 top-2 z-10 max-h-[80%] w-80 max-w-[calc(100%-1rem)] overflow-y-auto rounded-xl bg-surface-container-lowest p-space-xs shadow-lg ring-1 ring-outline-variant/50">
+                                <div class="px-space-sm py-space-xs font-label-sm text-label-sm uppercase tracking-[0.12em] text-outline" x-text="chapterSource === 'bookmarks' ? 'Chapters' : 'Chapters (found from the headings)'"></div>
+                                <template x-for="c in chapters" :key="c.page + c.title">
+                                    <button type="button" @click="goTo(c.page); chaptersOpen = false" :class="[c.level ? 'pl-space-lg font-body-sm text-body-sm' : 'font-label-md text-label-md font-semibold', chapterNow === c ? 'bg-primary-fixed text-on-primary-fixed' : 'text-on-surface hover:bg-surface-container-low']" class="flex w-full items-baseline justify-between gap-space-sm rounded-lg px-space-sm py-space-xs text-left"><span class="truncate" x-text="c.title"></span><span class="shrink-0 font-data-tabular text-data-tabular text-secondary" x-text="'p. ' + c.page"></span></button>
+                                </template>
+                            </div>
+                            <div x-show="reader === 'loading'" class="absolute inset-0 flex flex-col items-center justify-center gap-space-xs bg-surface-container-low font-body-md text-body-md text-secondary">
+                                <span class="material-symbols-outlined animate-pulse text-[32px]">description</span>
+                                <span>Opening the document<span x-show="loadedPct" x-text="' · ' + loadedPct + '%'"></span></span>
+                            </div>
+                        </div>
+                    </div>
+                    <template x-if="reader === 'failed'">
+                        <iframe :src="src" title="{{ $version->original_name }}" :class="full || outer ? 'h-full' : 'h-[75vh]'" class="w-full rounded-xl bg-surface-container-low ring-1 ring-outline-variant/40"></iframe>
+                    </template>
                 @else
                     <div class="flex h-64 flex-col items-center justify-center gap-space-xs rounded-xl bg-surface-container-low text-center">
                         <span class="material-symbols-outlined text-[40px] text-outline">draft</span>
@@ -166,8 +233,14 @@
                 <form method="POST" action="{{ route('reviews.comment', $version) }}" class="space-y-space-xs rounded-xl bg-surface-container-low p-space-md">
                     @csrf @if ($embed)<input type="hidden" name="embed" value="1">@endif
                     <label for="body" class="font-label-md text-[13px] font-medium text-on-surface">New comment</label>
+                    <input type="hidden" name="anchor" :value="anchor ? JSON.stringify(anchor) : ''">
+                    <div x-show="anchor" x-cloak class="flex items-start gap-space-xs rounded-lg bg-primary-fixed px-space-sm py-space-xs text-on-primary-fixed">
+                        <span class="material-symbols-outlined mt-0.5 text-[16px]">format_quote</span>
+                        <p class="min-w-0 flex-1 font-body-sm text-body-sm"><span class="font-semibold" x-text="anchor ? 'Page ' + anchor.page + ': ' : ''"></span><span class="italic" x-text="anchor ? anchor.quote.slice(0, 160) + (anchor.quote.length > 160 ? '…' : '') : ''"></span></p>
+                        <button type="button" @click="clearAnchor()" aria-label="Comment on the page instead" class="shrink-0 rounded-md px-1 font-label-md text-label-md font-semibold hover:underline">Clear</button>
+                    </div>
                     <textarea id="body" name="body" rows="3" required maxlength="3000" placeholder="What should the team change?" @keydown.enter="if (! $event.shiftKey && ! $event.isComposing) { $event.preventDefault(); $el.form.requestSubmit() }" class="w-full rounded-lg border-0 bg-surface-container-lowest px-space-sm py-space-sm font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary">{{ old('body') }}</textarea>
-                    <p class="font-body-sm text-body-sm text-outline">Press Enter to post · Shift+Enter for a new line</p>
+                    <p class="font-body-sm text-body-sm text-outline"><span x-show="reader === 'ready'">Select text in the document to comment on it. </span>Press Enter to post · Shift+Enter for a new line</p>
                     <div class="flex items-center justify-between gap-space-sm">
                         @if ($version->isPdf())
                             <label class="flex items-center gap-1.5 font-label-md text-[13px] font-medium text-secondary">Page <input type="number" name="page" min="1" max="9999" x-model="page" class="w-16 rounded-lg border-0 bg-surface-container-lowest px-2 py-1 font-data-tabular text-data-tabular text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"></label>
@@ -179,15 +252,21 @@
                 </form>
 
                 @forelse ($threads as $t)
-                    <article x-data="{ reply: false }" @class(['rounded-xl p-space-md ring-1', 'bg-surface-container-lowest ring-outline-variant/50' => ! $t->isResolved(), 'bg-surface-container-low/50 ring-transparent' => $t->isResolved()])>
+                    <article id="comment-{{ $t->id }}" x-data="{ reply: false }" @class(['rounded-xl p-space-md ring-1', 'bg-surface-container-lowest ring-outline-variant/50' => ! $t->isResolved(), 'bg-surface-container-low/50 ring-transparent' => $t->isResolved()])>
                         <div class="flex items-center justify-between gap-space-sm">
                             @if ($t->page && $version->isPdf())
-                                <button type="button" @click="goTo({{ $t->page }})" class="rounded-full bg-primary-fixed px-2.5 py-0.5 font-label-sm text-label-sm font-semibold text-on-primary-fixed hover:bg-primary-fixed-dim">Page {{ $t->page }}</button>
+                                <span class="flex min-w-0 items-center gap-space-xs">
+                                    <button type="button" @click="goTo({{ $t->page }})" class="shrink-0 rounded-full bg-primary-fixed px-2.5 py-0.5 font-label-sm text-label-sm font-semibold text-on-primary-fixed hover:bg-primary-fixed-dim">Page {{ $t->page }}</button>
+                                    <span x-show="chapterFor({{ $t->page }})" x-cloak x-text="chapterFor({{ $t->page }})" class="truncate font-label-sm text-label-sm text-secondary"></span>
+                                </span>
                             @else
                                 <span class="rounded-full bg-surface-container px-2.5 py-0.5 font-label-sm text-label-sm text-secondary">General</span>
                             @endif
                             <form method="POST" action="{{ route('reviews.resolve', $t) }}">@csrf @if ($embed)<input type="hidden" name="embed" value="1">@endif<button class="font-label-md text-label-md font-medium {{ $t->isResolved() ? 'text-secondary' : 'text-primary' }} hover:underline">{{ $t->isResolved() ? 'Reopen' : 'Resolve' }}</button></form>
                         </div>
+                        @if ($t->anchor)
+                            <button type="button" @click="goTo({{ $t->page }}); cmd('reveal', { id: {{ $t->id }} })" class="mt-space-xs block w-full rounded-lg border-l-4 border-yellow-400 bg-yellow-50 px-space-sm py-space-xs text-left font-body-sm text-body-sm italic text-on-surface hover:bg-yellow-100">“{{ \Illuminate\Support\Str::limit($t->anchor['quote'], 220) }}”</button>
+                        @endif
                         @foreach ([$t, ...$t->replies] as $c)
                             <div @class(['mt-space-sm', 'border-t border-outline-variant/40 pt-space-sm' => ! $loop->first])>
                                 <div class="flex items-baseline justify-between gap-space-sm"><span class="font-label-md text-label-md font-semibold text-on-surface">{{ $c->author->name }}</span><span class="font-body-sm text-body-sm text-outline">{{ $c->created_at->diffForHumans() }}</span></div>

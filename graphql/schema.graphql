@@ -227,6 +227,8 @@ type ReviewComment {
     mine: Boolean!
     "The PDF page it points to, when it points to one."
     page: Int
+    "The text the reviewer selected in the document, when the comment points at a spot."
+    quote: String
     body: String!
     resolved: Boolean!
     createdAt: DateTime!

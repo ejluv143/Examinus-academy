@@ -22,6 +22,7 @@
         .tag { display: inline-block; margin-right: 8px; padding: 0 8px; border: 1px solid #111; border-radius: 10px; font-size: 12px; font-weight: bold; }
         .done { color: #1a6b3a; font-size: 12px; }
         .body { margin: 4px 0 0; white-space: pre-line; }
+        .quote { margin: 6px 0 0; padding: 2px 8px; border-left: 4px solid #d4a017; background: #fffbe6; font-style: italic; }
         .empty { margin-top: 24px; color: #444; }
         .sign { margin-top: 48px; display: flex; gap: 40px; page-break-inside: avoid; }
         .sign div { flex: 1; padding-top: 4px; border-top: 1px solid #111; font-size: 12px; color: #444; }
@@ -48,6 +49,7 @@
                 <span class="tag">{{ $c->page && $version->isPdf() ? 'PDF page '.$c->page : 'General' }}</span>
                 @if ($c->isResolved())<span class="done">Resolved</span>@endif
                 <span class="meta">{{ $c->created_at->format('M j, Y') }}</span>
+                @if ($c->anchor)<p class="quote">“{{ $c->anchor['quote'] }}”</p>@endif
                 <p class="body">{{ $c->body }}</p>
             </div>
         @endforeach
