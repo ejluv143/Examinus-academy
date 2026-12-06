@@ -79,7 +79,8 @@ class EvaluationController extends Controller
         $mine = $this->grading->partsFor($defense, $user);
         $peerPart = collect($profile['parts'])->firstWhere('key', 'peer');
 
-        return view('evaluations.show', [
+        // ?embed=1 is the sheet without the app's menus, shown inside the team page's score sheet panel.
+        return view($request->boolean('embed') ? 'evaluations.embed' : 'evaluations.show', [
             'defense' => $defense,
             'team' => $defense->team,
             'profile' => $profile,

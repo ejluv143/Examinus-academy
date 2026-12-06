@@ -43,7 +43,7 @@
         @else
             {{-- A panel member reads the team's work right here: each button opens it below, on this page. --}}
             <div x-data="{ tab: null }" class="mt-space-xl">
-                <nav class="grid grid-cols-1 gap-space-md md:grid-cols-3" aria-label="The team's work for the defense">
+                <nav class="grid grid-cols-1 gap-space-md {{ $panel['score'] ? 'md:grid-cols-2 xl:grid-cols-4' : 'md:grid-cols-3' }}" aria-label="The team's work for the defense">
                     @foreach ($panel['tabs'] as $t)
                         <button type="button" @if ($t['ready']) @click="tab = (tab === '{{ $t['key'] }}' ? null : '{{ $t['key'] }}')" :aria-expanded="tab === '{{ $t['key'] }}'" aria-controls="panel-{{ $t['key'] }}" @else disabled aria-disabled="true" @endif
                             class="group flex w-full items-center gap-space-md rounded-xl p-space-md text-left ring-1 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-primary {{ $t['ready'] ? 'bg-surface-container-lowest ring-outline-variant/40 hover:bg-surface-container-low hover:ring-primary/50' : 'cursor-not-allowed bg-surface-container-low opacity-70 ring-outline-variant/30' }}"
@@ -53,7 +53,22 @@
                             @if ($t['ready'])<span class="material-symbols-outlined ml-auto text-[22px] text-outline transition" :class="tab === '{{ $t['key'] }}' ? 'rotate-180 text-primary' : ''">expand_more</span>@endif
                         </button>
                     @endforeach
+                    @if ($panel['score'])
+                        <button type="button" @click="tab = (tab === 'score' ? null : 'score')" :aria-expanded="tab === 'score'" aria-controls="panel-score"
+                            class="group flex w-full items-center gap-space-md rounded-xl bg-surface-container-lowest p-space-md text-left ring-1 ring-outline-variant/40 transition hover:bg-surface-container-low hover:ring-primary/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary" :class="tab === 'score' ? '!bg-surface-container-low !ring-2 !ring-primary' : ''">
+                            <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary-container text-on-primary"><span class="material-symbols-outlined text-[26px]">grading</span></span>
+                            <span class="min-w-0"><span class="block font-label-md text-label-md font-semibold text-on-surface">Score sheet</span><span class="block truncate font-body-sm text-body-sm text-secondary">{{ $panel['score']['stat'] }}</span></span>
+                            <span class="material-symbols-outlined ml-auto text-[22px] text-outline transition" :class="tab === 'score' ? 'rotate-180 text-primary' : ''">expand_more</span>
+                        </button>
+                    @endif
                 </nav>
+
+                {{-- The score sheet: the same form as the Score Sheets page, opened here and loaded only when it is opened. --}}
+                @if ($panel['score'])
+                    <section id="panel-score" x-show="tab === 'score'" x-cloak x-data="{ loaded: false }" x-effect="if (tab === 'score') loaded = true" class="mt-space-md overflow-hidden rounded-xl bg-surface-container-lowest ring-1 ring-outline-variant/40" aria-label="Score sheet">
+                        <template x-if="loaded"><iframe src="{{ $panel['score']['url'] }}?embed=1" title="Score sheet" class="h-[85vh] w-full bg-surface-container-lowest"></iframe></template>
+                    </section>
+                @endif
 
                 {{-- The submitted document with its comments: the same workspace as Document Reviews, opened here, loaded only when it is opened. --}}
                 @if ($panel['version'])

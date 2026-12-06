@@ -85,7 +85,7 @@ test('a panelist saves scores and can change them until the verdict', function (
     $this->actingAs($panel['m1'])->post(route('evaluations.save', $this->final), ['scores' => ['output' => 55]]);
     expect(EvaluationScore::where('scorer_id', $panel['m1']->id)->where('part', 'output')->sole()->score)->toBe(55.0)->and(EvaluationScore::count())->toBe(7);
     expect(Event::where('type', 'evaluation.scored')->count())->toBe(2);
-    $this->actingAs($panel['m1'])->get(route('evaluations.show', $this->final))->assertSee('Your scores')->assertSee('value="55"', false);
+    $this->actingAs($panel['m1'])->get(route('evaluations.show', $this->final))->assertSee('TOTAL SCORE', false)->assertSee('Save my scores');
 });
 
 test('scores must be within the maximum of their part', function () {
@@ -283,4 +283,44 @@ test('the adviser enters both the adviser and the peer part of a proposal', func
     $proposal = Defense::create(['team_id' => $this->team->id, 'kind' => 'proposal', 'scheduled_at' => now()->addDays(2), 'venue' => 'Hall C']);
 
     expect($this->service->partsFor($proposal, $this->adviser))->toBe(['adviser', 'peer'])->and($this->service->partsFor($proposal, $this->coordinator))->toBe([]);
+});
+
+test('the final defense is scored per criterion with the official form\'s points and they add up to the part', function () {
+    $panel = panelFor($this->final, $this->coordinator);
+    $ids = $this->team->activeMembers()->pluck('id');
+
+    foreach (array_values($panel) as $user) {
+        $scores = ['output' => ['objectives' => 25, 'modules' => 20, 'debugging' => 10]];
+        foreach ($ids as $id) {
+            $scores['oral']['comprehension'][$id] = 8;
+            $scores['oral']['contribution'][$id] = 4;
+            $scores['oral']['delivery'][$id] = 4;
+            $scores['skills']['demonstrated'][$id] = 18;
+        }
+        $this->service->save($this->final, $user, $scores);
+    }
+
+    $row = $this->service->summary($this->final->fresh())['students'][0];
+    expect($row['values']['output'])->toBe(55.0)->and($row['values']['oral'])->toBe(16.0)->and($row['values']['skills'])->toBe(18.0)
+        ->and($row['total'])->toBe(89.0);
+
+    foreach (config('grading.kinds.final.parts') as $part) {
+        expect(collect($part['items'])->sum('max'))->toBe($part['max']);
+    }
+});
+
+test('an item cannot be scored above its own points, and an unfinished set of items has no value yet', function () {
+    $panel = panelFor($this->final, $this->coordinator);
+
+    expect(fn () => $this->service->save($this->final, $panel['chair'], ['output' => ['debugging' => 11]]))->toThrow(RuleViolation::class);
+
+    $this->service->save($this->final, $panel['chair'], ['output' => ['objectives' => 25]]);
+    expect($this->service->summary($this->final->fresh())['students'][0]['values']['output'])->toBeNull();
+});
+
+test('the score sheet shows the form\'s criteria with their points', function () {
+    $panel = panelFor($this->final, $this->coordinator);
+
+    $this->actingAs($panel['chair'])->get(route('evaluations.show', $this->final))->assertOk()
+        ->assertSee('Group debugging', false)->assertSee('Comprehensiveness of the answer', false)->assertSee('Skills demonstrated', false)->assertSee('TOTAL SCORE', false);
 });

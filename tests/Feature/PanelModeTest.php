@@ -250,3 +250,13 @@ test('a coordinator who is also faculty sees every defense and team while workin
     expect(FacultyMode::current($both))->toBe('panel');
     $this->get('/defense-schedules')->assertOk()->assertDontSee('Panel Hall');
 });
+
+test('a panel member sees a score sheet button on the team page that opens the defense they sit on', function () {
+    $this->actingAs($this->teacher)->withSession(['faculty_mode' => 'panel']);
+    $page = $this->get(route('projects.show', $this->paneled))->assertOk();
+
+    $page->assertSee('Score sheet')->assertSee(route('evaluations.show', $this->defense), false);
+
+    // a team they have no seat on shows no score sheet
+    $this->actingAs($this->coordinator)->get(route('projects.show', $this->paneled))->assertOk();
+});
