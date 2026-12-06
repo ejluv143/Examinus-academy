@@ -10,6 +10,7 @@
         ['label' => 'Progress Journal', 'icon' => 'edit_note', 'route' => 'student.journal.index', 'match' => 'student.journal.*'],
         ['label' => 'Peer Evaluation', 'icon' => 'reviews', 'route' => 'student.peer-evaluation.index', 'match' => 'student.peer-evaluation.*'],
         ['label' => 'Diagrams', 'icon' => 'account_tree', 'route' => 'student.diagrams.index', 'match' => 'student.diagrams.*'],
+        ['label' => 'Announcements', 'icon' => 'campaign', 'route' => 'notices.index', 'match' => 'notices.*'],
         ['label' => 'Settings', 'icon' => 'settings', 'route' => 'settings', 'match' => 'settings'],
     ];
 @endphp

@@ -1,4 +1,7 @@
 @php
+    $notices = \App\Models\Announcement::query()->live()->for(auth()->user())->latest()->limit(20)->get(['title']);
+    $noticeCount = $notices->count();
+    $noticeLatest = $notices->first()?->title;
     $unreadNow = request()->routeIs('chat.index') ? 0 : app(\App\Services\ChatService::class)->unreadTotal(auth()->user());
     $onChatPage = request()->routeIs('chat.index');
 @endphp
@@ -27,6 +30,10 @@
                 <a href="{{ route('chat.index') }}" class="font-label-md text-label-md font-semibold text-primary hover:underline">New message</a>
             </div>
 
+            <a href="{{ route('notices.index') }}" class="flex items-center gap-space-sm border-b border-outline-variant/40 px-space-md py-space-sm transition-colors hover:bg-surface-container-low">
+                    <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-container text-on-primary"><span class="material-symbols-outlined text-[20px]" aria-hidden="true">campaign</span></span>
+                    <span class="min-w-0 flex-1"><span class="block font-body-md text-body-md font-semibold text-on-surface">Announcements</span><span class="block truncate font-body-sm text-body-sm text-secondary">{{ $noticeCount ? $noticeCount.' current · '.$noticeLatest : 'Nothing new from the coordinator' }}</span></span>
+                </a>
             <ul class="max-h-[26rem] divide-y divide-outline-variant/40 overflow-y-auto">
                 <template x-for="c in chats" :key="c.id">
                     <li>

@@ -21,6 +21,7 @@ enum Permission: string
     case CriteriaManage = 'criteria.manage';
     case ApprovalsManage = 'approvals.manage';
     case ReportsView = 'reports.view';
+    case AnnouncementsManage = 'announcements.manage';
 
     public function label(): string
     {
@@ -36,6 +37,7 @@ enum Permission: string
             self::CriteriaManage => 'Edit evaluation criteria',
             self::ApprovalsManage => 'Manage approval sheets',
             self::ReportsView => 'Reports',
+            self::AnnouncementsManage => 'Announcements',
         };
     }
 
@@ -53,6 +55,7 @@ enum Permission: string
             self::CriteriaManage => 'Add, change, reorder and remove rubric criteria.',
             self::ApprovalsManage => 'Record signatures and complete approval sheets.',
             self::ReportsView => 'Open and export reports.',
+            self::AnnouncementsManage => 'Post, edit and delete announcements for students and faculty.',
         };
     }
 

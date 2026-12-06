@@ -44,6 +44,7 @@
                         {{ $header }}
                     </div>
                 @endif
+                @if (request()->routeIs('dashboard', 'student.dashboard'))<x-announcements />@endif
                 {{ $slot }}
             </main>
         </div>
