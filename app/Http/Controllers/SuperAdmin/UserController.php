@@ -74,21 +74,29 @@ class UserController extends Controller
 
     public function update(Request $request, User $user): RedirectResponse
     {
-        $data = $request->validate(['role' => ['required', Rule::enum(UserRole::class)]]);
+        $data = $request->validate(['role' => ['required', Rule::enum(UserRole::class)], 'extra_roles' => ['nullable', 'array'], 'extra_roles.*' => ['string', Rule::in(['faculty', 'panel'])]]);
         $role = UserRole::from($data['role']);
+        // Only a coordinator account can also work as an adviser and sit on panels; any other role starts clean.
+        $extras = $role === UserRole::Coordinator ? array_values(array_unique($data['extra_roles'] ?? [])) : [];
 
         if ($user->is($request->user())) {
             return back()->withErrors(['role' => 'You cannot change your own role. Ask another super admin.']);
         }
 
-        if ($role !== $user->role) {
+        $beforeExtras = $user->extraRoles();
+        if ($role !== $user->role || $extras !== $beforeExtras) {
             $before = $user->role;
             $user->role = $role;
+            $user->extra_roles = $extras === [] ? null : $extras;
             $user->save();
-            Event::record('user.role_changed', $user, $request->user(), ['role' => $before->value], ['role' => $role->value]);
+            // The extra roles are logged only when there are any to log, so the usual role change keeps its shape.
+            $withExtras = fn (UserRole $r, array $e) => ['role' => $r->value] + ($e === [] && $beforeExtras === [] ? [] : ['extra_roles' => $e]);
+            Event::record('user.role_changed', $user, $request->user(), $withExtras($before, $beforeExtras), $withExtras($role, $extras));
         }
 
-        return back()->with('status', $user->name.' is now '.$role->label().'.');
+        $also = $extras === [] ? '' : ' (also '.collect($extras)->map(fn ($e) => $e === 'faculty' ? 'adviser' : $e)->implode(' and ').')';
+
+        return back()->with('status', $user->name.' is now '.$role->label().$also.'.');
     }
 
     public function toggle(Request $request, User $user): RedirectResponse

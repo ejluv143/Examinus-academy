@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Enums\ProjectCategory;
 use App\Enums\ProjectStatus;
 use App\Enums\TeamRole;
-use App\Enums\UserRole;
 use App\Exceptions\RuleViolation;
 use App\Models\Event;
 use App\Models\Project;
@@ -146,7 +145,7 @@ class ProjectService
     {
         $current = $project->adviser();
 
-        if ($adviser && $adviser->role !== UserRole::Faculty) {
+        if ($adviser && ! $adviser->canAdvise()) {
             throw new RuleViolation('The adviser must be a faculty member.');
         }
 

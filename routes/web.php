@@ -125,6 +125,7 @@ Route::get('defense-schedules', DefenseScheduleController::class)
 
 Route::middleware(['auth', 'verified', 'permission:evaluations.view'])->prefix('evaluations')->name('evaluations.')->group(function () {
     Route::get('/', [EvaluationController::class, 'index'])->name('index');
+    Route::get('{defense}/form', [EvaluationController::class, 'form'])->name('form');
     Route::get('{defense}', [EvaluationController::class, 'show'])->name('show');
     Route::post('{defense}/scores', [EvaluationController::class, 'save'])->name('save');
     Route::post('{defense}/verdict', [EvaluationController::class, 'issue'])->name('issue');
@@ -181,8 +182,9 @@ Route::middleware(['auth', 'verified', 'permission:panels.manage'])->group(funct
     Route::get('panel-assignments', [PanelController::class, 'index'])->name('panels.index');
     Route::post('panel-assignments', [PanelController::class, 'store'])->name('panels.store');
     Route::delete('panel-assignments/seats/{seat}', [PanelController::class, 'remove'])->name('panels.remove');
-    Route::get('panel-assignments/{defense}', [PanelController::class, 'show'])->name('panels.show');
     Route::put('panel-assignments/{defense}', [PanelController::class, 'update'])->name('panels.update');
+    Route::put('panel-assignments/{defense}/team', [PanelController::class, 'assignTeam'])->name('panels.team');
+    Route::put('panel-assignments/{defense}/panel', [PanelController::class, 'save'])->name('panels.save');
     Route::post('panel-assignments/{defense}/assign', [PanelController::class, 'assign'])->name('panels.assign');
 });
 

@@ -9,7 +9,7 @@ Thesis, capstone and research management for San Isidro College, School of IT (B
 
 - Three sequential courses: Research Subject, Capstone 1, Capstone 2. Deliverables are **D1 to D19** (catalogue in `docs/DESIGN.md`, section 6).
 - A team has **at most 5 members**, one role each: Project Manager, Systems Analyst, Lead Programmer/Developer, QA/Tester, Documenter. A student is in one team per term.
-- A defense panel is a **chair and two members** (plus an optional content expert). An adviser can **never** sit on their own team's panel.
+- A defense panel is a **chair and two members**. An adviser **may** also sit on their own team's panel.
 - Grades are computed **per student**. Final defense: output 60 + oral 20 + skills 20; verdicts Accepted 70-100, Re-defense 65-69, Not Accepted below 65. Proposal: manuscript 60 + adviser 30 + peer 10; verdicts Approved 86-100, Approved with Revisions 70-85, Disapproved below 70.
 - Verdicts, grades and status changes are written to an append-only audit log. Never edit them silently.
 - Uploaded files are private: stored outside the web root and served only after a policy check.

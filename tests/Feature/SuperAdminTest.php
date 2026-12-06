@@ -6,6 +6,7 @@ use App\Models\Event;
 use App\Models\Term;
 use App\Models\User;
 use App\Notifications\StaffInvitation;
+use App\Services\SystemHealth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
@@ -268,6 +269,36 @@ test('creating a staff account emails an invitation that sets the password and e
 
 test('the add-staff form has no password field', function () {
     $this->actingAs($this->boss)->get('/super-admin/users')->assertOk()->assertSee('set their own password')->assertDontSee('name="password" required autocomplete="new-password" class="rounded-lg border-0 bg-surface');
+});
+
+test('connections fall back to the process list when SHOW STATUS has no count, and say so when nothing can be read', function () {
+    $fake = fn (array $answers) => new class($answers) extends SystemHealth
+    {
+        public function __construct(private array $answers) {}
+
+        protected function firstRow(string $sql): ?object
+        {
+            foreach ($this->answers as $needle => $answer) {
+                if (str_contains($sql, $needle)) {
+                    return $answer instanceof Throwable ? throw $answer : $answer;
+                }
+            }
+
+            return parent::firstRow($sql);
+        }
+    };
+
+    $mysql = $fake(['Threads_connected' => (object) ['Variable_name' => 'Threads_connected', 'Value' => '7']]);
+    expect($mysql->report()['database']['connections'])->toBe(7);
+
+    $tidb = $fake(['Threads_connected' => null, 'processlist' => (object) ['total' => 3]]);
+    expect($tidb->report()['database']['connections'])->toBe(3);
+
+    $none = $fake(['Threads_connected' => new RuntimeException('denied'), 'processlist' => new RuntimeException('denied')]);
+    expect($none->report()['database']['connections'])->toBeNull();
+
+    $this->app->instance(SystemHealth::class, $none);
+    $this->actingAs($this->boss)->get('/super-admin/system')->assertOk()->assertSee('Not readable on this database');
 });
 
 test('system health shows database usage', function () {

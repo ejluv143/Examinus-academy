@@ -119,14 +119,6 @@ test('people can only fill in their own parts', function () {
     expect(EvaluationScore::count())->toBe(0);
 });
 
-test('the content expert does not score', function () {
-    $expert = User::factory()->faculty()->create();
-    app(PanelService::class)->assign($this->final, $expert, 'expert', $this->coordinator);
-
-    $this->actingAs($expert)->get(route('evaluations.show', $this->final))->assertOk()->assertSee('no part of it to fill in');
-    $this->actingAs($expert)->post(route('evaluations.save', $this->final), ['scores' => ['output' => 40]])->assertSessionHasErrors('evaluation');
-});
-
 // ---- totals and verdicts ------------------------------------------------------------------------------
 
 test('panel scores are averaged across the three panelists and added up per student', function () {
@@ -172,7 +164,7 @@ test('a total is not worked out until every part is in', function () {
 });
 
 test('the panel must be complete before there is a verdict', function () {
-    expect($this->service->summary($this->final)['missing'][0])->toBe('The panel needs a chair and two members.');
+    expect($this->service->summary($this->final)['missing'][0])->toBe('The panel needs a chair and at least two members.');
 });
 
 // ---- issuing ------------------------------------------------------------------------------------------

@@ -28,7 +28,7 @@ class EvaluationController extends Controller
         $term = Term::current();
 
         $defenses = $term
-            ? Defense::query()->whereHas('team', fn ($q) => $q->where('term_id', $term->id))
+            ? Defense::query()->forTerm($term)->assigned()
                 ->with(['team.project.staff', 'team.activeMembers', 'panel.user', 'grades'])->orderBy('scheduled_at')->get()
                 ->filter(fn (Defense $d) => $user->can('evaluate', $d))->values()
             : collect();
@@ -50,6 +50,22 @@ class EvaluationController extends Controller
             'rows' => $rows,
             'toIssue' => $rows->filter(fn ($r) => $r['chair'] && $r['summary']['ready'])->count(),
             'issuedCount' => $rows->filter(fn ($r) => $r['summary']['issued'])->count(),
+        ]);
+    }
+
+    /** The official Evaluation for Capstone Final Defense form, filled with the defense's details, ready to print or save as PDF. */
+    public function form(Defense $defense)
+    {
+        $this->authorize('evaluate', $defense);
+        abort_unless($defense->kind === 'final', 404);
+        $defense->load(['team.term', 'team.project', 'team.activeMembers.user']);
+
+        return view('evaluations.form', [
+            'defense' => $defense,
+            'team' => $defense->team,
+            'project' => $defense->team->project,
+            'students' => $defense->team->activeMembers->values(),
+            'bands' => $this->grading->profile('final')['bands'],
         ]);
     }
 

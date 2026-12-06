@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class PanelMember extends Model
 {
-    public const ROLES = ['chair' => 'Chair', 'member' => 'Member', 'expert' => 'Content expert'];
+    public const ROLES = ['chair' => 'Chair', 'member' => 'Member'];
 
     protected $fillable = ['defense_id', 'user_id', 'role'];
 
