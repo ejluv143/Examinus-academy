@@ -73,6 +73,24 @@ class DocumentReviewController extends Controller
         ]);
     }
 
+    /** The comments on a version as a printable report. A panelist prints only their own; an adviser or coordinator prints everyone's. */
+    public function print(Request $request, DocumentVersion $version)
+    {
+        $this->authorize('view', $version);
+
+        $own = FacultyMode::isPanel($request->user());
+        $version->load(['document.project.team']);
+
+        return view('reviews.print', [
+            'version' => $version,
+            'document' => $version->document,
+            'team' => $version->document->project->team,
+            'comments' => $version->printableComments($own ? $request->user()->id : null),
+            'own' => $own,
+            'viewer' => $request->user(),
+        ]);
+    }
+
     /** The PDF itself, shown inside the workspace. Only PDFs, only after the policy check. */
     public function file(DocumentVersion $version): StreamedResponse
     {

@@ -41,6 +41,23 @@ class SubmissionController extends Controller
         return Storage::disk('local')->download($version->path, $version->original_name);
     }
 
+    /** Everything the reviewers wrote on this file, as a printable report. */
+    public function printComments(Request $request, DocumentVersion $version)
+    {
+        $this->authorize('view', $version);
+
+        $version->load(['document.project.team']);
+
+        return view('reviews.print', [
+            'version' => $version,
+            'document' => $version->document,
+            'team' => $version->document->project->team,
+            'comments' => $version->printableComments(),
+            'own' => false,
+            'viewer' => $request->user(),
+        ]);
+    }
+
     /** The uploader removes one version; the other versions stay. */
     public function destroy(Request $request, DocumentVersion $version, SubmissionService $submissions)
     {

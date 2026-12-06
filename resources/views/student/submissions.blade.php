@@ -52,6 +52,7 @@
                     <template x-if="d.versions.length && d.versions[0].comments.length">
                         <details class="mt-space-sm">
                             <summary class="cursor-pointer font-label-md text-label-md font-semibold text-primary" x-text="d.versions[0].comments.length + (d.versions[0].comments.length === 1 ? ' comment from your reviewer' : ' comments from your reviewers')"></summary>
+                            <a :href="'/student/submissions/files/' + d.versions[0].id + '/comments'" target="_blank" rel="noopener" class="mt-space-xs inline-block font-label-md text-label-md font-semibold text-primary hover:underline">Print comments</a>
                             <ul class="mt-space-xs space-y-space-sm">
                                 <template x-for="c in d.versions[0].comments" :key="c.id">
                                     <li class="rounded-lg bg-surface-container-low p-space-sm">

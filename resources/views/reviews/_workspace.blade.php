@@ -95,6 +95,7 @@
             {{-- Comments --}}
             <aside x-show="! full || showComments" :class="full ? 'min-h-0 overflow-y-auto rounded-xl bg-surface-container-lowest p-space-sm' : (outer ? 'min-h-0 overflow-y-auto' : 'lg:col-span-4')" class="space-y-space-md" aria-label="Comments">
                 <div class="flex items-baseline justify-between"><h2 class="font-headline-sm text-headline-sm text-on-surface">Comments</h2><span class="font-data-tabular text-data-tabular text-secondary">{{ $openCount }} open · {{ $threads->count() - $openCount }} resolved</span></div>
+                <a href="{{ route('reviews.print', $version) }}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 font-label-md text-label-md font-semibold text-primary hover:underline"><span class="material-symbols-outlined text-[18px]">print</span>Print comments</a>
 
                 @if ($version->isPdf() && auth()->user()->hasRole(\App\Enums\UserRole::Faculty))
                     <div x-data="{ busy: false, error: null, items: null, info: null, answer: '', prompt: null, chat: false,
@@ -165,7 +166,8 @@
                 <form method="POST" action="{{ route('reviews.comment', $version) }}" class="space-y-space-xs rounded-xl bg-surface-container-low p-space-md">
                     @csrf @if ($embed)<input type="hidden" name="embed" value="1">@endif
                     <label for="body" class="font-label-md text-[13px] font-medium text-on-surface">New comment</label>
-                    <textarea id="body" name="body" rows="3" required maxlength="3000" placeholder="What should the team change?" class="w-full rounded-lg border-0 bg-surface-container-lowest px-space-sm py-space-sm font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary">{{ old('body') }}</textarea>
+                    <textarea id="body" name="body" rows="3" required maxlength="3000" placeholder="What should the team change?" @keydown.enter="if (! $event.shiftKey && ! $event.isComposing) { $event.preventDefault(); $el.form.requestSubmit() }" class="w-full rounded-lg border-0 bg-surface-container-lowest px-space-sm py-space-sm font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary">{{ old('body') }}</textarea>
+                    <p class="font-body-sm text-body-sm text-outline">Press Enter to post · Shift+Enter for a new line</p>
                     <div class="flex items-center justify-between gap-space-sm">
                         @if ($version->isPdf())
                             <label class="flex items-center gap-1.5 font-label-md text-[13px] font-medium text-secondary">Page <input type="number" name="page" min="1" max="9999" x-model="page" class="w-16 rounded-lg border-0 bg-surface-container-lowest px-2 py-1 font-data-tabular text-data-tabular text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"></label>
