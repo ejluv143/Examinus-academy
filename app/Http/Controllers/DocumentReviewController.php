@@ -14,6 +14,7 @@ use App\Services\ReviewService;
 use App\Support\FacultyMode;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -76,7 +77,12 @@ class DocumentReviewController extends Controller
     public function file(DocumentVersion $version): StreamedResponse
     {
         $this->authorize('view', $version);
-        abort_unless($version->isPdf() && Storage::disk('local')->exists($version->path), 404);
+        abort_unless($version->isPdf(), 404);
+
+        if (! Storage::disk('local')->exists($version->path)) {
+            Log::warning('Document file missing from storage', ['version' => $version->id, 'path' => $version->path]);
+            abort(404);
+        }
 
         return Storage::disk('local')->response($version->path, $version->original_name, [
             'Content-Type' => 'application/pdf',

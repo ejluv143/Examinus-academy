@@ -110,7 +110,7 @@ class AiService
         }
 
         try {
-            $pdf = (new Parser)->parseFile(Storage::disk('local')->path($version->path));
+            $pdf = (new Parser)->parseContent((string) Storage::disk('local')->get($version->path));
             $out = '';
             foreach ($pdf->getPages() as $i => $page) {
                 $out .= "\n[Page ".($i + 1)."]\n".trim($page->getText());

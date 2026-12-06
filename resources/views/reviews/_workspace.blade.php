@@ -75,7 +75,13 @@
           <div :class="full ? 'grid min-h-0 flex-1 gap-space-sm ' + (showComments ? 'grid-cols-[minmax(0,1fr)_22rem]' : 'grid-cols-1') : 'grid grid-cols-1 gap-space-lg lg:grid-cols-12'">
             {{-- The file --}}
             <section :class="full ? 'h-full min-h-0' : 'lg:col-span-8'" aria-label="Document">
-                @if ($version->isPdf())
+                @if ($version->isPdf() && ! \Illuminate\Support\Facades\Storage::disk('local')->exists($version->path))
+                    <div class="flex h-[40vh] flex-col items-center justify-center gap-space-xs rounded-xl bg-surface-container-low p-space-lg text-center ring-1 ring-outline-variant/40">
+                        <span class="material-symbols-outlined text-[32px] text-error">error</span>
+                        <p class="font-label-md text-label-md font-medium text-on-surface">This file is no longer on the server.</p>
+                        <p class="font-body-sm text-body-sm text-secondary">Ask the team to upload {{ $version->original_name }} again.</p>
+                    </div>
+                @elseif ($version->isPdf())
                     <iframe :src="src" title="{{ $version->original_name }}" :class="full ? 'h-full' : 'h-[75vh]'" class="w-full rounded-xl bg-surface-container-low ring-1 ring-outline-variant/40"></iframe>
                 @else
                     <div class="flex h-64 flex-col items-center justify-center gap-space-xs rounded-xl bg-surface-container-low text-center">
