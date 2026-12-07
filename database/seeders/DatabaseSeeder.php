@@ -4,10 +4,12 @@ namespace Database\Seeders;
 
 use App\Enums\TeamRole;
 use App\Enums\UserRole;
+use App\Models\Event;
 use App\Models\Team;
 use App\Models\TeamMember;
 use App\Models\Term;
 use App\Models\User;
+use App\Services\CriteriaService;
 use App\Services\TeamService;
 use Illuminate\Database\Seeder;
 
@@ -58,6 +60,22 @@ class DatabaseSeeder extends Seeder
         }
 
         $this->seedTeam($term);
+        $this->seedPeerCriteria();
+    }
+
+    /**
+     * Loads the starting criteria of the peer evaluation, once: not again after someone set or removed criteria there.
+     */
+    private function seedPeerCriteria(): void
+    {
+        $criteria = app(CriteriaService::class);
+
+        if ($criteria->for('proposal', 'peer')->isNotEmpty()
+            || Event::query()->where('type', 'criteria.added')->where('after->kind', 'proposal')->where('after->part', 'peer')->exists()) {
+            return;
+        }
+
+        $criteria->loadDefaults('proposal', 'peer', User::where('email', 'dev@example.test')->firstOrFail());
     }
 
     /**

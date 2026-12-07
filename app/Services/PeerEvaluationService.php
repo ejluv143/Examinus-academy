@@ -107,8 +107,8 @@ class PeerEvaluationService
                 }
             }
 
-            // Ratings on criteria the coordinator has since replaced no longer count.
-            PeerEvaluation::query()->where('evaluator_id', $evaluator->id)->whereNotIn('criterion', $keys)->delete();
+            // Ratings on other criteria are kept: they do not count while the coordinator's criteria differ, and count
+            // again if those criteria return to use (their weights are back at 100%).
 
             // The audit log keeps that the member answered, never what they gave.
             Event::record('peer.evaluated', $team, $actor, null, ['rated' => count($members)]);

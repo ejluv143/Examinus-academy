@@ -43,6 +43,16 @@ class CriteriaController extends Controller
         return $this->attempt(fn () => $this->criteria->update($criterion, $data['label'], (float) $data['weight'], $data['description'] ?? null, $data['checklist'] ?? null, $data['evidence'] ?? null, $request->user()), 'Criterion saved.');
     }
 
+    /** The names and weights of all criteria of one part, saved together. */
+    public function updatePart(Request $request, string $kind, string $part): RedirectResponse
+    {
+        $data = $request->validate([
+            'criteria' => ['required', 'array'], 'criteria.*.label' => ['required', 'string', 'max:160'], 'criteria.*.weight' => ['required', 'numeric', 'gt:0', 'max:100'],
+        ]);
+
+        return $this->attempt(fn () => $this->criteria->updatePart($kind, $part, $data['criteria'], $request->user()), 'Names and weights saved.');
+    }
+
     public function destroy(Request $request, RubricCriterion $criterion): RedirectResponse
     {
         $this->criteria->remove($criterion, $request->user());
@@ -61,7 +71,11 @@ class CriteriaController extends Controller
     {
         $data = $request->validate(['kind' => ['required', 'string'], 'part' => ['required', 'string']]);
 
-        return $this->attempt(fn () => $this->criteria->loadIsoDefaults($data['kind'], $data['part'], $request->user()), 'The ISO/IEC 25010 characteristics from the review guide were loaded. Revise the weights if your program needs to.');
+        $loaded = $data['part'] === 'peer'
+            ? 'The starting peer evaluation criteria were loaded. Revise the names and weights if your program needs to.'
+            : 'The ISO/IEC 25010 characteristics from the review guide were loaded. Revise the weights if your program needs to.';
+
+        return $this->attempt(fn () => $this->criteria->loadDefaults($data['kind'], $data['part'], $request->user()), $loaded);
     }
 
     private function validated(Request $request): array

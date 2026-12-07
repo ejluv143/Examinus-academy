@@ -172,6 +172,7 @@ Route::middleware(['auth', 'verified', 'permission:criteria.manage'])->group(fun
     Route::get('evaluation-criteria', [CriteriaController::class, 'index'])->name('criteria.index');
     Route::post('evaluation-criteria', [CriteriaController::class, 'store'])->name('criteria.store');
     Route::post('evaluation-criteria/defaults', [CriteriaController::class, 'defaults'])->name('criteria.defaults');
+    Route::put('evaluation-criteria/parts/{kind}/{part}', [CriteriaController::class, 'updatePart'])->name('criteria.part');
     Route::put('evaluation-criteria/{criterion}', [CriteriaController::class, 'update'])->name('criteria.update');
     Route::delete('evaluation-criteria/{criterion}', [CriteriaController::class, 'destroy'])->name('criteria.destroy');
     Route::post('evaluation-criteria/{criterion}/move', [CriteriaController::class, 'move'])->name('criteria.move');

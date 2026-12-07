@@ -1,9 +1,11 @@
 <?php
 
 use App\Enums\TeamRole;
+use App\Models\RubricCriterion;
 use App\Models\Team;
 use App\Models\Term;
 use App\Models\User;
+use App\Services\CriteriaService;
 use App\Services\TeamService;
 
 test('the command creates a term and makes it the only current one', function () {
@@ -72,6 +74,18 @@ test('the seeder does not put a student back on the team they left', function ()
     $this->seed();
 
     expect($team->activeMembers()->count())->toBe(2);
+});
+
+test('the seeder loads the peer evaluation criteria once and does not bring them back after they were removed', function () {
+    $this->seed();
+    $criteria = app(CriteriaService::class);
+    expect($criteria->isUsable('proposal', 'peer'))->toBeTrue();
+
+    $coordinator = User::where('email', 'dev@example.test')->first();
+    $criteria->for('proposal', 'peer')->each(fn (RubricCriterion $criterion) => $criteria->remove($criterion, $coordinator));
+    $this->seed();
+
+    expect(RubricCriterion::count())->toBe(0);
 });
 
 test('the seeder does nothing in production', function () {

@@ -7,6 +7,7 @@ use App\Models\Event;
 use App\Models\RubricCriterion;
 use App\Models\User;
 use App\Support\IsoQualityCriteria;
+use App\Support\PeerCriteria;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -79,7 +80,7 @@ class CriteriaService
         $others = (float) $this->for($criterion->kind, $criterion->part)->where('id', '!=', $criterion->id)->sum('weight');
 
         if ($others + $weight > 100.005) {
-            throw new RuleViolation('The weights of a part cannot add up to more than 100%.');
+            throw new RuleViolation('The weights of a part cannot add up to more than 100%. To move weight from one criterion to another, use "Edit names and weights".');
         }
 
         return DB::transaction(function () use ($criterion, $label, $weight, $description, $checklist, $evidence, $actor) {
@@ -88,6 +89,43 @@ class CriteriaService
             Event::record('criteria.updated', $criterion, $actor, $before, ['label' => $criterion->label, 'weight' => $criterion->weight]);
 
             return $criterion;
+        });
+    }
+
+    /**
+     * Change the names and weights of every criterion of a part in one go, so weight can move from one criterion to
+     * another without the part passing 100% or dropping out of use on the way.
+     *
+     * @param  array<int|string, mixed>  $changes  criterion id => ['label' => name, 'weight' => percent], one for each criterion of the part
+     */
+    public function updatePart(string $kind, string $part, array $changes, User $actor): void
+    {
+        $this->part($kind, $part);
+
+        DB::transaction(function () use ($kind, $part, $changes, $actor) {
+            $criteria = $this->for($kind, $part)->keyBy('id');
+
+            if ($criteria->isEmpty() || count($changes) !== $criteria->count() || array_diff($criteria->keys()->all(), array_keys($changes)) !== []) {
+                throw new RuleViolation('Give every criterion of the part a name and a weight.');
+            }
+
+            foreach ($changes as $change) {
+                $this->check((string) ($change['label'] ?? ''), (float) ($change['weight'] ?? 0));
+            }
+
+            if (array_sum(array_column($changes, 'weight')) > 100.005) {
+                throw new RuleViolation('The weights of a part cannot add up to more than 100%.');
+            }
+
+            foreach ($criteria as $id => $criterion) {
+                $before = ['label' => $criterion->label, 'weight' => $criterion->weight];
+                $criterion->fill(['label' => trim($changes[$id]['label']), 'weight' => round((float) $changes[$id]['weight'], 2)]);
+
+                if ($criterion->isDirty()) {
+                    $criterion->save();
+                    Event::record('criteria.updated', $criterion, $actor, $before, ['label' => $criterion->label, 'weight' => $criterion->weight]);
+                }
+            }
         });
     }
 
@@ -119,20 +157,25 @@ class CriteriaService
         });
     }
 
-    /** Fill an empty part with the nine ISO/IEC 25010 characteristics and the guide's proposed weights. */
-    public function loadIsoDefaults(string $kind, string $part, User $actor): void
+    /**
+     * Fill an empty part with its starting criteria: the peer criteria for the peer evaluation, and for every other
+     * part the nine ISO/IEC 25010 characteristics with the guide's proposed weights.
+     */
+    public function loadDefaults(string $kind, string $part, User $actor): void
     {
         $this->part($kind, $part);
 
         if ($this->for($kind, $part)->isNotEmpty()) {
-            throw new RuleViolation('This part already has criteria. Remove them first to load the guide again.');
+            throw new RuleViolation('This part already has criteria. Remove them first to load the starting criteria again.');
         }
 
-        DB::transaction(function () use ($kind, $part, $actor) {
-            foreach (IsoQualityCriteria::all() as $i => $c) {
+        [$name, $defaults] = $part === 'peer' ? ['Peer evaluation criteria', PeerCriteria::all()] : ['ISO/IEC 25010 characteristics', IsoQualityCriteria::all()];
+
+        DB::transaction(function () use ($kind, $part, $actor, $name, $defaults) {
+            foreach ($defaults as $i => $c) {
                 RubricCriterion::create(['kind' => $kind, 'part' => $part, 'label' => $c['label'], 'weight' => $c['weight'], 'description' => $c['description'], 'checklist' => $c['checklist'], 'evidence' => $c['evidence'], 'position' => $i + 1]);
             }
-            Event::record('criteria.added', RubricCriterion::where('kind', $kind)->where('part', $part)->first(), $actor, null, ['kind' => $kind, 'part' => $part, 'label' => 'ISO/IEC 25010 characteristics', 'weight' => 100]);
+            Event::record('criteria.added', RubricCriterion::where('kind', $kind)->where('part', $part)->first(), $actor, null, ['kind' => $kind, 'part' => $part, 'label' => $name, 'weight' => 100]);
         });
     }
 
