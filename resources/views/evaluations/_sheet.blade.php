@@ -16,7 +16,7 @@
 
         @if ($usePaper)
         <div class="mt-space-md flex flex-wrap items-center justify-between gap-space-sm">
-            <a href="{{ route('evaluations.form', $defense) }}" target="_blank" class="inline-flex items-center gap-1 rounded-lg bg-surface-container-lowest px-space-md py-space-xs font-label-md text-label-md font-medium text-primary ring-1 ring-outline-variant/60 hover:bg-surface-container"><span class="material-symbols-outlined text-[18px]">download</span>Download form (PDF)</a>
+            <a href="{{ route('evaluations.form', array_filter(['defense' => $defense, 'panelist' => $panelist->user_id ?? null])) }}" target="_blank" class="inline-flex items-center gap-1 rounded-lg bg-surface-container-lowest px-space-md py-space-xs font-label-md text-label-md font-medium text-primary ring-1 ring-outline-variant/60 hover:bg-surface-container"><span class="material-symbols-outlined text-[18px]">download</span>Download form (PDF)</a>
             <span class="inline-flex items-center gap-2 rounded-full px-3 py-1 font-label-md text-label-md font-semibold ring-1 ring-outline-variant/60"><span class="h-2 w-2 rounded-full {{ $issued ? 'bg-emerald-500' : ($summary['ready'] ? 'bg-blue-500' : 'bg-amber-500') }}"></span>{{ $issued ? 'Verdict issued' : ($summary['ready'] ? 'Ready to issue' : 'In progress') }}</span>
         </div>
 
@@ -27,7 +27,7 @@
                 <h1 class="mt-0.5 font-heading text-[28px] font-semibold leading-tight tracking-tight text-on-surface">Team {{ $team->alias }}</h1>
                 <p class="font-body-md text-body-md text-secondary">{{ $defense->kindLabel() }} · {{ $defense->scheduled_at->format('M j, Y · g:i A') }} · {{ $defense->venue }}</p>
             </div>
-            @if ($defense->kind === 'final')<a href="{{ route('evaluations.form', $defense) }}" target="_blank" class="inline-flex items-center gap-1 self-start rounded-lg bg-surface-container-lowest px-space-md py-space-xs font-label-md text-label-md font-medium text-on-surface ring-1 ring-outline-variant/60 transition-colors hover:bg-surface-container md:self-end"><span class="material-symbols-outlined text-[18px]">download</span>Download form (PDF)</a>@endif
+            @if ($defense->kind === 'final')<a href="{{ route('evaluations.form', array_filter(['defense' => $defense, 'panelist' => $panelist->user_id ?? null])) }}" target="_blank" class="inline-flex items-center gap-1 self-start rounded-lg bg-surface-container-lowest px-space-md py-space-xs font-label-md text-label-md font-medium text-on-surface ring-1 ring-outline-variant/60 transition-colors hover:bg-surface-container md:self-end"><span class="material-symbols-outlined text-[18px]">download</span>Download form (PDF)</a>@endif
             <span class="inline-flex items-center gap-2 self-start rounded-full px-3 py-1 font-label-md text-label-md font-semibold ring-1 ring-outline-variant/60 md:self-end"><span class="h-2 w-2 rounded-full {{ $issued ? 'bg-emerald-500' : ($summary['ready'] ? 'bg-blue-500' : 'bg-amber-500') }}"></span>{{ $issued ? 'Verdict issued' : ($summary['ready'] ? 'Ready to issue' : 'In progress') }}</span>
         </div>
 
@@ -35,6 +35,30 @@
 
         @if (session('status'))<div class="mt-space-lg rounded-lg bg-secondary-container px-space-md py-space-sm font-body-md text-body-md text-on-secondary-container">{{ session('status') }}</div>@endif
         @if ($errors->any())<div role="alert" class="mt-space-lg rounded-lg bg-error-container px-space-md py-space-sm font-body-md text-body-md text-on-error-container">@foreach ($errors->all() as $e)<p>{{ $e }}</p>@endforeach</div>@endif
+
+        {{-- A coordinator reviews: the panel's total, or each panelist's own filled-in form. Nothing here can be changed. --}}
+        @if ($review ?? false)
+            @php
+                $tab = fn ($id) => route('evaluations.show', array_filter(['defense' => $defense, 'panelist' => $id, 'embed' => request()->boolean('embed') ? 1 : null]));
+                $chip = fn ($on) => 'inline-flex items-center gap-2 rounded-full px-3 py-1.5 font-label-md text-label-md font-semibold ring-1 transition-colors '.($on ? 'bg-primary-container text-on-primary ring-primary-container' : 'bg-surface-container-lowest text-on-surface ring-outline-variant/60 hover:bg-surface-container-low');
+            @endphp
+            <nav aria-label="Panel evaluations" class="mt-space-lg">
+                <div class="flex flex-wrap items-center gap-space-xs">
+                    <a href="{{ $tab(null) }}" class="{{ $chip(empty($panelist)) }}" @if (empty($panelist)) aria-current="page" @endif>Panel total</a>
+                    @foreach ($scorers as $s)
+                        @php $p = $progress[$s->user_id] ?? ['done' => 0, 'of' => 0]; $finished = $p['of'] > 0 && $p['done'] === $p['of']; @endphp
+                        <a href="{{ $tab($s->user_id) }}" class="{{ $chip(($panelist->user_id ?? null) === $s->user_id) }}" @if (($panelist->user_id ?? null) === $s->user_id) aria-current="page" @endif>
+                            {{ $s->user->name }}
+                            <span class="font-normal opacity-80">{{ $s->roleLabel() }}</span>
+                            <span class="rounded-full px-1.5 text-[11px] {{ $finished ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900' }}">{{ $finished ? 'Finished' : 'Scored '.$p['done'].'/'.$p['of'] }}</span>
+                        </a>
+                    @endforeach
+                </div>
+                <p class="mt-space-xs font-body-sm text-body-sm text-outline">
+                    @if ($panelist ?? null) {{ $panelist->user->name }}'s own evaluation, as they entered it. Read-only. @else The panel's combined total. Pick a panelist to read their own evaluation form. Read-only. @endif
+                </p>
+            </nav>
+        @endif
 
         @if ($usePaper)
             @include('evaluations._paper')

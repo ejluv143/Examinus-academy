@@ -3,7 +3,10 @@
     $students = $team->activeMembers->values();
     $project = $team->project;
     $canEdit = $myParts->isNotEmpty() && ! $issued;
-    $mineKeys = $myParts->pluck('key')->all();
+    // A reviewer who picked a panelist reads that panelist's own filled-in form: the panel's parts, nothing to type.
+    $viewing = ! $canEdit && ! empty($panelist);
+    $mineKeys = $viewing ? collect($profile['parts'])->where('by', 'panel')->pluck('key')->all() : $myParts->pluck('key')->all();
+    $firstRow = collect($summary['students'])->first();
     $b = 'border border-slate-800';
     $th = $b.' bg-white px-2 py-1.5 text-center text-[13px] font-bold';
     $td = $b.' px-2 py-1 text-[13px]';
@@ -57,9 +60,8 @@
         </table>
     </div>
 
-    @if ($canEdit)
-        <form method="POST" action="{{ route('evaluations.save', $defense) }}">
-            @csrf
+    @if ($canEdit || $viewing)
+        @if ($canEdit)<form method="POST" action="{{ route('evaluations.save', $defense) }}">@csrf @else<div>@endif
             @foreach ($profile['parts'] as $part)
                 @php $crit = $rubric[$part['key']] ?? []; @endphp
                 @continue(! in_array($part['key'], $mineKeys, true) || (empty($part['items']) && empty($crit)))
@@ -98,7 +100,10 @@
                                     <td class="{{ $td }} text-center">{{ $part['shared'] || ! empty($item['rated']) ? '' : '/' }}{{ rtrim(rtrim(number_format($item['max'], 2), '0'), '.') }}</td>
                                     @foreach ($cols as $col)
                                         <td class="{{ $b }} p-0">
-                                            @if (! empty($item['rated']))
+                                            @if ($viewing)
+                                                @php $shown = $values[$part['key'].'|'.$item['key'].'|'.$col['id']] ?? null; @endphp
+                                                <span class="block min-h-8 px-1 py-1.5 text-center text-[13px]">{{ $shown === null ? '' : (! empty($item['rated']) ? $shown.' · '.$scale[(int) $shown][0] : $fmt($shown)) }}</span>
+                                            @elseif (! empty($item['rated']))
                                                 <select data-col="{{ $col['id'] }}" data-weight="{{ $item['max'] }}" data-pmax="{{ $part['max'] }}" @change="calc()" name="scores[{{ $part['key'] }}][{{ $item['key'] }}]{{ $part['shared'] ? '' : '['.$col['id'].']' }}" aria-label="{{ $item['label'] }}{{ $part['shared'] ? '' : ' for '.$col['name'] }}" class="{{ $input }}">
                                                     <option value="">–</option>
                                                     @foreach ([5, 4, 3, 2, 1] as $n)<option value="{{ $n }}" @selected((int) old('scores.'.$part['key'].'.'.$item['key'].($part['shared'] ? '' : '.'.$col['id']), $values[$part['key'].'|'.$item['key'].'|'.$col['id']] ?? 0) === $n)>{{ $n }} · {{ $scale[$n][0] }}</option>@endforeach
@@ -113,7 +118,7 @@
                             @endforeach
                             <tr>
                                 <td class="{{ $td }} text-right font-bold text-red-600" colspan="2">TOTAL SCORE</td>
-                                @foreach ($cols as $col)<td class="{{ $td }} text-center font-semibold" @if ($readonly) x-text="(totals['{{ $col['id'] }}'] ?? 0) > 0 ? totals['{{ $col['id'] }}'] : {{ json_encode($critTotal($col['id'])) }}">{{ $fmt($critTotal($col['id'])) }}@else x-text="(totals['{{ $col['id'] }}'] ?? 0)">@endif</td>@endforeach
+                                @foreach ($cols as $col)<td class="{{ $td }} text-center font-semibold" @if ($viewing) >{{ $fmt($part['shared'] ? ($firstRow['values'][$part['key']] ?? null) : ($rows[$col['id']]['values'][$part['key']] ?? null)) }}@elseif ($readonly) x-text="(totals['{{ $col['id'] }}'] ?? 0) > 0 ? totals['{{ $col['id'] }}'] : {{ json_encode($critTotal($col['id'])) }}">{{ $fmt($critTotal($col['id'])) }}@else x-text="(totals['{{ $col['id'] }}'] ?? 0)">@endif</td>@endforeach
                             </tr>
                         </tbody>
                     </table>
@@ -121,8 +126,8 @@
                 <p class="mt-1 text-[13px] italic">| Total Score | /{{ $part['max'] }} |</p>
                 <p class="text-[13px] italic">Formula for {{ $part['max'] }}% Contribution: (Total Score / {{ $part['max'] }}) x {{ $part['max'] }}</p>
             @endforeach
-            <button class="mt-6 rounded-md bg-sky-700 px-6 py-2 text-sm font-semibold text-white transition-colors hover:bg-sky-800">Save my scores</button>
-        </form>
+            @if ($canEdit)<button class="mt-6 rounded-md bg-sky-700 px-6 py-2 text-sm font-semibold text-white transition-colors hover:bg-sky-800">Save my scores</button>@endif
+        @if ($canEdit)</form>@else</div>@endif
     @endif
 
     <h2 class="mt-8 text-[13px] font-bold uppercase">Total</h2>
@@ -169,7 +174,7 @@
         </table>
     </div>
 
-    @if ($partial && ($grand !== null || $haveAll))<p class="mt-1 text-[12px] italic text-slate-600">Provisional: worked out from the scores in so far. It is final once every panelist has saved and the chair issues the verdict.</p>@endif
+    @if ($partial && ! $viewing && ($grand !== null || $haveAll))<p class="mt-1 text-[12px] italic text-slate-600">Provisional: worked out from the scores in so far. It is final once every panelist has saved and the chair issues the verdict.</p>@endif
 
     <h2 class="mt-7 text-[13px] font-bold uppercase text-red-600 underline">Verdicts</h2>
     <p class="mt-1 text-[13px]">The verdict is a unanimous decision among the three members of the Capstone Project Oral Defense panel. Once issued, it is final and irrevocable.</p>
