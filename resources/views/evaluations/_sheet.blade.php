@@ -209,29 +209,6 @@
 
         @endunless
 
-        {{-- What is missing / issue --}}
-        @if (! $issued)
-            <section class="mt-space-lg">
-                @if ($summary['missing'])
-                    <div class="rounded-xl bg-surface-container-low p-space-md">
-                        <h3 class="font-label-md text-label-md font-semibold text-on-surface">Still needed before the verdict</h3>
-                        <ul class="mt-1 list-disc pl-5 font-body-md text-body-md text-secondary">@foreach (array_slice($summary['missing'], 0, 8) as $m)<li>{{ $m }}</li>@endforeach</ul>
-                    </div>
-                @endif
-                @if ($summary['ready'] && $isChair)
-                    <form method="POST" action="{{ route('evaluations.issue', $defense) }}" class="mt-space-sm rounded-xl bg-primary-fixed/40 p-space-md ring-1 ring-primary/20">
-                        @csrf
-                        <p class="font-body-md text-body-md text-on-surface">Everything is in. Issuing the verdict writes each student's grade and locks the scores. This cannot be undone.</p>
-                        <button class="mt-space-xs rounded-lg bg-inverse-surface px-space-lg py-space-sm font-label-md text-label-md font-medium text-inverse-on-surface transition-colors hover:bg-on-surface">Issue verdict</button>
-                    </form>
-                @elseif ($summary['ready'])
-                    <p class="mt-space-sm font-body-md text-body-md text-secondary">All scores are in. The panel chair issues the verdict.</p>
-                @endif
-            </section>
-        @else
-            <p class="mt-space-lg font-body-md text-body-md text-emerald-800">The verdict was issued. These grades are final and the scores are locked.@if (auth()->user()->hasRole(\App\Enums\UserRole::Coordinator, \App\Enums\UserRole::Admin)) <a href="{{ route('approvals.show', $defense) }}" class="font-semibold underline">Open the approval sheet</a>@endif</p>
-        @endif
-
         {{-- Findings and corrective actions --}}
         <section class="mt-space-xl" aria-label="Findings">
             <div class="flex flex-wrap items-baseline justify-between gap-space-sm"><h2 class="font-headline-sm text-headline-sm text-on-surface">Revisions requested</h2><span class="font-label-sm text-label-sm text-outline">A critical finding must be verified before the verdict.</span></div>
@@ -299,4 +276,27 @@
             </details>
             @endif
         </section>
+
+        {{-- What is missing / issue --}}
+        @if (! $issued)
+            <section class="mt-space-lg">
+                @if ($summary['missing'])
+                    <div class="rounded-xl bg-surface-container-low p-space-md">
+                        <h3 class="font-label-md text-label-md font-semibold text-on-surface">Still needed before the verdict</h3>
+                        <ul class="mt-1 list-disc pl-5 font-body-md text-body-md text-secondary">@foreach (array_slice($summary['missing'], 0, 8) as $m)<li>{{ $m }}</li>@endforeach</ul>
+                    </div>
+                @endif
+                @if ($summary['ready'] && $isChair)
+                    <form method="POST" action="{{ route('evaluations.issue', $defense) }}" class="mt-space-sm rounded-xl bg-primary-fixed/40 p-space-md ring-1 ring-primary/20">
+                        @csrf
+                        <p class="font-body-md text-body-md text-on-surface">Everything is in. Issuing the verdict writes each student's grade and locks the scores. This cannot be undone.</p>
+                        <button class="mt-space-xs rounded-lg bg-inverse-surface px-space-lg py-space-sm font-label-md text-label-md font-medium text-inverse-on-surface transition-colors hover:bg-on-surface">Issue verdict</button>
+                    </form>
+                @elseif ($summary['ready'])
+                    <p class="mt-space-sm font-body-md text-body-md text-secondary">All scores are in. The panel chair issues the verdict.</p>
+                @endif
+            </section>
+        @else
+            <p class="mt-space-lg font-body-md text-body-md text-emerald-800">The verdict was issued. These grades are final and the scores are locked.@if (auth()->user()->hasRole(\App\Enums\UserRole::Coordinator, \App\Enums\UserRole::Admin)) <a href="{{ route('approvals.show', $defense) }}" class="font-semibold underline">Open the approval sheet</a>@endif</p>
+        @endif
     </div>
