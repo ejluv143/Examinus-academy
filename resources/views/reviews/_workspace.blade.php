@@ -1,4 +1,8 @@
-    <div class="mx-auto w-full {{ $embed ? 'px-space-sm py-space-sm' : 'px-space-lg py-space-lg' }}" :class="outer ? 'flex h-screen max-w-none flex-col overflow-hidden' : 'max-w-7xl'"
+    {{-- A PDF fills the browser window's height on large screens: the page stays put and the reader takes what is left
+         under the title and the decision (the window under the top bar, or all of it in the app's full screen or in a frame). --}}
+    @php($floating = $version->isPdf() && $version->fileExists())
+    @php($fitHeight = ! $floating ? "''" : ($embed ? "'lg:flex lg:h-screen lg:flex-col'" : "(fullscreen ? 'lg:flex lg:h-dvh lg:flex-col' : 'lg:flex lg:h-[calc(100dvh-4rem)] lg:flex-col')"))
+    <div class="mx-auto w-full {{ $embed ? 'px-space-sm py-space-sm' : 'px-space-lg py-space-lg' }}" :class="outer ? 'flex h-screen max-w-none flex-col overflow-hidden' : 'max-w-7xl ' + {{ $fitHeight }}"
         @message.window="if ($event.origin === location.origin && $event.data && typeof $event.data.panelFull === 'boolean') outer = $event.data.panelFull"
         @pdf-started.window="started = true"
         @pdf-ready.window="reader = 'ready'; total = $event.detail.pages"
@@ -44,6 +48,8 @@
             goTo(n) { n = Math.max(1, parseInt(n, 10) || 1); this.page = n; this.viewPage = n; if (this.reader === 'failed') this.jump++; else this.cmd('page', { page: n }) } }"
         @keydown.escape.window="full = false">
 
+        {{-- The title, actions and decision; in the project panel's full screen only the document shows. --}}
+        <div x-show="! outer">
         @unless ($embed)
         <a href="{{ route('reviews.index') }}" class="inline-flex items-center gap-1 font-label-md text-label-md text-secondary hover:text-primary"><span class="material-symbols-outlined text-[18px]">arrow_back</span>All documents</a>
         @endunless
@@ -100,8 +106,9 @@
                 @endif
             @endif
         </div>
+        </div>
 
-        <div :class="full ? 'fixed inset-0 z-[60] flex flex-col bg-surface p-space-sm' : (outer ? 'mt-space-md flex min-h-0 flex-1 flex-col' : 'mt-space-md')" x-effect="document.body.style.overflow = full ? 'hidden' : ''">
+        <div :class="full ? 'fixed inset-0 z-[60] flex flex-col bg-surface p-space-sm' : (outer ? 'flex min-h-0 flex-1 flex-col' : (@js($floating) ? 'mt-space-md lg:flex lg:min-h-0 lg:flex-1 lg:flex-col' : 'mt-space-md'))" x-effect="document.body.style.overflow = full ? 'hidden' : ''">
             {{-- Full view toolbar --}}
             <div x-show="full" x-cloak class="flex items-center justify-between gap-space-sm pb-space-xs">
                 <div class="min-w-0"><div class="truncate font-label-md text-label-md font-semibold text-on-surface">{{ $document->deliverable->value }} · {{ $document->deliverable->title() }}</div><div class="truncate font-body-sm text-body-sm text-secondary">Team {{ $team->alias }} · v{{ $version->number }} · {{ $version->original_name }}</div></div>
@@ -110,11 +117,10 @@
                 </div>
             </div>
 
-          @php($floating = $version->isPdf() && $version->fileExists())
           {{-- A PDF fills the width, with the contents on the left and the comments floating on the right; other files keep the comments beside them. --}}
-          <div :class="@js($floating) ? (full || outer ? 'min-h-0 flex-1' : '') : (full || outer ? 'grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_24rem] gap-space-md' : 'grid grid-cols-1 gap-space-lg lg:grid-cols-12')">
+          <div :class="@js($floating) ? (full || outer ? 'min-h-0 flex-1' : 'lg:min-h-0 lg:flex-1') : (full || outer ? 'grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_24rem] gap-space-md' : 'grid grid-cols-1 gap-space-lg lg:grid-cols-12')">
             {{-- The file --}}
-            <section :class="full || outer ? 'h-full min-h-0' : (@js($floating) ? '' : 'lg:col-span-8')" aria-label="Document">
+            <section :class="full || outer ? 'h-full min-h-0' : (@js($floating) ? 'lg:h-full lg:min-h-0' : 'lg:col-span-8')" aria-label="Document">
                 @if ($version->isPdf() && ! $version->fileExists())
                     <div class="flex h-[40vh] flex-col items-center justify-center gap-space-xs rounded-xl bg-surface-container-low p-space-lg text-center ring-1 ring-outline-variant/40">
                         <span class="material-symbols-outlined text-[32px] text-error">error</span>
@@ -123,7 +129,7 @@
                     </div>
                 @elseif ($version->isPdf())
                     @vite('resources/js/pdf-reader.js')
-                    <div :class="full || outer ? 'h-full' : 'h-[calc(100vh-6rem)] min-h-[32rem]'" class="flex flex-col overflow-hidden rounded-xl bg-surface-container-low ring-1 ring-outline-variant/40">
+                    <div :class="full || outer ? 'h-full' : 'h-[calc(100vh-6rem)] min-h-[32rem] lg:h-full lg:min-h-[24rem]'" class="flex flex-col overflow-hidden rounded-xl bg-surface-container-low ring-1 ring-outline-variant/40">
                         <div x-show="reader !== 'failed'" class="flex shrink-0 items-center gap-space-sm bg-inverse-surface px-space-sm py-space-xs text-inverse-on-surface">
                             <button type="button" x-show="chapters.length" x-cloak @click="showToc = ! showToc" :aria-pressed="showToc" aria-controls="review-toc" :aria-label="showToc ? 'Hide contents' : 'Show contents'" :title="showToc ? 'Hide contents' : 'Show contents'" class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md hover:bg-white/15" :class="showToc && 'bg-white/15'"><span class="material-symbols-outlined text-[18px]">toc</span></button>
                             <label class="flex items-center gap-1.5 font-label-md text-label-md">Page
