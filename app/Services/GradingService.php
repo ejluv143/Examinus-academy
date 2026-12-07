@@ -303,6 +303,64 @@ class GradingService
         return ['students' => $rows, 'missing' => array_values($missing), 'ready' => $missing === [] && $students->isNotEmpty() && $issued->isEmpty(), 'issued' => $issued->isNotEmpty()];
     }
 
+    /**
+     * One panelist's own evaluation in the shape of summary(): their values per student and part, the total they
+     * come to and the verdict that total would give. A value is null until that panelist has filled the part in.
+     *
+     * @return array{students: list<array>, missing: list<string>, ready: bool, issued: bool}
+     */
+    public function summaryFor(Defense $defense, User $scorer): array
+    {
+        $profile = $this->profile($defense->kind);
+        $rubric = $this->rubric($defense);
+        $scores = $defense->scores()->get();
+        $base = $this->summary($defense);
+
+        $base['students'] = collect($base['students'])->map(function (array $row) use ($defense, $profile, $rubric, $scores, $scorer) {
+            $values = [];
+            foreach ($profile['parts'] as $part) {
+                $memberId = $part['shared'] ? 0 : $row['member']->id;
+                $value = $this->valuesByScorer($scores, $part, $memberId, $rubric[$part['key']] ?? [])->get($scorer->id);
+                $values[$part['key']] = $value === null ? null : round($value, 2);
+            }
+            $complete = ! in_array(null, $values, true);
+            $total = $complete ? $this->round(array_sum($values)) : null;
+
+            return ['values' => $values, 'total' => $total, 'verdict' => $total !== null ? $this->verdict($defense->kind, $total) : null, 'complete' => $complete, 'issued' => false] + $row;
+        })->all();
+
+        return $base;
+    }
+
+    /**
+     * How far each panelist is: the parts of the form they have filled in, of the parts they have to.
+     *
+     * @return array<int, array{done: int, of: int}> user id => progress
+     */
+    public function progress(Defense $defense): array
+    {
+        $rubric = $this->rubric($defense);
+        $scores = $defense->scores()->get();
+        $memberIds = $defense->team->activeMembers()->pluck('id');
+        $out = [];
+
+        foreach ($this->scorers($defense) as $scorer) {
+            $done = $of = 0;
+            foreach ($this->profile($defense->kind)['parts'] as $part) {
+                if ($part['by'] !== 'panel') {
+                    continue;
+                }
+                foreach ($part['shared'] ? [0] : $memberIds->all() as $memberId) {
+                    $of++;
+                    $done += $this->valuesByScorer($scores, $part, $memberId, $rubric[$part['key']] ?? [])->has($scorer->user_id) ? 1 : 0;
+                }
+            }
+            $out[$scorer->user_id] = ['done' => $done, 'of' => $of];
+        }
+
+        return $out;
+    }
+
     /** The panel chair issues the verdict: every student's grade is written once and locked. */
     public function issue(Defense $defense, User $chair): void
     {
