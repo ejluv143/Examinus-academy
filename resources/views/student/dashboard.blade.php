@@ -109,6 +109,7 @@
                 </div>
                 <div class="font-body-sm text-body-sm opacity-80 md:col-span-4">
                     @if ($hearing->panel->isEmpty())Panel to be announced @else <span class="opacity-70">Panel</span><br>{{ $hearing->panel->map(fn ($m) => $m->user->name)->implode(', ') }} @endif
+                    @if ($hearing->kind === 'final')<div class="mt-space-sm"><a href="{{ route('student.defense.form', $hearing) }}" target="_blank" class="inline-flex items-center gap-1 font-label-md text-label-md font-semibold underline underline-offset-2"><span class="material-symbols-outlined text-[18px]">download</span>Evaluation form (PDF)</a></div>@endif
                 </div>
             </section>
         @endif
