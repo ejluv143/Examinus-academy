@@ -61,29 +61,48 @@
         <form method="POST" action="{{ route('evaluations.save', $defense) }}">
             @csrf
             @foreach ($profile['parts'] as $part)
-                @continue(! in_array($part['key'], $mineKeys, true) || empty($part['items']))
-                @php $cols = $part['shared'] ? [['id' => 0, 'name' => 'Rating']] : $students->map(fn ($m) => ['id' => $m->id, 'name' => $m->user->name])->all(); @endphp
+                @php $crit = $rubric[$part['key']] ?? []; @endphp
+                @continue(! in_array($part['key'], $mineKeys, true) || (empty($part['items']) && empty($crit)))
+                @php
+                    // A part scored with the coordinator's criteria keeps its 1 to 5 ratings; only the layout follows the paper form.
+                    $cols = $part['shared'] ? [['id' => 0, 'name' => 'Rating']] : $students->map(fn ($m) => ['id' => $m->id, 'name' => $m->user->name])->all();
+                    $lines = $crit ? collect($crit)->map(fn ($c) => ['key' => $c['key'], 'label' => $c['label'], 'max' => $c['weight'], 'rated' => true, 'description' => $c['description'] ?? null, 'checklist' => $c['checklist'] ?? [], 'evidence' => $c['evidence'] ?? null])->all() : $part['items'];
+                @endphp
                 <h2 class="mt-7 text-[13px] font-bold uppercase">{{ $titles[$part['key']] ?? $part['label'] }}</h2>
-                <div class="mt-1 overflow-x-auto" x-data="{ totals: {}, calc() { const t = {}; this.$root.querySelectorAll('input[data-col]').forEach(i => { t[i.dataset.col] = (t[i.dataset.col] || 0) + (parseFloat(i.value) || 0); }); this.totals = t; } }" x-init="calc()">
+                <div class="mt-1 overflow-x-auto" x-data="{ totals: {}, calc() { const t = {}; this.$root.querySelectorAll('[data-col]').forEach(i => { const v = parseFloat(i.value) || 0; t[i.dataset.col] = (t[i.dataset.col] || 0) + (i.dataset.weight ? (v / 5) * parseFloat(i.dataset.weight) * parseFloat(i.dataset.pmax) / 100 : v); }); Object.keys(t).forEach(k => { t[k] = Math.round(t[k] * 100) / 100; }); this.totals = t; } }" x-init="calc()">
                     <table class="w-full min-w-[36rem] border-collapse">
                         <thead>
                             <tr>
                                 <th class="{{ $th }}">Criteria</th>
-                                <th class="{{ $th }} w-24">{{ $part['shared'] ? 'Weight (%)' : 'Points' }}</th>
+                                <th class="{{ $th }} w-24">{{ $part['shared'] || $crit ? 'Weight (%)' : 'Points' }}</th>
                                 @foreach ($cols as $col)
                                     <th class="{{ $th }} {{ $part['shared'] ? 'w-28' : 'min-w-[6rem]' }} font-normal">@if ($part['shared']) <span class="font-bold">Rating</span> @else <span class="block border-b-2 border-slate-900 pb-0.5 text-[11px] font-semibold leading-tight">{{ $col['name'] }}</span><span class="text-[12px]">Name</span> @endif</th>
                                 @endforeach
                             </tr>
                         </thead>
                         <tbody>
-                            @foreach ($part['items'] as $item)
+                            @foreach ($lines as $item)
                                 <tr>
-                                    <td class="{{ $td }}">{{ $item['label'] }}</td>
-                                    <td class="{{ $td }} text-center">{{ $part['shared'] ? '' : '/' }}{{ $item['max'] }}</td>
+                                    <td class="{{ $td }}">{{ $item['label'] }}@if (! empty($item['description']))<span class="block text-[12px] text-slate-600">{{ $item['description'] }}</span>@endif
+                                        @if (! empty($item['checklist']) || ! empty($item['evidence']))
+                                            <details class="mt-0.5 text-[12px]"><summary class="cursor-pointer font-semibold text-sky-700">Checklist and evidence</summary>
+                                                @if (! empty($item['checklist']))<ul class="mt-1 list-disc space-y-0.5 pl-5">@foreach ($item['checklist'] as $q)<li>{{ $q }}</li>@endforeach</ul>@endif
+                                                @if (! empty($item['evidence']))<p class="mt-1 text-slate-600"><span class="font-semibold">Suggested evidence:</span> {{ $item['evidence'] }}</p>@endif
+                                            </details>
+                                        @endif
+                                    </td>
+                                    <td class="{{ $td }} text-center">{{ $part['shared'] || ! empty($item['rated']) ? '' : '/' }}{{ rtrim(rtrim(number_format($item['max'], 2), '0'), '.') }}</td>
                                     @foreach ($cols as $col)
                                         <td class="{{ $b }} p-0">
+                                            @if (! empty($item['rated']))
+                                                <select data-col="{{ $col['id'] }}" data-weight="{{ $item['max'] }}" data-pmax="{{ $part['max'] }}" @change="calc()" name="scores[{{ $part['key'] }}][{{ $item['key'] }}]{{ $part['shared'] ? '' : '['.$col['id'].']' }}" aria-label="{{ $item['label'] }}{{ $part['shared'] ? '' : ' for '.$col['name'] }}" class="{{ $input }}">
+                                                    <option value="">–</option>
+                                                    @foreach ([5, 4, 3, 2, 1] as $n)<option value="{{ $n }}" @selected((int) old('scores.'.$part['key'].'.'.$item['key'].($part['shared'] ? '' : '.'.$col['id']), $values[$part['key'].'|'.$item['key'].'|'.$col['id']] ?? 0) === $n)>{{ $n }} · {{ $scale[$n][0] }}</option>@endforeach
+                                                </select>
+                                            @else
                                             <input type="number" data-col="{{ $col['id'] }}" @input="calc()" name="scores[{{ $part['key'] }}][{{ $item['key'] }}]{{ $part['shared'] ? '' : '['.$col['id'].']' }}" min="0" max="{{ $item['max'] }}" step="0.25" aria-label="{{ $item['label'] }}{{ $part['shared'] ? '' : ' for '.$col['name'] }}"
                                                 value="{{ old('scores.'.$part['key'].'.'.$item['key'].($part['shared'] ? '' : '.'.$col['id']), $values[$part['key'].'|'.$item['key'].'|'.$col['id']] ?? '') }}" class="{{ $input }}">
+                                            @endif
                                         </td>
                                     @endforeach
                                 </tr>

@@ -124,7 +124,7 @@ test('a part whose weights do not add up to 100 stays a single score', function 
 
 test('panelists rate each criterion from 1 to 5 and the guides formula gives the points', function () {
     $this->criteria->loadIsoDefaults('final', 'output', $this->coordinator);
-    $this->actingAs($this->panel[0])->get(route('evaluations.show', $this->final))->assertSee('worth 60 points')->assertSee('Functional suitability')->assertSee('All stated objectives and approved requirements are implemented.')->assertSee('Suggested evidence:');
+    $this->actingAs($this->panel[0])->get(route('evaluations.show', $this->final))->assertSee('EVALUATION FOR CAPSTONE FINAL DEFENSE')->assertSee('group grade (60%)')->assertSee('Functional suitability')->assertSee('All stated objectives and approved requirements are implemented.')->assertSee('Suggested evidence:');
 
     rateOutput($this, 5);
     $ids = RubricCriterion::pluck('id', 'label');
@@ -226,6 +226,8 @@ test('with criteria the whole verdict still works end to end', function () {
     $summary = $this->grading->summary($this->final->fresh());
 
     expect($summary['students'][0]['total'])->toBe(68.0)->and($summary['students'][0]['verdict'])->toBe('Re-defense')->and($summary['ready'])->toBeTrue();
+    $this->actingAs($this->panel[0])->get(route('evaluations.show', $this->final))->assertOk()->assertSee('group grade (60%)')->assertSee('Issue verdict');
+    $this->actingAs($this->panel[1])->get(route('evaluations.show', $this->final))->assertOk()->assertDontSee('Issue verdict');
     $this->actingAs($this->panel[0])->post(route('evaluations.issue', $this->final))->assertSessionHasNoErrors();
     expect(Grade::count())->toBe(3)->and(Grade::first()->components['output'])->toBe(48);
 });
@@ -335,7 +337,7 @@ test('a final defense uses the official paper form by default, even when criteri
 
 test('turning criteria on makes a final defense use them, and a defense keeps what it started with', function () {
     $this->criteria->loadIsoDefaults('final', 'output', $this->coordinator);
-    $this->actingAs($this->panel[0])->get(route('evaluations.show', $this->final))->assertOk()->assertSee('Your scores')->assertSee('Functional suitability');
+    $this->actingAs($this->panel[0])->get(route('evaluations.show', $this->final))->assertOk()->assertSee('EVALUATION FOR CAPSTONE FINAL DEFENSE')->assertSee('Functional suitability')->assertSee('5 · Excellent')->assertDontSee('Your scores');
 
     rateOutput($this, 5);
     config(['grading.final_uses_criteria' => false]);
