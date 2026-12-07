@@ -357,3 +357,22 @@ test('the downloadable form shows the scores the page shows', function () {
     $page = $this->actingAs($this->panel[0])->get(route('evaluations.form', $this->final))->assertOk();
     $page->assertSee('>48<', false)->assertSee('>15<', false)->assertSee('>17<', false)->assertSee('>20<', false);
 });
+
+test('a student on the team can download the blank evaluation form, with no panel scores, and nobody else can', function () {
+    config(['grading.final_uses_criteria' => false]);
+    $member = $this->team->activeMembers()->first();
+    $this->actingAs($this->panel[0])->post(route('evaluations.save', $this->final), ['scores' => [
+        'output' => ['objectives' => 21, 'modules' => 22, 'debugging' => 8],
+        'oral' => ['comprehension' => [$member->id => 9], 'contribution' => [$member->id => 4], 'delivery' => [$member->id => 3]],
+        'skills' => ['demonstrated' => [$member->id => 17]],
+    ]])->assertSessionHasNoErrors();
+
+    $page = $this->actingAs($member->user)->get(route('student.defense.form', $this->final))->assertOk();
+    $page->assertSee('EVALUATION FOR CAPSTONE FINAL DEFENSE')->assertSee($member->user->name)->assertDontSee('>51<', false)->assertDontSee('>17<', false);
+
+    $this->actingAs($member->user)->get(route('student.dashboard'))->assertOk()->assertSee(route('student.defense.form', $this->final), false)->assertSee('Evaluation form (PDF)');
+    $this->actingAs(User::factory()->student()->create())->get(route('student.defense.form', $this->final))->assertForbidden();
+    $this->actingAs($this->panel[0])->get(route('student.defense.form', $this->final))->assertForbidden();
+    $proposal = Defense::create(['team_id' => $this->team->id, 'kind' => 'proposal', 'scheduled_at' => now()->addDay(), 'venue' => 'Hall B']);
+    $this->actingAs($member->user)->get(route('student.defense.form', $proposal))->assertNotFound();
+});

@@ -81,7 +81,7 @@
 </head>
 <body>
     <div class="bar">
-        <a class="plain" href="{{ route('evaluations.show', $defense) }}">← Back</a>
+        <a class="plain" href="{{ $back ?? route('evaluations.show', $defense) }}">← Back</a>
         <button type="button" onclick="window.print()">Print / Save as PDF</button>
         <span>Choose “Save as PDF” as the printer to download a copy. A4, margins set for you.</span>
     </div>
