@@ -46,35 +46,43 @@
         @else
             <ul class="mt-space-sm divide-y divide-outline-variant/40 rounded-xl bg-surface-container-lowest ring-1 ring-outline-variant/40">
                 @foreach ($instruments as $i)
-                    <li class="flex flex-col justify-between gap-space-sm p-space-md lg:flex-row lg:items-center" x-data>
+                    @php
+                        $state = $i->isFinal() ? ($i->review?->isApproved() ? ['Approved', 'bg-emerald-100 text-emerald-800'] : ['With adviser', 'bg-emerald-100 text-emerald-800']) : ['Draft', 'bg-amber-100 text-amber-800'];
+                        $reviewed = $i->review?->reviewed_at;
+                    @endphp
+                    <li class="flex items-center justify-between gap-space-md p-space-md">
                         <div class="min-w-0">
                             <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
                                 <span class="truncate font-label-md text-label-md font-semibold text-on-surface">{{ $i->title }}</span>
-                                <span class="rounded-full bg-surface-container px-2 py-0.5 font-label-sm text-label-sm text-secondary">{{ $i->typeLabel() }}</span>
-                                <span class="rounded-full px-2 py-0.5 font-label-sm text-label-sm font-semibold {{ $i->isFinal() ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800' }}">{{ $i->isFinal() ? ($i->review?->isApproved() ? 'Approved' : 'Shared with adviser') : 'Draft' }}</span>
+                                <span class="rounded-full px-2 py-0.5 font-label-sm text-label-sm font-semibold {{ $state[1] }}">{{ $state[0] }}</span>
                             </div>
                             <div class="mt-0.5 font-body-sm text-body-sm text-secondary">
-                                {{ $i->isUpload() ? 'Uploaded file: '.$i->original_name.' ('.number_format($i->size / 1024).' KB)' : 'Filled in here' }}
-                                · updated {{ $i->updated_at->diffForHumans() }}@if ($i->editor) by {{ $i->editor->name }}@endif
+                                {{ $i->typeLabel() }}@if ($i->isUpload()) · Uploaded file: {{ $i->original_name }}@endif · updated {{ $i->updated_at->diffForHumans() }}
+                                @if ($reviewed) · Adviser's review: {{ $i->review->label() }}@if ($i->review->total !== null) ({{ rtrim(rtrim(number_format((float) $i->review->total, 2), '0'), '.') }} / 100)@endif @endif
                             </div>
-                            @include('student.instruments.review-banner', ['review' => $i->review, 'compact' => true])
                         </div>
-                        <div class="flex flex-wrap items-center gap-x-space-md gap-y-space-xs font-label-md text-label-md font-semibold">
-                            @if ($i->isFinal() || $i->review?->reviewed_at)<a href="{{ route('instruments.review', $i) }}" class="inline-flex items-center gap-1 text-primary hover:underline"><span class="material-symbols-outlined text-[16px]">forum</span>Review</a>@endif
+
+                        <div class="flex shrink-0 items-center gap-space-xs" x-data="{ menu: false }" @click.outside="menu = false" @keydown.escape.window="menu = false">
                             @if ($i->isUpload())
-                                <a href="{{ route('instruments.file', $i) }}" class="inline-flex items-center gap-1 text-primary hover:underline"><span class="material-symbols-outlined text-[16px]">download</span>Download</a>
+                                <a href="{{ route('instruments.file', $i) }}" class="rounded-lg bg-surface-container px-space-md py-space-xs font-label-md text-label-md font-semibold text-on-surface hover:bg-surface-container-high">Download</a>
                             @else
-                                <a href="{{ route('student.instruments.edit', $i) }}" class="inline-flex items-center gap-1 text-primary hover:underline"><span class="material-symbols-outlined text-[16px]">edit</span>Open</a>
-                                <a href="{{ route('instruments.print', $i) }}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-primary hover:underline"><span class="material-symbols-outlined text-[16px]">print</span>Print</a>
+                                <a href="{{ route('student.instruments.edit', $i) }}" class="rounded-lg bg-surface-container px-space-md py-space-xs font-label-md text-label-md font-semibold text-on-surface hover:bg-surface-container-high">{{ $i->isLocked() ? 'View' : 'Open' }}</a>
                             @endif
-                            @if ($i->isLocked())
-                                <span class="inline-flex items-center gap-1 text-secondary"><span class="material-symbols-outlined text-[16px]">lock</span>Locked</span>
-                            @else
-                                <form method="POST" action="{{ route('student.instruments.share', $i) }}">@csrf<button class="text-secondary hover:text-on-surface hover:underline">{{ $i->isFinal() ? 'Take back' : ($i->review?->isReturned() ? 'Share again' : 'Share with adviser') }}</button></form>
-                                <form method="POST" action="{{ route('student.instruments.destroy', $i) }}" x-ref="del{{ $i->id }}">@csrf @method('DELETE')
-                                    <button type="button" class="text-rose-600 hover:underline" @click="$dispatch('confirm-action', { title: 'Delete this form?', text: 'This cannot be undone.', confirm: 'Delete', tone: 'danger', icon: 'delete', run: () => $refs.del{{ $i->id }}.submit() })">Delete</button>
-                                </form>
-                            @endif
+                            <div class="relative">
+                                <button type="button" @click="menu = ! menu" :aria-expanded="menu" aria-label="More actions for {{ $i->title }}" class="flex h-9 w-9 items-center justify-center rounded-lg text-secondary hover:bg-surface-container"><span class="material-symbols-outlined text-[20px]">more_horiz</span></button>
+                                <div x-show="menu" x-cloak class="absolute right-0 z-20 mt-1 w-48 rounded-xl bg-surface-container-lowest py-1 font-label-md text-label-md shadow-lg ring-1 ring-outline-variant/60">
+                                    @if ($i->isFinal() || $reviewed)<a href="{{ route('instruments.review', $i) }}" class="flex items-center gap-2 px-space-md py-space-xs text-on-surface hover:bg-surface-container"><span class="material-symbols-outlined text-[18px]">forum</span>Adviser's review</a>@endif
+                                    @unless ($i->isUpload())<a href="{{ route('instruments.print', $i) }}" target="_blank" rel="noopener" class="flex items-center gap-2 px-space-md py-space-xs text-on-surface hover:bg-surface-container"><span class="material-symbols-outlined text-[18px]">print</span>Print</a>@endunless
+                                    @if ($i->isLocked())
+                                        <span class="flex items-center gap-2 px-space-md py-space-xs text-secondary"><span class="material-symbols-outlined text-[18px]">lock</span>Locked</span>
+                                    @else
+                                        <form method="POST" action="{{ route('student.instruments.share', $i) }}">@csrf<button class="flex w-full items-center gap-2 px-space-md py-space-xs text-left text-on-surface hover:bg-surface-container"><span class="material-symbols-outlined text-[18px]">send</span>{{ $i->isFinal() ? 'Take back' : ($i->review?->isReturned() ? 'Share again' : 'Share with adviser') }}</button></form>
+                                        <form method="POST" action="{{ route('student.instruments.destroy', $i) }}" x-ref="del{{ $i->id }}">@csrf @method('DELETE')
+                                            <button type="button" class="flex w-full items-center gap-2 px-space-md py-space-xs text-left text-rose-600 hover:bg-surface-container" @click="menu = false; $dispatch('confirm-action', { title: 'Delete this form?', text: 'This cannot be undone.', confirm: 'Delete', tone: 'danger', icon: 'delete', run: () => $refs.del{{ $i->id }}.submit() })"><span class="material-symbols-outlined text-[18px]">delete</span>Delete</button>
+                                        </form>
+                                    @endif
+                                </div>
+                            </div>
                         </div>
                     </li>
                 @endforeach

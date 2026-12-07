@@ -40,7 +40,7 @@ function ShapeNode({ id, data, selected }) {
                 {editing ? (
                     <input autoFocus value={text} maxLength={120} onChange={(e) => setText(e.target.value)} onBlur={finish}
                         onKeyDown={(e) => { if (e.key === 'Enter') finish(); if (e.key === 'Escape') setEditing(false); }}
-                        className="nodrag w-32 rounded border border-indigo-400 bg-white px-1 text-center text-[13px] text-slate-900" />
+                        className="nodrag w-32 rounded border border-indigo-400 bg-white px-1 text-center text-[13px] text-slate-900 dark:!bg-slate-950 dark:!text-slate-100" />
                 ) : data.label}
             </div>
             {[Position.Top, Position.Right, Position.Bottom, Position.Left].map((p) => (
@@ -164,7 +164,7 @@ function Flow({ graph, onChange }) {
                 {selectedEdge ? (
                     <label className="flex items-center gap-1">Arrow label
                         <input value={typeof selectedEdge.label === 'string' ? selectedEdge.label : ''} maxLength={120} onChange={(e) => labelEdge(e.target.value)} placeholder="e.g. Yes"
-                            className="rounded-md border border-slate-300 bg-white px-1.5 py-0.5 text-xs text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100" /></label>
+                            className="rounded-md border border-slate-300 bg-white px-1.5 py-0.5 text-xs text-slate-900 dark:border-slate-600 dark:!bg-slate-800 dark:!text-slate-100" /></label>
                 ) : <span>Drag the dots on a box to draw an arrow. Double-click a box to rename it. Click an arrow to label it. Press Delete to remove the selected item.</span>}
             </div>
         </div>

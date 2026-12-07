@@ -107,7 +107,9 @@ test('approving needs every criterion scored, then it locks the form and tells t
 
     // The team reads the score and remarks, and the form is locked.
     $this->actingAs($this->member);
-    $this->get(route('student.instruments.index'))->assertOk()->assertSee("Adviser's review: Approved", false)->assertSee('90 / 100')->assertSee('Excellent')->assertSee('Well done.')->assertSee('Locked');
+    $this->get(route('student.instruments.index'))->assertOk()->assertSee("Adviser's review: Approved", false)->assertSee('90 / 100')->assertSee('Locked');
+    // The rating and remarks are on the form's review page, not crowded into the list.
+    $this->get(route('instruments.review', $i))->assertOk()->assertSee('Excellent')->assertSee('Well done.');
     $this->get(route('student.instruments.edit', $i))->assertOk()->assertSee('approved and locked');
     $this->putJson(route('student.instruments.update', $i), ['title' => 'Changed', 'data' => $i->data])->assertForbidden();
     $this->post(route('student.instruments.share', $i))->assertForbidden();
