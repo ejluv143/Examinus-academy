@@ -78,7 +78,7 @@ flowchart LR
   B[Browser<br/>Blade + Livewire, PDF.js] -->|HTTPS| W[cPanel Apache<br/>PHP-FPM]
   W --> A[Laravel app]
   A --> DB[(MySQL)]
-  A --> FS[(Private storage<br/>outside the web root (sites/))]
+  A --> FS[(Private storage<br/>outside the web root (public/))]
   A --> M[cPanel SMTP]
   C[cPanel cron every minute] -->|artisan schedule:run| A
   A --> Q[(jobs table<br/>database queue)]
@@ -106,11 +106,11 @@ flowchart LR
 
 ### 4.4 Deployment
 ```
-/home/<user>/examinus-academy/      app code, vendor, storage, .env   (outside web root)
-/home/<user>/sites/                 web root: contents of Laravel public/ (index.php points one level up)
+/home/<user>/sites/examinus-academy/          app code, vendor, storage, .env   (outside web root)
+/home/<user>/sites/examinus-academy/public/   web root: the domain's document root
 ```
 - Deploy: build assets and run `composer install --no-dev` locally, zip, upload and extract (or cPanel Git Version Control), then `php artisan migrate --force`, `config:cache`, `route:cache`.
-- Cron: `* * * * * php /home/<user>/examinus-academy/artisan schedule:run`.
+- Cron: `* * * * * php /home/<user>/sites/examinus-academy/artisan schedule:run`.
 - `storage:link` is not used (files are never public).
 - Environments: local (Docker, MySQL 8.0), staging subdomain `academy-test.<domain>` **[confirm]**, production.
 

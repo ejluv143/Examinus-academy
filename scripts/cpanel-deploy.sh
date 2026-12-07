@@ -3,18 +3,20 @@
 # Deploy from cPanel's Git Version Control (run by .cpanel.yml from the repository clone).
 # See docs/deploy-cpanel.md, "Deploying with cPanel Git Version Control".
 #
+# Layout: the app lives in APP_PATH (default ~/sites/examinus-academy) and the domain's document root is its
+# public/ folder, so .env, storage/ and the code stay out of reach of the web.
+#
 # The clone has no vendor/, no built assets and no WordCraft (none are in git), so this script:
 #   1. builds the release in <APP_PATH>.build: Composer packages, WordCraft, CSS and JS (needs Node.js and npm).
 #      The site stays up meanwhile, and a failed build changes nothing that is live.
-#   2. puts the site in maintenance mode and keeps the running version in <path>.previous for a rollback
+#   2. puts the site in maintenance mode and keeps the running version in <APP_PATH>.previous for a rollback
 #      (code only, not the database)
-#   3. copies the build to APP_PATH (outside the web root), keeping .env, storage/ and bootstrap/cache/
-#   4. copies public/ to PUBLIC_PATH with index.php pointing at APP_PATH
-#   5. migrates, refreshes the caches and ends maintenance mode
+#   3. copies the build to APP_PATH, keeping .env, storage/, bootstrap/cache/, public/.well-known/ and the PHP
+#      handler lines cPanel adds to public/.htaccess
+#   4. migrates, refreshes the caches and ends maintenance mode
 #
 # Settings: ~/.examinus-academy-deploy (optional, shell syntax), for example
-#   APP_PATH=$HOME/examinus-academy
-#   PUBLIC_PATH=$HOME/sites
+#   APP_PATH=$HOME/sites/examinus-academy
 #   PHP_BIN=/opt/cpanel/ea-php83/root/usr/bin/php
 #   COMPOSER_BIN=/opt/cpanel/composer/bin/composer
 #   NPM_BIN=npm
@@ -25,14 +27,14 @@ SETTINGS="${DEPLOY_SETTINGS:-$HOME/.examinus-academy-deploy}"
 # shellcheck disable=SC1090
 [ -f "$SETTINGS" ] && . "$SETTINGS"
 
-APP_PATH="${APP_PATH:-$HOME/examinus-academy}"
-PUBLIC_PATH="${PUBLIC_PATH:-$HOME/sites}"
+APP_PATH="${APP_PATH:-$HOME/sites/examinus-academy}"
 PHP_BIN="${PHP_BIN:-php}"
 COMPOSER_BIN="${COMPOSER_BIN:-composer}"
 NPM_BIN="${NPM_BIN:-npm}"
 APP_PATH="${APP_PATH%/}"
-PUBLIC_PATH="${PUBLIC_PATH%/}"
 BUILD="$APP_PATH.build"
+HANDLER_BEGIN='# php -- BEGIN cPanel-generated handler'
+HANDLER_END='# php -- END cPanel-generated handler'
 
 WENT_DOWN=0
 say() { printf '\n==> %s\n' "$*"; }
@@ -51,12 +53,12 @@ command -v "$COMPOSER_BIN" >/dev/null || fail "Composer ($COMPOSER_BIN) not foun
 command -v "$NPM_BIN" >/dev/null \
   || fail "npm ($NPM_BIN) not found, so the CSS and JS cannot be built here. Ask IT for Node.js, set NPM_BIN in $SETTINGS, or deploy the release zip instead (docs/deploy-cpanel.md)."
 [ -f "$APP_PATH/.env" ] || fail "$APP_PATH/.env is missing. Create it from .env.cpanel.example first (docs/deploy-cpanel.md, First install)."
-# public_html holds another site on this account; the app has its own web root (sites/ by default).
-# Resolve links first: cPanel's ~/www is a link to public_html.
-REAL_PUBLIC="$(readlink -f "$PUBLIC_PATH" 2>/dev/null || echo "$PUBLIC_PATH")"
-case "$(basename "$PUBLIC_PATH")/$(basename "$REAL_PUBLIC")" in public_html/*|www/*|*/public_html) fail "PUBLIC_PATH is $PUBLIC_PATH. This app must not write to public_html (or www, its link); use \$HOME/sites (set it in $SETTINGS)." ;; esac
-case "$PUBLIC_PATH/" in "$APP_PATH/"*) fail "PUBLIC_PATH must not be inside APP_PATH." ;; esac
-case "$APP_PATH/" in "$PUBLIC_PATH/"*) fail "APP_PATH must not be inside the web root ($PUBLIC_PATH)." ;; esac
+grep -Eq '^APP_KEY=["'"'"']?base64:' "$APP_PATH/.env" \
+  || fail "APP_KEY in $APP_PATH/.env is empty. Generate one first (docs/deploy-cpanel.md, First install)."
+
+# The domain must serve APP_PATH/public, and nothing may serve a folder above it (that would put .env and the
+# uploads on the web). SKIP_DOCROOT_CHECK=1 in the settings file skips the cPanel lookup after a check by hand.
+SKIP_DOCROOT_CHECK="${SKIP_DOCROOT_CHECK:-0}" bash "$REPO/scripts/check-docroot.sh" "$APP_PATH" "$PHP_BIN" || fail "see above."
 
 artisan() { ( cd "$APP_PATH" && "$PHP_BIN" artisan "$@" ); }
 
@@ -80,38 +82,34 @@ rm -rf "$BUILD/public/build"
 ( cd "$BUILD" && "$NPM_BIN" ci --no-audit --no-fund && "$NPM_BIN" run build )
 [ -f "$BUILD/public/build/manifest.json" ] || fail "the asset build did not produce public/build/manifest.json."
 
-STAGE="$(mktemp -d)"
-trap 'rm -rf "$STAGE"' EXIT
-bash "$BUILD/scripts/prepare-public.sh" "$BUILD/public" "$STAGE" "'$APP_PATH/"
-
 # ---- 2. maintenance mode and the rollback copy --------------------------------------------------------------
 if [ -f "$APP_PATH/artisan" ] && [ -f "$APP_PATH/vendor/autoload.php" ]; then
   say "Maintenance mode on"
   artisan down --retry=60 || true
   WENT_DOWN=1
 
-  say "Keeping the running version in .previous"
+  say "Keeping the running version in $APP_PATH.previous"
   rsync -a --delete --exclude='/.env' --exclude='/storage/' --exclude='/bootstrap/cache/' \
     "$APP_PATH/" "$APP_PATH.previous/"
-  rsync -a --delete "$PUBLIC_PATH/" "$PUBLIC_PATH.previous/"
 fi
 
 # ---- 3. app -------------------------------------------------------------------------------------------------
+# cPanel's MultiPHP Manager writes the domain's PHP version into public/.htaccess; keep those lines.
+HANDLER="$(sed -n "/^$HANDLER_BEGIN/,/^$HANDLER_END/p" "$APP_PATH/public/.htaccess" 2>/dev/null || true)"
+
 say "Copying the build to $APP_PATH"
+mkdir -p "$APP_PATH"
 rsync -a --delete --exclude='/.env' --exclude='/storage/' --exclude='/bootstrap/cache/' --exclude='/node_modules/' \
+  --exclude='/public/.well-known/' \
   "$BUILD/" "$APP_PATH/"
+[ -n "$HANDLER" ] && printf '\n%s\n' "$HANDLER" >> "$APP_PATH/public/.htaccess"
 mkdir -p "$APP_PATH/storage/app" "$APP_PATH/storage/logs" "$APP_PATH/storage/framework/cache/data" \
          "$APP_PATH/storage/framework/sessions" "$APP_PATH/storage/framework/views" "$APP_PATH/bootstrap/cache"
 # Cached config, routes and package lists from the old version could name classes that are gone.
 rm -f "$APP_PATH"/bootstrap/cache/*.php
 artisan package:discover
 
-# ---- 4. web root --------------------------------------------------------------------------------------------
-say "Updating the web root $PUBLIC_PATH"
-# No --delete: the web root may hold files that are not ours (.well-known for SSL, for example).
-rsync -a "$STAGE/" "$PUBLIC_PATH/"
-
-# ---- 5. database, caches, back up ---------------------------------------------------------------------------
+# ---- 4. database, caches, back up ---------------------------------------------------------------------------
 say "Migrating and caching"
 artisan migrate --force
 artisan config:cache
@@ -121,4 +119,4 @@ artisan event:cache
 
 artisan up
 WENT_DOWN=0
-say "Deployed $(git -C "$REPO" rev-parse --short HEAD 2>/dev/null || echo '') to $APP_PATH and $PUBLIC_PATH"
+say "Deployed $(git -C "$REPO" rev-parse --short HEAD 2>/dev/null || echo '') to $APP_PATH (document root: $APP_PATH/public)"

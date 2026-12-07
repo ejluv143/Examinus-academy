@@ -466,15 +466,15 @@ On a machine where `npm` cannot install (an exFAT drive), build the assets first
 
 The zip holds two folders:
 
-- `examinus-academy/`: the app with production dependencies only. Upload it to your home folder, next to `sites/`.
-- `sites/`: the web root, the contents of `public/`, with `index.php` already pointing at `../examinus-academy`.
+- `sites/examinus-academy/`: the app with production dependencies only. Extract it in your home folder.
+- `sites/examinus-academy/public/`: the web root. Point the domain's document root here.
 
 ### Deploying from Actions
 
 The deploy job is **off by default**. It runs only when someone starts `release.yml` by hand and ticks **deploy**, and it waits for approval of the `production` environment. Before it can work:
 
 1. School IT confirms SSH access, the paths and PHP 8.3 ([#9](https://github.com/ejluv143/Examinus-academy/issues/9)).
-2. In the repository settings create the **production** environment, add required reviewers, and add the secrets `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`, `DEPLOY_APP_PATH` (`/home/<user>/examinus-academy`) and `DEPLOY_PUBLIC_PATH` (`/home/<user>/sites`; the job refuses `public_html`), and `DEPLOY_PORT` if it is not 22.
+2. In the repository settings create the **production** environment, add required reviewers, and add the secrets `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS` and `DEPLOY_APP_PATH` (`/home/<user>/sites/examinus-academy`; the job refuses `public_html`), and `DEPLOY_PORT` if it is not 22. Before uploading, the job checks on the server that a domain serves `<DEPLOY_APP_PATH>/public` and that none serves a folder above it.
 3. Create `.env` and the `storage/` folders on the server once by hand. A deploy never overwrites them.
 
 The job copies the running version to `<path>.previous` on the server (for a rollback), uploads the files, then runs `php artisan down`, `migrate --force`, the config, route and view caches, and `up`.
@@ -486,11 +486,11 @@ Recommended: protect `main` in the repository settings and require the **Code st
 Production is the school's cPanel server. The full runbook (first install, updates, rollback, backup and restore, troubleshooting) is [`docs/deploy-cpanel.md`](docs/deploy-cpanel.md). In short:
 
 1. Build the package (see [CI/CD](#cicd)).
-2. Upload `examinus-academy/` and `sites/` to your home folder, side by side, and point the domain's document root at `sites/`. An existing `public_html` is not touched.
+2. Extract it in your home folder, which creates `~/sites/examinus-academy`, and point the domain's document root at `~/sites/examinus-academy/public`. An existing `public_html` is not touched.
 3. Copy `.env.cpanel.example` to `.env` and fill in the cPanel database and mail account, then run `php artisan key:generate --force` (first install only), `php artisan migrate --force` and the caches.
 4. Add the one-minute cron: `* * * * * php /path/to/artisan schedule:run`.
 
-When the server has Composer and Node.js, cPanel's Git Version Control can deploy instead of the zip: `.cpanel.yml` runs `scripts/cpanel-deploy.sh`, which builds on the server and then swaps the release in under maintenance mode (see the runbook).
+When the server has Composer and Node.js, cPanel's Git Version Control can deploy instead of the zip: `.cpanel.yml` runs `scripts/cpanel-deploy.sh`, which checks the document root, builds on the server and then swaps the release in under maintenance mode (see the runbook).
 
 The repository also ships a container build for Render, with a `render.yaml` blueprint, `Dockerfile.render`, and `docker/render/` (Apache, entrypoint and PHP settings). It runs against a managed MariaDB or MySQL database such as Aiven. The steps are in [`docs/deploy-render.md`](docs/deploy-render.md). `TRUSTED_PROXIES` is set so HTTPS and redirects work behind Render's load balancer. `ACADEMY_MCP_ENABLED` turns the AI connector section on or off in settings.
 

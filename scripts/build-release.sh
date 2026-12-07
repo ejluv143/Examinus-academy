@@ -5,8 +5,8 @@
 #   bash scripts/build-release.sh
 #
 # Result: dist/examinus-academy.zip containing
-#   examinus-academy/   the app (production dependencies only), next to sites/ (outside the web root)
-#   sites/              the web root: the contents of public/, with index.php pointing at ../examinus-academy
+#   sites/examinus-academy/          the app (production dependencies only), for ~/sites/examinus-academy
+#   sites/examinus-academy/public/   the web root: point the domain's document root here
 #
 # Options (environment variables):
 #   SKIP_ASSETS=1   reuse the existing public/build instead of running npm (for machines where npm cannot
@@ -18,8 +18,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DIST="$ROOT/dist"
 STAGE="$DIST/stage"
-APP="$STAGE/examinus-academy"
-PUBLIC="$STAGE/sites"
+APP="$STAGE/sites/examinus-academy"
 
 say() { printf '\n==> %s\n' "$*"; }
 
@@ -36,18 +35,20 @@ fi
 
 say "Copying the application"
 rm -rf "$DIST"
-mkdir -p "$APP" "$PUBLIC"
+mkdir -p "$APP"
 tar -c \
   --exclude='./.git' --exclude='./.github' --exclude='./.env' --exclude='./.env.*' \
   --exclude='./node_modules' --exclude='./vendor' --exclude='./dist' --exclude='./build' \
   --exclude='./tests' --exclude='./docker' --exclude='./docs' --exclude='./scripts' \
   --exclude='./Dockerfile' --exclude='./docker-compose.yml' --exclude='./.dockerignore' \
   --exclude='./.cpanel.yml' --exclude='./AGENTS.md' --exclude='./CLAUDE.md' --exclude='./.ai' --exclude='./.mcp.json' --exclude='./boost.json' --exclude='./phpunit.xml' --exclude='./package.json' --exclude='./package-lock.json' --exclude='./vite.config.js' \
-  --exclude='./public' --exclude='./storage/logs' --exclude='./storage/framework' \
+  --exclude='./public/hot' --exclude='./storage/logs' --exclude='./storage/framework' \
   --exclude='./bootstrap/cache' --exclude='*.sqlite' --exclude='.phpunit.result.cache' \
   . | tar -x -C "$APP"
 cp .env.example "$APP/.env.example"
 cp .env.cpanel.example "$APP/.env.cpanel.example"
+# The deploy job runs this on the server before uploading.
+mkdir -p "$APP/scripts" && cp scripts/check-docroot.sh "$APP/scripts/"
 
 # Empty runtime folders the app needs to write to.
 mkdir -p "$APP/storage/logs" "$APP/storage/framework/cache/data" "$APP/storage/framework/sessions" \
@@ -55,10 +56,6 @@ mkdir -p "$APP/storage/logs" "$APP/storage/framework/cache/data" "$APP/storage/f
 
 say "Installing production dependencies"
 ( cd "$APP" && composer install --no-dev --prefer-dist --no-interaction --no-progress --no-scripts --optimize-autoloader )
-
-say "Preparing sites/ (the web root)"
-# The app lives one folder up, in examinus-academy/, and public files live in sites/.
-bash scripts/prepare-public.sh public "$PUBLIC" "__DIR__.'/../examinus-academy/"
 
 say "Writing the release note"
 {
@@ -71,7 +68,7 @@ say "Zipping"
 if command -v zip >/dev/null 2>&1; then
   ( cd "$STAGE" && zip -qr "$DIST/examinus-academy.zip" . )
 else
-  ( cd "$STAGE" && python3 -m zipfile -c "$DIST/examinus-academy.zip" examinus-academy sites RELEASE.txt )
+  ( cd "$STAGE" && python3 -m zipfile -c "$DIST/examinus-academy.zip" sites RELEASE.txt )
 fi
 
 say "Done: $DIST/examinus-academy.zip ($(du -h "$DIST/examinus-academy.zip" | cut -f1))"

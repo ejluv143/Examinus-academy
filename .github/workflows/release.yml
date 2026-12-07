@@ -68,8 +68,8 @@ jobs:
       DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
       DEPLOY_PORT: ${{ secrets.DEPLOY_PORT || '22' }}
       DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
-      DEPLOY_APP_PATH: ${{ secrets.DEPLOY_APP_PATH }}       # for example /home/<user>/examinus-academy
-      DEPLOY_PUBLIC_PATH: ${{ secrets.DEPLOY_PUBLIC_PATH }} # for example /home/<user>/sites
+      # The app folder; the domain's document root is its public/ folder.
+      DEPLOY_APP_PATH: ${{ secrets.DEPLOY_APP_PATH }}       # for example /home/<user>/sites/examinus-academy
     steps:
       - uses: actions/download-artifact@v8
         with:
@@ -77,17 +77,15 @@ jobs:
 
       - name: Check the deploy settings
         run: |
-          for v in DEPLOY_HOST DEPLOY_USER DEPLOY_APP_PATH DEPLOY_PUBLIC_PATH; do
+          for v in DEPLOY_HOST DEPLOY_USER DEPLOY_APP_PATH; do
             if [ -z "${!v}" ]; then echo "::error::Secret $v is not set in the production environment"; exit 1; fi
           done
           # The rollback copy goes to <path>.previous; with a trailing slash it would land inside the live folder.
-          for v in DEPLOY_APP_PATH DEPLOY_PUBLIC_PATH; do
-            case "${!v}" in */) echo "::error::Secret $v must not end in /"; exit 1;; esac
-          done
-          # public_html holds another site on the account; the app has its own web root (sites/).
-          # www is cPanel's link to public_html; the runner cannot resolve links on the server.
-          case "$(basename "$DEPLOY_PUBLIC_PATH")" in public_html|www)
-            echo "::error::DEPLOY_PUBLIC_PATH points at public_html (or www). Set it to /home/<user>/sites."; exit 1;;
+          case "$DEPLOY_APP_PATH" in */) echo "::error::Secret DEPLOY_APP_PATH must not end in /"; exit 1;; esac
+          # public_html holds another site on the account. www is cPanel's link to public_html; the runner cannot
+          # resolve links on the server.
+          case "$DEPLOY_APP_PATH/" in */public_html/*|*/www/*)
+            echo "::error::DEPLOY_APP_PATH is inside public_html (or www). Set it to /home/<user>/sites/examinus-academy."; exit 1;;
           esac
 
       - name: Unpack
@@ -103,23 +101,31 @@ jobs:
           chmod 600 ~/.ssh/deploy_key
           echo "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
 
+      - name: Check the document roots on the server
+        env:
+          SKIP_DOCROOT_CHECK: ${{ secrets.DEPLOY_SKIP_DOCROOT_CHECK || '0' }}
+        run: |
+          # Stops unless a domain serves $DEPLOY_APP_PATH/public and none serves a folder above it (.env and uploads
+          # would be on the web). Set the secret DEPLOY_SKIP_DOCROOT_CHECK=1 only after checking cPanel -> Domains.
+          ssh -i ~/.ssh/deploy_key -p "$DEPLOY_PORT" -o StrictHostKeyChecking=yes "$DEPLOY_USER@$DEPLOY_HOST" \
+            "SKIP_DOCROOT_CHECK='$SKIP_DOCROOT_CHECK' bash -s -- '$DEPLOY_APP_PATH'" < package/sites/examinus-academy/scripts/check-docroot.sh
+
       - name: Keep the current version for a rollback
         run: |
-          # Copies the running app (without .env and storage/) and public folder to *.previous on the server.
+          # Copies the running app (with public/, without .env and storage/) to <path>.previous on the server, and
+          # saves the PHP handler lines cPanel's MultiPHP Manager adds to public/.htaccess (put back after the upload).
           # docs/deploy-cpanel.md, "Rollback", explains how to switch back to it.
           ssh -i ~/.ssh/deploy_key -p "$DEPLOY_PORT" -o StrictHostKeyChecking=yes "$DEPLOY_USER@$DEPLOY_HOST" \
-            "if [ -f '$DEPLOY_APP_PATH/artisan' ]; then rsync -a --delete --exclude='/.env' --exclude='/storage/' --exclude='/bootstrap/cache/' '$DEPLOY_APP_PATH/' '$DEPLOY_APP_PATH.previous/' && rsync -a --delete '$DEPLOY_PUBLIC_PATH/' '$DEPLOY_PUBLIC_PATH.previous/'; fi"
+            "if [ -f '$DEPLOY_APP_PATH/artisan' ]; then rsync -a --delete --exclude='/.env' --exclude='/storage/' --exclude='/bootstrap/cache/' '$DEPLOY_APP_PATH/' '$DEPLOY_APP_PATH.previous/' && sed -n '/^# php -- BEGIN cPanel-generated handler/,/^# php -- END cPanel-generated handler/p' '$DEPLOY_APP_PATH/public/.htaccess' > '$DEPLOY_APP_PATH/storage/.cpanel-handler'; fi"
 
       - name: Upload the files
         run: |
           SSH="ssh -i ~/.ssh/deploy_key -p $DEPLOY_PORT -o StrictHostKeyChecking=yes"
-          # The app. .env and everything under storage/ stay on the server.
-          rsync -az --delete --exclude='/.env' --exclude='/storage/' --exclude='/bootstrap/cache/' \
-            -e "$SSH" package/examinus-academy/ "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_APP_PATH/"
-          # The public folder.
-          rsync -az -e "$SSH" package/sites/ "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_PUBLIC_PATH/"
+          # The app with its public/ folder. .env, storage/ and the SSL check folder stay on the server.
+          rsync -az --delete --exclude='/.env' --exclude='/storage/' --exclude='/bootstrap/cache/' --exclude='/public/.well-known/' \
+            -e "$SSH" package/sites/examinus-academy/ "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_APP_PATH/"
 
       - name: Migrate and refresh the caches
         run: |
           ssh -i ~/.ssh/deploy_key -p "$DEPLOY_PORT" -o StrictHostKeyChecking=yes "$DEPLOY_USER@$DEPLOY_HOST" \
-            "cd '$DEPLOY_APP_PATH' && php artisan down --retry=60 && php artisan migrate --force && php artisan config:cache && php artisan route:cache && php artisan view:cache && php artisan up"
+            "cd '$DEPLOY_APP_PATH' && if [ -s storage/.cpanel-handler ]; then printf '\\n' >> public/.htaccess && cat storage/.cpanel-handler >> public/.htaccess; fi && php artisan down --retry=60 && rm -f bootstrap/cache/*.php && php artisan package:discover && php artisan migrate --force && php artisan config:cache && php artisan route:cache && php artisan view:cache && php artisan event:cache && php artisan up"
