@@ -5,8 +5,8 @@
 #   bash scripts/build-release.sh
 #
 # Result: dist/examinus-academy.zip containing
-#   examinus-academy/   the app (production dependencies only), to go ABOVE public_html
-#   public_html/        the contents of public/, with index.php pointing at ../examinus-academy
+#   examinus-academy/   the app (production dependencies only), next to sites/ (outside the web root)
+#   sites/              the web root: the contents of public/, with index.php pointing at ../examinus-academy
 #
 # Options (environment variables):
 #   SKIP_ASSETS=1   reuse the existing public/build instead of running npm (for machines where npm cannot
@@ -19,7 +19,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DIST="$ROOT/dist"
 STAGE="$DIST/stage"
 APP="$STAGE/examinus-academy"
-PUBLIC="$STAGE/public_html"
+PUBLIC="$STAGE/sites"
 
 say() { printf '\n==> %s\n' "$*"; }
 
@@ -56,8 +56,8 @@ mkdir -p "$APP/storage/logs" "$APP/storage/framework/cache/data" "$APP/storage/f
 say "Installing production dependencies"
 ( cd "$APP" && composer install --no-dev --prefer-dist --no-interaction --no-progress --no-scripts --optimize-autoloader )
 
-say "Preparing public_html"
-# The app lives one folder up, in examinus-academy/, and public files live in public_html/.
+say "Preparing sites/ (the web root)"
+# The app lives one folder up, in examinus-academy/, and public files live in sites/.
 bash scripts/prepare-public.sh public "$PUBLIC" "__DIR__.'/../examinus-academy/"
 
 say "Writing the release note"
@@ -71,7 +71,7 @@ say "Zipping"
 if command -v zip >/dev/null 2>&1; then
   ( cd "$STAGE" && zip -qr "$DIST/examinus-academy.zip" . )
 else
-  ( cd "$STAGE" && python3 -m zipfile -c "$DIST/examinus-academy.zip" examinus-academy public_html RELEASE.txt )
+  ( cd "$STAGE" && python3 -m zipfile -c "$DIST/examinus-academy.zip" examinus-academy sites RELEASE.txt )
 fi
 
 say "Done: $DIST/examinus-academy.zip ($(du -h "$DIST/examinus-academy.zip" | cut -f1))"
