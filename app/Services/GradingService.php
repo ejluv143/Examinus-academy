@@ -82,7 +82,8 @@ class GradingService
 
     /**
      * Save one person's scores. Parts with criteria take a 1 to 5 rating per criterion, [part => [criterion => rating]]
-     * for the whole team and [part => [criterion => [member id => rating]]] per student. Parts without criteria take
+     * for the whole team and [part => [criterion => [member id => rating]]] per student. Any part with the form's items
+     * also takes points per item, which count instead of that person's ratings. Parts without criteria take
      * one number from 0 to the part's weight. Only parts the user may fill in are accepted, and nothing can change
      * once the verdict is issued.
      */
@@ -119,7 +120,7 @@ class GradingService
                 $criteria = collect($rubric[$key] ?? [])->keyBy('key');
                 $items = collect($part['items'] ?? [])->keyBy('key');
                 // The form's own items: [item => points] for the team, [item => [member id => points]] per student.
-                $useItems = $criteria->isEmpty() && $items->isNotEmpty() && is_array($value) && $value !== [] && $items->has((string) array_key_first($value));
+                $useItems = $items->isNotEmpty() && is_array($value) && $value !== [] && $items->has((string) array_key_first($value));
 
                 // Flatten the form into [criterion key, member id (0 = team), value] rows.
                 $rows = [];
@@ -218,6 +219,13 @@ class GradingService
 
         return $mine->where('criterion', '!=', '')->groupBy('scorer_id')->map(function (Collection $own) use ($criteria, $part) {
             $byKey = $own->keyBy('criterion');
+
+            // Points typed into the official form's own items replace this scorer's criteria ratings (which stay saved).
+            $items = $part['items'] ?? [];
+            if ($items !== [] && ! collect($items)->contains(fn ($i) => ! $byKey->has($i['key']))) {
+                return (float) collect($items)->sum(fn ($i) => $byKey[$i['key']]->score);
+            }
+
             if (collect($criteria)->contains(fn ($c) => ! $byKey->has($c['key']))) {
                 return null;
             }
