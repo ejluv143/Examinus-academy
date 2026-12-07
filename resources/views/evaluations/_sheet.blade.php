@@ -6,7 +6,8 @@
         default => 'bg-error-container text-on-error-container',
     };
     $fmt = fn ($n) => $n === null ? '—' : rtrim(rtrim(number_format($n, 2), '0'), '.');
-    $usePaper = $defense->kind === 'final' && collect($rubric)->filter()->isEmpty();
+    // A final defense is laid out like the official form whether its parts use the form's items or the coordinator's criteria.
+    $usePaper = $defense->kind === 'final';
 @endphp
     <div class="mx-auto w-full max-w-5xl px-space-lg py-space-xl">
         @unless ($embed ?? false)
