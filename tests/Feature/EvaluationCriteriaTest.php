@@ -378,3 +378,24 @@ test('a student on the team can download the blank evaluation form, with no pane
     $proposal = Defense::create(['team_id' => $this->team->id, 'kind' => 'proposal', 'scheduled_at' => now()->addDay(), 'venue' => 'Hall B']);
     $this->actingAs($member->user)->get(route('student.defense.form', $proposal))->assertNotFound();
 });
+
+test('once every score is in, the official output table can still be filled in and its points replace that panelist\'s ratings', function () {
+    $this->criteria->loadIsoDefaults('final', 'output', $this->coordinator);
+    rateOutput($this, 5);
+    skillsAndOral($this);
+    expect($this->grading->summary($this->final->fresh())['ready'])->toBeTrue()
+        ->and($this->grading->summary($this->final->fresh())['students'][0]['values']['output'])->toBe(60.0);
+
+    $page = $this->actingAs($this->panel[0])->get(route('evaluations.show', $this->final))->assertOk();
+    $page->assertSee('The output should be consistent with the objectives')->assertSee('name="scores[output][objectives]"', false)->assertDontSee('5 · Excellent');
+
+    $this->actingAs($this->panel[0])->post(route('evaluations.save', $this->final), ['scores' => ['output' => ['objectives' => 20, 'modules' => 20, 'debugging' => 8]]])
+        ->assertSessionHasNoErrors();
+
+    // 48 from the chair's own items, 60 from each of the two other panelists' ratings.
+    expect($this->grading->summary($this->final->fresh())['students'][0]['values']['output'])->toBe(56.0)
+        ->and(EvaluationScore::where('scorer_id', $this->panel[0]->id)->where('part', 'output')->where('criterion', 'objectives')->value('score'))->toBe(20.0)
+        ->and(EvaluationScore::where('scorer_id', $this->panel[0]->id)->where('part', 'output')->whereIn('criterion', RubricCriterion::pluck('id')->map(fn ($id) => (string) $id))->count())->toBe(9);
+
+    $this->actingAs($this->panel[0])->post(route('evaluations.save', $this->final), ['scores' => ['output' => ['objectives' => 26]]])->assertSessionHasErrors('evaluation');
+});
