@@ -396,3 +396,18 @@ test('the filter is not shown when there is a single comment', function () {
 
     $this->actingAs($this->adviser)->get(route('reviews.show', $version))->assertOk()->assertDontSee('Filter comments');
 });
+
+test('open comments on a page can be shown in the margin; resolved ones and those on no page stay in the panel', function () {
+    $version = uploadFor($this->member);
+    $this->actingAs($this->adviser)->post(route('reviews.comment', $version), ['body' => 'Open on page two.', 'page' => 2]);
+    $this->actingAs($this->adviser)->post(route('reviews.comment', $version), ['body' => 'Resolved on page one.', 'page' => 1]);
+    $this->actingAs($this->adviser)->post(route('reviews.comment', $version), ['body' => 'About the whole file.']);
+    $this->actingAs($this->adviser)->post(route('reviews.resolve', Comment::where('body', 'Resolved on page one.')->sole()));
+    [$open, $resolved, $general] = [Comment::where('body', 'Open on page two.')->sole(), Comment::where('body', 'Resolved on page one.')->sole(), Comment::where('body', 'About the whole file.')->sole()];
+
+    $this->actingAs($this->adviser)->get(route('reviews.show', $version))->assertOk()
+        ->assertSee('data-pdf-margin', false)->assertSee('Show the comments in the margin')
+        ->assertSee('data-card="'.$open->id.'" data-page="2"', false)
+        ->assertDontSee('data-card="'.$resolved->id.'"', false)
+        ->assertDontSee('data-card="'.$general->id.'"', false);
+});

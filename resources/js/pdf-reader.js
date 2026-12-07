@@ -5,7 +5,8 @@
 //        pdf-chapters {items: [{title, page, level}], source: 'bookmarks'|'headings'},
 //        pdf-find {current, total, pending}, pdf-open-search,
 //        pdf-selection {page, quote, rects} (rects are [x, y, width, height] as 0..1 fractions of the page), pdf-comment-click {id}
-//   in:  pdf-cmd {cmd: 'page'|'zoomIn'|'zoomOut'|'fit'|'reveal'|'pending'|'find'|'findClear', page, id, anchor, query, back}
+//   in:  pdf-cmd {cmd: 'page'|'zoomIn'|'zoomOut'|'fit'|'reveal'|'pending'|'find'|'findClear'|'margin', page, id, anchor, query, back}
+//        ('margin' places the comment cards of [data-pdf-margin] again, e.g. after it is shown or a card is chosen.)
 import * as pdfjs from 'pdfjs-dist/build/pdf.mjs';
 import { EventBus, PDFFindController, PDFLinkService, PDFViewer } from 'pdfjs-dist/web/pdf_viewer.mjs';
 import 'pdfjs-dist/web/pdf_viewer.css';
@@ -93,6 +94,62 @@ async function mount(host) {
         emit('pdf-ready', { pages: viewer.pagesCount });
         emit('pdf-page', { page: viewer.currentPageNumber });
     });
+    // Comments in the margin, as in a word processor: each card sits level with the spot it is about and scrolls with
+    // the paper. The chosen card sits exactly level; the others move down (after it) or up (before it) so none overlap.
+    const margin = host.parentElement.querySelector('[data-pdf-margin]');
+    const layer = margin?.querySelector('[data-pdf-margin-layer]');
+    let placing = 0;
+    const placeCards = () => {
+        if (!layer || !margin.offsetParent || !viewer.pagesCount) return;
+        layer.style.height = host.scrollHeight + 'px';
+        layer.style.transform = `translateY(${-host.scrollTop}px)`;
+        const hostTop = host.getBoundingClientRect().top - host.scrollTop;
+        const cards = [...layer.querySelectorAll('[data-card]')]
+            .map((el) => {
+                const page = viewer.getPageView(Number(el.dataset.page) - 1)?.div;
+                if (!page) return null;
+                const id = Number(el.dataset.card);
+                const at = comments.find((c) => c.id === id)?.anchor?.rects?.[0]?.[1] ?? 0;
+                const box = page.getBoundingClientRect();
+                return { el, id, h: el.offsetHeight, want: box.top - hostTop + at * box.height };
+            })
+            .filter(Boolean)
+            .sort((a, b) => a.want - b.want || a.id - b.id);
+        if (!cards.length) return;
+        const gap = 8;
+        const chosen = Math.max(0, cards.findIndex((c) => c.id === Number(margin.dataset.active)));
+        cards[chosen].y = cards[chosen].want;
+        for (let i = chosen + 1; i < cards.length; i++) cards[i].y = Math.max(cards[i].want, cards[i - 1].y + cards[i - 1].h + gap);
+        for (let i = chosen - 1; i >= 0; i--) cards[i].y = Math.min(cards[i].want, cards[i + 1].y - cards[i].h - gap);
+        // Never above the top of the paper: then push everything down from there instead.
+        if (cards[0].y < 0) {
+            cards[0].y = 0;
+            for (let i = 1; i < cards.length; i++) cards[i].y = Math.max(cards[i].y, cards[i - 1].y + cards[i - 1].h + gap);
+        }
+        for (const c of cards) c.el.style.transform = `translateY(${Math.round(c.y)}px)`;
+    };
+    const placeSoon = () => {
+        cancelAnimationFrame(placing);
+        placing = requestAnimationFrame(placeCards);
+    };
+    if (layer) {
+        host.addEventListener('scroll', () => (layer.style.transform = `translateY(${-host.scrollTop}px)`), { passive: true });
+        // A card grows when it is chosen or a reply box opens.
+        const cardSizes = new ResizeObserver(placeSoon);
+        layer.querySelectorAll('[data-card]').forEach((el) => cardSizes.observe(el));
+        eventBus.on('pagesinit', placeSoon);
+        eventBus.on('scalechanging', placeSoon);
+    }
+
+    // Opening or closing the contents or the margin, or resizing the window, changes the reader's width: keep "Fit width" fitting.
+    let resizing = 0;
+    new ResizeObserver(() => {
+        cancelAnimationFrame(resizing);
+        resizing = requestAnimationFrame(() => {
+            if (viewer.pagesCount && host.clientWidth && ['page-width', 'page-fit', 'auto'].includes(viewer.currentScaleValue)) viewer.currentScaleValue = viewer.currentScaleValue;
+            placeSoon();
+        });
+    }).observe(host);
     eventBus.on('pagechanging', (e) => emit('pdf-page', { page: e.pageNumber }));
     eventBus.on('scalechanging', (e) => emit('pdf-zoom', { percent: Math.round(e.scale * 100) }));
 
@@ -113,6 +170,7 @@ async function mount(host) {
         else if (cmd === 'zoomOut') viewer.decreaseScale();
         else if (cmd === 'fit') viewer.currentScaleValue = 'page-width';
         else if (cmd === 'reveal') reveal(e.detail.id);
+        else if (cmd === 'margin') placeSoon();
         else if (cmd === 'find') {
             const { query, back, again } = e.detail;
             // The same word again steps to the next match; a new word starts a new search.
