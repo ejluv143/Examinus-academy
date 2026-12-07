@@ -14,6 +14,10 @@
  * criteria (Evaluation Criteria) take over from the items, and a part without items stays a single score.
  */
 return [
+    // Final defenses use the official paper form (the items below). Set GRADING_FINAL_CRITERIA=true to score them with the
+    // coordinator's own criteria (Evaluation Criteria) instead. A defense that already has scores keeps what it started with.
+    'final_uses_criteria' => (bool) env('GRADING_FINAL_CRITERIA', false),
+
     'kinds' => [
         'proposal' => [
             'label' => 'Proposal hearing',

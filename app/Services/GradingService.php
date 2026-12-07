@@ -51,7 +51,8 @@ class GradingService
 
     /**
      * The criteria a defense is scored with, per part. Taken from the defense's snapshot once scoring has started,
-     * otherwise from the coordinator's current criteria (only parts whose weights add up to 100).
+     * otherwise from the coordinator's current criteria (only parts whose weights add up to 100). A final defense
+     * uses none unless `grading.final_uses_criteria` is on, so it is scored on the official form.
      *
      * @return array<string, list<array{key: string, label: string, weight: float, description: ?string, checklist: array, evidence: ?string}>>
      */
@@ -59,6 +60,11 @@ class GradingService
     {
         if ($defense->rubric !== null) {
             return $defense->rubric;
+        }
+
+        // A final defense that has not started scoring uses the official paper form unless criteria are switched on.
+        if ($defense->kind === 'final' && ! config('grading.final_uses_criteria')) {
+            return [];
         }
 
         $criteria = app(CriteriaService::class);
