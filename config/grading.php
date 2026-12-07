@@ -36,17 +36,17 @@ return [
             'form' => 'Capstone Final Defense Evaluation Form',
             'parts' => [
                 ['key' => 'output', 'label' => 'Capstone project output (system / application)', 'max' => 60, 'shared' => true, 'by' => 'panel', 'items' => [
-                    ['key' => 'objectives', 'label' => 'The output is consistent with the objectives defined during the proposal stage', 'max' => 25],
-                    ['key' => 'modules', 'label' => "All major modules and features of the system's output defined after the proposal stage are delivered (credit is based on the percentage of delivered items)", 'max' => 25],
-                    ['key' => 'debugging', 'label' => 'Group debugging: the team shows competence in resolving planted bugs', 'max' => 10],
+                    ['key' => 'objectives', 'label' => 'The output should be consistent with the objectives as defined during the proposal stage', 'max' => 25],
+                    ['key' => 'modules', 'label' => 'All major modules and features of the system’s output as defined after the proposal stage are delivered. The credit shall be based on the percentage of delivered items.', 'max' => 25],
+                    ['key' => 'debugging', 'label' => 'Group Debugging: The team shall display competence in resolving planted bugs.', 'max' => 10],
                 ]],
                 ['key' => 'oral', 'label' => 'Individual oral examination', 'max' => 20, 'shared' => false, 'by' => 'panel', 'items' => [
-                    ['key' => 'comprehension', 'label' => 'Comprehensiveness of the answer / ideas', 'max' => 10],
-                    ['key' => 'contribution', 'label' => 'Contribution / support to the team', 'max' => 5],
-                    ['key' => 'delivery', 'label' => 'Delivery / manner of speaking', 'max' => 5],
+                    ['key' => 'comprehension', 'label' => 'Comprehensiveness of the Answer/Ideas', 'max' => 10],
+                    ['key' => 'contribution', 'label' => 'Contribution/Support to the Team', 'max' => 5],
+                    ['key' => 'delivery', 'label' => 'Delivery/Manner of Speaking', 'max' => 5],
                 ]],
                 ['key' => 'skills', 'label' => 'Skills test (debugging and code explanation)', 'max' => 20, 'shared' => false, 'by' => 'panel', 'items' => [
-                    ['key' => 'demonstrated', 'label' => 'Skills demonstrated', 'max' => 20],
+                    ['key' => 'demonstrated', 'label' => 'Skills Demonstrated', 'max' => 20],
                 ]],
             ],
             'bands' => [[70, 'Accepted'], [65, 'Re-defense'], [0, 'Not Accepted']],

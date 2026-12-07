@@ -322,5 +322,5 @@ test('the score sheet shows the form\'s criteria with their points', function ()
     $panel = panelFor($this->final, $this->coordinator);
 
     $this->actingAs($panel['chair'])->get(route('evaluations.show', $this->final))->assertOk()
-        ->assertSee('Group debugging', false)->assertSee('Comprehensiveness of the answer', false)->assertSee('Skills demonstrated', false)->assertSee('TOTAL SCORE', false);
+        ->assertSee('Group Debugging', false)->assertSee('Comprehensiveness of the Answer', false)->assertSee('Skills Demonstrated', false)->assertSee('TOTAL SCORE', false);
 });
