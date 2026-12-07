@@ -29,4 +29,12 @@ class DefensePolicy
 
         return $defense->panel()->where('user_id', $user->id)->exists() || (bool) $defense->team->project?->isAdvisedBy($user);
     }
+
+    /** Who may download the blank evaluation form from the student area: the students on the defense's team. */
+    public function downloadForm(User $user, Defense $defense): bool
+    {
+        return $user->hasRole(UserRole::Student)
+            && $defense->team !== null
+            && $defense->team->activeMembers()->where('user_id', $user->id)->exists();
+    }
 }

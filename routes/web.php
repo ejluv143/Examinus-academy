@@ -60,6 +60,8 @@ Route::middleware(['auth', 'verified', 'role:student'])->prefix('student')->name
 
     Route::get('team', [TeamController::class, 'show'])->name('team.show');
 
+    Route::get('defenses/{defense}/form', [EvaluationController::class, 'studentForm'])->name('defense.form');
+
     Route::get('proposal', [ProjectController::class, 'show'])->name('project.show');
 
     Route::get('journal', [JournalController::class, 'index'])->name('journal.index');

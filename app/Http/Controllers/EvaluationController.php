@@ -73,6 +73,27 @@ class EvaluationController extends Controller
         ]);
     }
 
+    /** The blank official form for the students on the team. Panel scores stay private until the coordinator releases the grades. */
+    public function studentForm(Defense $defense)
+    {
+        abort_unless($defense->kind === 'final', 404);
+        $this->authorize('downloadForm', $defense);
+        $defense->load(['team.term', 'team.project', 'team.activeMembers.user']);
+        $profile = $this->grading->profile('final');
+
+        return view('evaluations.form', [
+            'defense' => $defense,
+            'team' => $defense->team,
+            'project' => $defense->team->project,
+            'students' => $defense->team->activeMembers->values(),
+            'bands' => $profile['bands'],
+            'profile' => $profile,
+            'summary' => ['students' => []],
+            'values' => [],
+            'back' => route('student.dashboard'),
+        ]);
+    }
+
     public function show(Request $request, Defense $defense, PeerEvaluationService $peers)
     {
         $this->authorize('evaluate', $defense);
