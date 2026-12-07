@@ -461,6 +461,8 @@ Production is the school's cPanel server. The full runbook (first install, updat
 3. Copy `.env.cpanel.example` to `.env` and fill in the cPanel database and mail account, then run `php artisan key:generate --force` (first install only), `php artisan migrate --force` and the caches.
 4. Add the one-minute cron: `* * * * * php /path/to/artisan schedule:run`.
 
+When the server has Composer and Node.js, cPanel's Git Version Control can deploy instead of the zip: `.cpanel.yml` runs `scripts/cpanel-deploy.sh`, which builds on the server and then swaps the release in under maintenance mode (see the runbook).
+
 The repository also ships a container build for Render, with a `render.yaml` blueprint, `Dockerfile.render`, and `docker/render/` (Apache, entrypoint and PHP settings). It runs against a managed MariaDB or MySQL database such as Aiven. The steps are in [`docs/deploy-render.md`](docs/deploy-render.md). `TRUSTED_PROXIES` is set so HTTPS and redirects work behind Render's load balancer. `ACADEMY_MCP_ENABLED` turns the AI connector section on or off in settings.
 
 **Email on Render:** Render blocks outgoing SMTP (port 587), so the Render deployment sends mail through the Gmail API over HTTPS. Set `MAIL_MAILER=gmail` (already in `render.yaml`), `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, `MAIL_FROM_ADDRESS` and `MAIL_FROM_NAME` in the Render dashboard; [docs/deploy-render.md](docs/deploy-render.md) shows how to get the Google values. Mail comes from that Gmail account (about 500 a day). `MAIL_MAILER=resend` is also supported once a domain is verified in Resend. Local development still uses SMTP through Mailpit.

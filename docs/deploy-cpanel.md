@@ -85,6 +85,35 @@ Back up first (see *Backup and restore*), then either:
   rm -rf ~/release
   ```
 
+## Deploying with cPanel Git Version Control
+
+An alternative to the zip: cPanel clones the repository and runs `.cpanel.yml`, which calls `scripts/cpanel-deploy.sh`. Use it only when the server has **Composer** and **Node.js with npm** (ask IT; on CloudLinux, *Setup Node.js App* provides Node). The clone has no `vendor/`, no built CSS and JS and no WordCraft, so the script builds them on the server.
+
+Once:
+
+1. Do the *First install* steps 2 to 6 above, or at least create `~/examinus-academy/.env` from `.env.cpanel.example`. The script stops when `.env` is missing.
+2. Create `~/.examinus-academy-deploy` with the paths and programs (shell syntax; every line is optional):
+   ```bash
+   APP_PATH=$HOME/examinus-academy
+   PUBLIC_PATH=$HOME/academy.sic.edu.ph          # the domain's document root; default $HOME/public_html
+   PHP_BIN=/opt/cpanel/ea-php83/root/usr/bin/php  # default php; must be 8.3+
+   COMPOSER_BIN=/opt/cpanel/composer/bin/composer # default composer
+   NPM_BIN=npm
+   ```
+3. Git Version Control → *Create*, clone `https://github.com/ejluv143/Examinus-academy` (a private repository needs a deploy key) into a folder outside the web root, for example `~/repositories/examinus-academy`.
+
+Each update: back up the database, then Git Version Control → *Manage* → *Pull or Deploy* → **Update from Remote**, then **Deploy HEAD Commit**. The script:
+
+1. builds in `~/examinus-academy.build` (Composer packages, WordCraft, CSS and JS), with the site still up; a failed build changes nothing live
+2. turns on maintenance mode and copies the running version to `examinus-academy.previous` and `<document root>.previous`
+3. copies the build into `~/examinus-academy`, keeping `.env`, `storage/` and `bootstrap/cache/`
+4. updates the document root, with `index.php` pointing at the absolute `APP_PATH`
+5. migrates, refreshes the caches and turns maintenance mode off
+
+The output is under *Last Deployment Information*. If a step after 2 fails, the site stays in maintenance mode: fix the cause and deploy again, or roll back as below.
+
+## Upload limits
+
 `.user.ini` in the package sets the upload and memory limits. It replaces any `.user.ini` written by cPanel's MultiPHP INI Editor, so change the limits in `scripts/build-release.sh`, not in cPanel. `expose_php` cannot be set there; ask IT to turn it off in the MultiPHP INI Editor if they want it hidden.
 
 ## Rollback
@@ -102,7 +131,7 @@ Switching to `.previous` restores the code only. It does not undo migrations, so
    php artisan config:cache && php artisan route:cache && php artisan view:cache && php artisan event:cache
    php artisan up
    ```
-   Without a `.previous` folder, extract the zip of the earlier release (GitHub → Releases) and upload it as in *Updating*.
+   With `PUBLIC_PATH` set to another document root, use that folder and its `.previous` in place of `public_html`. Without a `.previous` folder, extract the zip of the earlier release (GitHub → Releases) and upload it as in *Updating*.
 
 ## Backup and restore
 
