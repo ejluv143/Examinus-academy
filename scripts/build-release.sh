@@ -47,6 +47,7 @@ tar -c \
   --exclude='./bootstrap/cache' --exclude='*.sqlite' --exclude='.phpunit.result.cache' \
   . | tar -x -C "$APP"
 cp .env.example "$APP/.env.example"
+cp .env.cpanel.example "$APP/.env.cpanel.example"
 
 # Empty runtime folders the app needs to write to.
 mkdir -p "$APP/storage/logs" "$APP/storage/framework/cache/data" "$APP/storage/framework/sessions" \
@@ -61,6 +62,14 @@ cp -R public/. "$PUBLIC/"
 sed -i "s#__DIR__\.'/\.\./#__DIR__.'/../examinus-academy/#g" "$PUBLIC/index.php"
 sed -i 's#^\$app->handleRequest#$app->usePublicPath(__DIR__);\n$app->handleRequest#' "$PUBLIC/index.php"
 rm -f "$PUBLIC/hot"
+# PHP limits for cPanel (PHP-FPM reads .user.ini from the document root). Deliverable uploads are up to 20 MB.
+# It replaces a .user.ini written by cPanel's MultiPHP INI Editor; change the limits here, not in cPanel.
+cat > "$PUBLIC/.user.ini" <<'INI'
+upload_max_filesize = 25M
+post_max_size = 30M
+memory_limit = 256M
+max_execution_time = 120
+INI
 
 if ! grep -q "examinus-academy/vendor/autoload.php" "$PUBLIC/index.php" || ! grep -q "usePublicPath" "$PUBLIC/index.php"; then
   echo "index.php was not rewritten as expected" >&2

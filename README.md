@@ -448,17 +448,17 @@ The deploy job is **off by default**. It runs only when someone starts `release.
 2. In the repository settings create the **production** environment, add required reviewers, and add the secrets `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`, `DEPLOY_APP_PATH` and `DEPLOY_PUBLIC_PATH` (and `DEPLOY_PORT` if it is not 22).
 3. Create `.env` and the `storage/` folders on the server once by hand. A deploy never overwrites them.
 
-The job uploads the files, then runs `php artisan down`, `migrate --force`, the config, route and view caches, and `up`.
+The job copies the running version to `<path>.previous` on the server (for a rollback), uploads the files, then runs `php artisan down`, `migrate --force`, the config, route and view caches, and `up`.
 
 Recommended: protect `main` in the repository settings and require the **Code style** and **Tests** checks before a pull request can merge.
 
 ## Deployment
 
-Production is the school's cPanel server. The plan, in short:
+Production is the school's cPanel server. The full runbook (first install, updates, rollback, backup and restore, troubleshooting) is [`docs/deploy-cpanel.md`](docs/deploy-cpanel.md). In short:
 
 1. Build the package (see [CI/CD](#cicd)).
 2. Upload `examinus-academy/` one level above `public_html`, and `public_html/` into it.
-3. Create `.env` for the cPanel database and mail account, run `php artisan migrate --force`, and cache config and routes.
+3. Copy `.env.cpanel.example` to `.env` and fill in the cPanel database and mail account, then run `php artisan key:generate --force` (first install only), `php artisan migrate --force` and the caches.
 4. Add the one-minute cron: `* * * * * php /path/to/artisan schedule:run`.
 
 The repository also ships a container build for Render, with a `render.yaml` blueprint, `Dockerfile.render`, and `docker/render/` (Apache, entrypoint and PHP settings). It runs against a managed MariaDB or MySQL database such as Aiven. The steps are in [`docs/deploy-render.md`](docs/deploy-render.md). `TRUSTED_PROXIES` is set so HTTPS and redirects work behind Render's load balancer. `ACADEMY_MCP_ENABLED` turns the AI connector section on or off in settings.
@@ -475,7 +475,7 @@ The repository also ships a container build for Render, with a `render.yaml` blu
 
 **Live logs (super admin):** Super Admin → Logs shows the app's own log as it happens, with an All / Errors / Warnings / Requests filter, search and a Live tail that polls every 2 seconds. Every request is written to `storage/logs/live.log` (path only, never the query string; reset and verify links are masked; passwords, bearer tokens and keys are hidden when shown); the health check and the page's own polling are skipped. Warnings and errors reach the same file when `live` is in `LOG_STACK` (`stderr,live` in `render.yaml`, with `LOG_CHANNEL=stack`). The file restarts after `LIVE_LOG_MAX_KB` (5120) and, on Render's free plan, whenever the server restarts; with more than one instance each keeps its own file.
 
-A step-by-step runbook is tracked as [#10](https://github.com/ejluv143/Examinus-academy/issues/10). Nothing is deployed yet, and the cPanel details are provisional until school IT answers.
+The runbook is tracked as [#10](https://github.com/ejluv143/Examinus-academy/issues/10). Nothing is deployed yet, and the cPanel details are provisional until school IT answers.
 
 ## Security and privacy
 
