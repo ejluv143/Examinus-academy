@@ -399,3 +399,14 @@ test('once every score is in, the official output table can still be filled in a
 
     $this->actingAs($this->panel[0])->post(route('evaluations.save', $this->final), ['scores' => ['output' => ['objectives' => 26]]])->assertSessionHasErrors('evaluation');
 });
+
+test('a coordinator reading a panelist\'s form sees the official output table, never the criteria rows, even while scoring is open', function () {
+    $this->criteria->loadIsoDefaults('final', 'output', $this->coordinator);
+    rateOutput($this, 4, [$this->panel[0]]);
+    expect($this->grading->summary($this->final->fresh())['ready'])->toBeFalse();
+
+    $page = $this->actingAs($this->coordinator)->get(route('evaluations.show', ['defense' => $this->final, 'panelist' => $this->panel[0]->id]))->assertOk();
+    $page->assertSee('The output should be consistent with the objectives')->assertSee('Group Debugging')
+        ->assertDontSee('Functional suitability')->assertDontSee('Checklist and evidence')->assertDontSee('Very Good')->assertDontSee('name="scores[', false);
+    expect($this->grading->summaryFor($this->final->fresh(), $this->panel[0])['students'][0]['values']['output'])->toBe(48.0);
+});
