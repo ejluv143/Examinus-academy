@@ -42,11 +42,12 @@ tar -c \
   --exclude='./node_modules' --exclude='./vendor' --exclude='./dist' --exclude='./build' \
   --exclude='./tests' --exclude='./docker' --exclude='./docs' --exclude='./scripts' \
   --exclude='./Dockerfile' --exclude='./docker-compose.yml' --exclude='./.dockerignore' \
-  --exclude='./AGENTS.md' --exclude='./CLAUDE.md' --exclude='./.ai' --exclude='./.mcp.json' --exclude='./boost.json' --exclude='./phpunit.xml' --exclude='./package.json' --exclude='./package-lock.json' --exclude='./vite.config.js' \
+  --exclude='./.cpanel.yml' --exclude='./AGENTS.md' --exclude='./CLAUDE.md' --exclude='./.ai' --exclude='./.mcp.json' --exclude='./boost.json' --exclude='./phpunit.xml' --exclude='./package.json' --exclude='./package-lock.json' --exclude='./vite.config.js' \
   --exclude='./public' --exclude='./storage/logs' --exclude='./storage/framework' \
   --exclude='./bootstrap/cache' --exclude='*.sqlite' --exclude='.phpunit.result.cache' \
   . | tar -x -C "$APP"
 cp .env.example "$APP/.env.example"
+cp .env.cpanel.example "$APP/.env.cpanel.example"
 
 # Empty runtime folders the app needs to write to.
 mkdir -p "$APP/storage/logs" "$APP/storage/framework/cache/data" "$APP/storage/framework/sessions" \
@@ -56,16 +57,8 @@ say "Installing production dependencies"
 ( cd "$APP" && composer install --no-dev --prefer-dist --no-interaction --no-progress --no-scripts --optimize-autoloader )
 
 say "Preparing public_html"
-cp -R public/. "$PUBLIC/"
 # The app lives one folder up, in examinus-academy/, and public files live in public_html/.
-sed -i "s#__DIR__\.'/\.\./#__DIR__.'/../examinus-academy/#g" "$PUBLIC/index.php"
-sed -i 's#^\$app->handleRequest#$app->usePublicPath(__DIR__);\n$app->handleRequest#' "$PUBLIC/index.php"
-rm -f "$PUBLIC/hot"
-
-if ! grep -q "examinus-academy/vendor/autoload.php" "$PUBLIC/index.php" || ! grep -q "usePublicPath" "$PUBLIC/index.php"; then
-  echo "index.php was not rewritten as expected" >&2
-  exit 1
-fi
+bash scripts/prepare-public.sh public "$PUBLIC" "__DIR__.'/../examinus-academy/"
 
 say "Writing the release note"
 {

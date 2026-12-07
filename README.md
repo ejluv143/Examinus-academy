@@ -477,18 +477,20 @@ The deploy job is **off by default**. It runs only when someone starts `release.
 2. In the repository settings create the **production** environment, add required reviewers, and add the secrets `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`, `DEPLOY_APP_PATH` and `DEPLOY_PUBLIC_PATH` (and `DEPLOY_PORT` if it is not 22).
 3. Create `.env` and the `storage/` folders on the server once by hand. A deploy never overwrites them.
 
-The job uploads the files, then runs `php artisan down`, `migrate --force`, the config, route and view caches, and `up`.
+The job copies the running version to `<path>.previous` on the server (for a rollback), uploads the files, then runs `php artisan down`, `migrate --force`, the config, route and view caches, and `up`.
 
 Recommended: protect `main` in the repository settings and require the **Code style** and **Tests** checks before a pull request can merge.
 
 ## Deployment
 
-Production is the school's cPanel server. The plan, in short:
+Production is the school's cPanel server. The full runbook (first install, updates, rollback, backup and restore, troubleshooting) is [`docs/deploy-cpanel.md`](docs/deploy-cpanel.md). In short:
 
 1. Build the package (see [CI/CD](#cicd)).
 2. Upload `examinus-academy/` one level above `public_html`, and `public_html/` into it.
-3. Create `.env` for the cPanel database and mail account, run `php artisan migrate --force`, and cache config and routes.
+3. Copy `.env.cpanel.example` to `.env` and fill in the cPanel database and mail account, then run `php artisan key:generate --force` (first install only), `php artisan migrate --force` and the caches.
 4. Add the one-minute cron: `* * * * * php /path/to/artisan schedule:run`.
+
+When the server has Composer and Node.js, cPanel's Git Version Control can deploy instead of the zip: `.cpanel.yml` runs `scripts/cpanel-deploy.sh`, which builds on the server and then swaps the release in under maintenance mode (see the runbook).
 
 The repository also ships a container build for Render, with a `render.yaml` blueprint, `Dockerfile.render`, and `docker/render/` (Apache, entrypoint and PHP settings). It runs against a managed MariaDB or MySQL database such as Aiven. The steps are in [`docs/deploy-render.md`](docs/deploy-render.md). `TRUSTED_PROXIES` is set so HTTPS and redirects work behind Render's load balancer. `ACADEMY_MCP_ENABLED` turns the AI connector section on or off in settings.
 
@@ -508,7 +510,7 @@ The repository also ships a container build for Render, with a `render.yaml` blu
 
 **Capacity (estimates from [docs/DESIGN.md](docs/DESIGN.md), not load-tested):** the design targets about 400 students plus 10 to 20 advisers and 10 to 15 panelists (teachers and advisers are the same `faculty` role, with no account cap), with about 60 online at once, or roughly 6 to 12 requests a second. One Render Starter instance (about 0.5 CPU, 512 MB) should handle about 10 to 15 requests a second, so about 100 to 150 people online together is where it slows down. The first limits to hit are the per-address sign-up limit (30 an hour, so 400 students registering from one school address take about 13 hours), Gmail's roughly 500 emails a day, and the 5 GB uploads disk (about 2 to 3 five-megabyte versions per student).
 
-A step-by-step runbook is tracked as [#10](https://github.com/ejluv143/Examinus-academy/issues/10). Nothing is deployed yet, and the cPanel details are provisional until school IT answers.
+The runbook is tracked as [#10](https://github.com/ejluv143/Examinus-academy/issues/10). Nothing is deployed yet, and the cPanel details are provisional until school IT answers.
 
 ## Security and privacy
 

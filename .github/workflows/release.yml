@@ -80,6 +80,10 @@ jobs:
           for v in DEPLOY_HOST DEPLOY_USER DEPLOY_APP_PATH DEPLOY_PUBLIC_PATH; do
             if [ -z "${!v}" ]; then echo "::error::Secret $v is not set in the production environment"; exit 1; fi
           done
+          # The rollback copy goes to <path>.previous; with a trailing slash it would land inside the live folder.
+          for v in DEPLOY_APP_PATH DEPLOY_PUBLIC_PATH; do
+            case "${!v}" in */) echo "::error::Secret $v must not end in /"; exit 1;; esac
+          done
 
       - name: Unpack
         run: unzip -q examinus-academy.zip -d package
@@ -93,6 +97,13 @@ jobs:
           echo "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
           echo "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Keep the current version for a rollback
+        run: |
+          # Copies the running app (without .env and storage/) and public folder to *.previous on the server.
+          # docs/deploy-cpanel.md, "Rollback", explains how to switch back to it.
+          ssh -i ~/.ssh/deploy_key -p "$DEPLOY_PORT" -o StrictHostKeyChecking=yes "$DEPLOY_USER@$DEPLOY_HOST" \
+            "if [ -f '$DEPLOY_APP_PATH/artisan' ]; then rsync -a --delete --exclude='/.env' --exclude='/storage/' --exclude='/bootstrap/cache/' '$DEPLOY_APP_PATH/' '$DEPLOY_APP_PATH.previous/' && rsync -a --delete '$DEPLOY_PUBLIC_PATH/' '$DEPLOY_PUBLIC_PATH.previous/'; fi"
 
       - name: Upload the files
         run: |
