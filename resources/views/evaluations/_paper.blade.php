@@ -66,7 +66,11 @@
                 @php
                     // A part scored with the coordinator's criteria keeps its 1 to 5 ratings; only the layout follows the paper form.
                     $cols = $part['shared'] ? [['id' => 0, 'name' => 'Rating']] : $students->map(fn ($m) => ['id' => $m->id, 'name' => $m->user->name])->all();
-                    $lines = $crit ? collect($crit)->map(fn ($c) => ['key' => $c['key'], 'label' => $c['label'], 'max' => $c['weight'], 'rated' => true, 'description' => $c['description'] ?? null, 'checklist' => $c['checklist'] ?? [], 'evidence' => $c['evidence'] ?? null])->all() : $part['items'];
+                    // Once every score is in, a part scored with criteria shows the official form's own table with its saved total, with no
+                    // boxes to fill in. While scoring is still open, the criteria are rated one by one.
+                    $readonly = ! empty($crit) && $summary['ready'];
+                    $critTotal = fn ($col) => round(collect($crit)->sum(fn ($c) => (($values[$part['key'].'|'.$c['key'].'|'.$col] ?? 0) / 5) * $c['weight']) * $part['max'] / 100, 2);
+                    $lines = $crit && ! $readonly ? collect($crit)->map(fn ($c) => ['key' => $c['key'], 'label' => $c['label'], 'max' => $c['weight'], 'rated' => true, 'description' => $c['description'] ?? null, 'checklist' => $c['checklist'] ?? [], 'evidence' => $c['evidence'] ?? null])->all() : $part['items'];
                 @endphp
                 <h2 class="mt-7 text-[13px] font-bold uppercase">{{ $titles[$part['key']] ?? $part['label'] }}</h2>
                 <div class="mt-1 overflow-x-auto" x-data="{ totals: {}, calc() { const t = {}; this.$root.querySelectorAll('[data-col]').forEach(i => { const v = parseFloat(i.value) || 0; t[i.dataset.col] = (t[i.dataset.col] || 0) + (i.dataset.weight ? (v / 5) * parseFloat(i.dataset.weight) * parseFloat(i.dataset.pmax) / 100 : v); }); Object.keys(t).forEach(k => { t[k] = Math.round(t[k] * 100) / 100; }); this.totals = t; } }" x-init="calc()">
@@ -74,7 +78,7 @@
                         <thead>
                             <tr>
                                 <th class="{{ $th }}">Criteria</th>
-                                <th class="{{ $th }} w-24">{{ $part['shared'] || $crit ? 'Weight (%)' : 'Points' }}</th>
+                                <th class="{{ $th }} w-24">{{ $part['shared'] || ! empty($lines[0]['rated']) ? 'Weight (%)' : 'Points' }}</th>
                                 @foreach ($cols as $col)
                                     <th class="{{ $th }} {{ $part['shared'] ? 'w-28' : 'min-w-[6rem]' }} font-normal">@if ($part['shared']) <span class="font-bold">Rating</span> @else <span class="block border-b-2 border-slate-900 pb-0.5 text-[11px] font-semibold leading-tight">{{ $col['name'] }}</span><span class="text-[12px]">Name</span> @endif</th>
                                 @endforeach
@@ -94,7 +98,9 @@
                                     <td class="{{ $td }} text-center">{{ $part['shared'] || ! empty($item['rated']) ? '' : '/' }}{{ rtrim(rtrim(number_format($item['max'], 2), '0'), '.') }}</td>
                                     @foreach ($cols as $col)
                                         <td class="{{ $b }} p-0">
-                                            @if (! empty($item['rated']))
+                                            @if ($readonly)
+                                                <span class="block h-8"></span>
+                                            @elseif (! empty($item['rated']))
                                                 <select data-col="{{ $col['id'] }}" data-weight="{{ $item['max'] }}" data-pmax="{{ $part['max'] }}" @change="calc()" name="scores[{{ $part['key'] }}][{{ $item['key'] }}]{{ $part['shared'] ? '' : '['.$col['id'].']' }}" aria-label="{{ $item['label'] }}{{ $part['shared'] ? '' : ' for '.$col['name'] }}" class="{{ $input }}">
                                                     <option value="">–</option>
                                                     @foreach ([5, 4, 3, 2, 1] as $n)<option value="{{ $n }}" @selected((int) old('scores.'.$part['key'].'.'.$item['key'].($part['shared'] ? '' : '.'.$col['id']), $values[$part['key'].'|'.$item['key'].'|'.$col['id']] ?? 0) === $n)>{{ $n }} · {{ $scale[$n][0] }}</option>@endforeach
@@ -109,7 +115,7 @@
                             @endforeach
                             <tr>
                                 <td class="{{ $td }} text-right font-bold text-red-600" colspan="2">TOTAL SCORE</td>
-                                @foreach ($cols as $col)<td class="{{ $td }} text-center font-semibold" x-text="(totals['{{ $col['id'] }}'] ?? 0)"></td>@endforeach
+                                @foreach ($cols as $col)<td class="{{ $td }} text-center font-semibold" @if ($readonly) >{{ $fmt($critTotal($col['id'])) }}@else x-text="(totals['{{ $col['id'] }}'] ?? 0)">@endif</td>@endforeach
                             </tr>
                         </tbody>
                     </table>

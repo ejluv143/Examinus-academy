@@ -119,7 +119,7 @@ test('a part whose weights do not add up to 100 stays a single score', function 
     $this->criteria->add('final', 'output', 'Half done', 50, null, null, null, $this->coordinator);
 
     expect($this->grading->rubric($this->final))->toBe([]);
-    $this->actingAs($this->panel[0])->get(route('evaluations.show', $this->final))->assertSee('Group debugging')->assertDontSee('Half done');
+    $this->actingAs($this->panel[0])->get(route('evaluations.show', $this->final))->assertSee('Group Debugging')->assertDontSee('Half done');
 });
 
 test('panelists rate each criterion from 1 to 5 and the guides formula gives the points', function () {
@@ -226,7 +226,7 @@ test('with criteria the whole verdict still works end to end', function () {
     $summary = $this->grading->summary($this->final->fresh());
 
     expect($summary['students'][0]['total'])->toBe(68.0)->and($summary['students'][0]['verdict'])->toBe('Re-defense')->and($summary['ready'])->toBeTrue();
-    $this->actingAs($this->panel[0])->get(route('evaluations.show', $this->final))->assertOk()->assertSee('group grade (60%)')->assertSee('Issue verdict');
+    $this->actingAs($this->panel[0])->get(route('evaluations.show', $this->final))->assertOk()->assertSee('group grade (60%)')->assertSee('Issue verdict')->assertSee('The output should be consistent with the objectives')->assertDontSee('Suggested evidence:')->assertDontSee('5 · Excellent');
     $this->actingAs($this->panel[1])->get(route('evaluations.show', $this->final))->assertOk()->assertDontSee('Issue verdict');
     $this->actingAs($this->panel[0])->post(route('evaluations.issue', $this->final))->assertSessionHasNoErrors();
     expect(Grade::count())->toBe(3)->and(Grade::first()->components['output'])->toBe(48);
