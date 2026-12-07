@@ -236,13 +236,15 @@
         <section class="mt-space-xl" aria-label="Findings">
             <div class="flex flex-wrap items-baseline justify-between gap-space-sm"><h2 class="font-headline-sm text-headline-sm text-on-surface">Revisions requested</h2><span class="font-label-sm text-label-sm text-outline">A critical finding must be verified before the verdict.</span></div>
 
+            @error('finding_edit')<p class="mt-space-sm font-body-sm text-body-sm text-error" role="alert">{{ $message }}</p>@enderror
+
             @if ($findings->isEmpty())
                 <p class="mt-space-sm font-body-md text-body-md text-secondary">No revisions requested.</p>
             @else
                 <ul class="mt-space-sm divide-y divide-outline-variant/40 border-y border-outline-variant/40">
                     @foreach ($findings as $f)
                         @php $tone = ['critical' => 'bg-error-container text-on-error-container', 'major' => 'bg-amber-100 text-amber-900', 'minor' => 'bg-surface-container text-secondary'][$f->severity]; @endphp
-                        <li class="py-space-md">
+                        <li class="py-space-md" x-data="{ edit: {{ $errors->any() && old('_finding') == $f->id ? 'true' : 'false' }} }">
                             <div class="flex flex-wrap items-center gap-space-sm">
                                 <span class="rounded-full px-2.5 py-0.5 font-label-sm text-label-sm font-semibold {{ $tone }}">{{ \App\Models\Finding::SEVERITIES[$f->severity] }}</span>
                                 @if ($f->characteristic)<span class="font-label-md text-label-md font-semibold text-on-surface">{{ $f->characteristic }}</span>@endif
@@ -250,7 +252,21 @@
                             </div>
                             <p class="mt-1 whitespace-pre-line font-body-md text-body-md text-on-surface">{{ $f->finding }}</p>
                             <p class="mt-0.5 whitespace-pre-line font-body-sm text-body-sm text-secondary"><span class="font-semibold">Corrective action:</span> {{ $f->corrective_action }}</p>
-                            <div class="mt-1">
+                            @if ($f->isOpen() && $f->raised_by === auth()->id() && $canScore)
+                                <div x-show="edit" x-cloak x-transition.opacity @keydown.escape.window="edit = false" @click.self="edit = false" class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/40 p-space-md">
+                                <form method="POST" action="{{ route('evaluations.findings.update', $f) }}" role="dialog" aria-modal="true" aria-label="Edit revision request" class="grid w-full max-w-xl grid-cols-1 gap-space-md rounded-2xl bg-surface-container-lowest p-space-lg shadow-2xl ring-1 ring-outline-variant/40 md:grid-cols-12">
+                                    <h2 class="font-heading text-[20px] font-semibold text-on-surface md:col-span-12">Edit revision request</h2>
+                                    @csrf @method('PUT')<input type="hidden" name="_finding" value="{{ $f->id }}">
+                                    <div class="md:col-span-8"><label class="font-label-md text-[13px] font-medium text-on-surface">Characteristic (optional)<input name="characteristic" maxlength="160" value="{{ $f->characteristic }}" class="mt-1 w-full rounded-lg border-0 bg-surface-container-lowest px-space-sm py-space-sm font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"></label></div>
+                                    <div class="md:col-span-4"><label class="font-label-md text-[13px] font-medium text-on-surface">Severity<select name="severity" required class="mt-1 w-full rounded-lg border-0 bg-surface-container-lowest px-space-sm py-space-sm font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary">@foreach (\App\Models\Finding::SEVERITIES as $k => $label)<option value="{{ $k }}" @selected($f->severity === $k)>{{ $label }}</option>@endforeach</select></label></div>
+                                    <div class="md:col-span-12"><label class="font-label-md text-[13px] font-medium text-on-surface">What did you find?<textarea name="finding" rows="2" required maxlength="2000" class="mt-1 w-full rounded-lg border-0 bg-surface-container-lowest px-space-sm py-space-sm font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary">{{ $f->finding }}</textarea></label></div>
+                                    <div class="md:col-span-12"><label class="font-label-md text-[13px] font-medium text-on-surface">Required corrective action<textarea name="corrective_action" rows="2" required maxlength="2000" class="mt-1 w-full rounded-lg border-0 bg-surface-container-lowest px-space-sm py-space-sm font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary">{{ $f->corrective_action }}</textarea></label></div>
+                                    <div class="flex gap-space-sm md:col-span-12"><button class="rounded-lg bg-primary-container px-space-md py-space-sm font-label-md text-label-md font-medium text-on-primary transition-colors hover:bg-primary">Save changes</button><button type="button" @click="edit = false" class="rounded-lg px-space-md py-space-sm font-label-md text-label-md font-medium text-secondary hover:bg-surface-container">Cancel</button></div>
+                                </form>
+                                </div>
+                            @endif
+                            <div class="mt-1 flex flex-wrap items-center gap-space-sm">
+                                @if ($f->isOpen() && $f->raised_by === auth()->id() && $canScore)<button type="button" @click="edit = true" class="font-label-md text-label-md font-medium text-primary hover:underline">Edit</button>@endif
                                 @if ($f->isOpen() && $canScore)
                                     <form method="POST" action="{{ route('evaluations.findings.verify', $f) }}">@csrf<button class="rounded-lg bg-surface-container px-space-md py-space-xs font-label-md text-label-md font-medium text-on-surface transition-colors hover:bg-surface-container-high">Mark as verified</button></form>
                                 @elseif ($f->isOpen())

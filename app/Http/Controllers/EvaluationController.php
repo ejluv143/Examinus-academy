@@ -54,7 +54,7 @@ class EvaluationController extends Controller
     }
 
     /** The official Evaluation for Capstone Final Defense form, filled with the defense's details, ready to print or save as PDF. */
-    public function form(Defense $defense)
+    public function form(Request $request, Defense $defense)
     {
         $this->authorize('evaluate', $defense);
         abort_unless($defense->kind === 'final', 404);
@@ -66,6 +66,10 @@ class EvaluationController extends Controller
             'project' => $defense->team->project,
             'students' => $defense->team->activeMembers->values(),
             'bands' => $this->grading->profile('final')['bands'],
+            // The page's scores, so the printed form shows what the page shows: the viewer's own item scores and the panel's totals.
+            'profile' => $this->grading->profile('final'),
+            'summary' => $this->grading->summary($defense),
+            'values' => $this->grading->mine($defense, $request->user()),
         ]);
     }
 
@@ -128,6 +132,23 @@ class EvaluationController extends Controller
         }
 
         return back()->with('status', 'Finding recorded.');
+    }
+
+    public function updateFinding(Request $request, Finding $finding, FindingService $findings): RedirectResponse
+    {
+        $this->authorize('score', $finding->defense);
+        $data = $request->validate([
+            'characteristic' => ['nullable', 'string', 'max:160'], 'finding' => ['required', 'string', 'max:2000'],
+            'severity' => ['required', 'in:minor,major,critical'], 'corrective_action' => ['required', 'string', 'max:2000'],
+        ]);
+
+        try {
+            $findings->update($finding, $request->user(), $data['characteristic'] ?? null, $data['finding'], $data['severity'], $data['corrective_action']);
+        } catch (RuleViolation $e) {
+            return back()->withInput()->withErrors(['finding_edit' => $e->getMessage()]);
+        }
+
+        return back()->with('status', 'Finding updated.');
     }
 
     public function verifyFinding(Request $request, Finding $finding, FindingService $findings): RedirectResponse

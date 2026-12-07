@@ -133,6 +133,7 @@ Route::middleware(['auth', 'verified', 'permission:evaluations.view'])->prefix('
     Route::post('{defense}/scores', [EvaluationController::class, 'save'])->name('save');
     Route::post('{defense}/verdict', [EvaluationController::class, 'issue'])->name('issue');
     Route::post('{defense}/findings', [EvaluationController::class, 'addFinding'])->name('findings.add');
+    Route::put('findings/{finding}', [EvaluationController::class, 'updateFinding'])->name('findings.update');
     Route::post('findings/{finding}/verify', [EvaluationController::class, 'verifyFinding'])->name('findings.verify');
 });
 

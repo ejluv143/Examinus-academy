@@ -8,6 +8,29 @@
         ['Group Debugging: The team shall display competence in resolving planted bugs.', 10],
     ];
     $oralCriteria = [['Comprehensiveness of the Answer/Ideas', 10], ['Contribution/Support to the Team', 5], ['Delivery/Manner of Speaking', 5]];
+
+    // Scores shown on the page: the viewer's own item scores, the panel's averaged part scores and the totals worked out from them.
+    $parts = collect($profile['parts'])->keyBy('key');
+    $fmt = fn ($n) => $n === null ? '' : rtrim(rtrim(number_format($n, 2), '0'), '.');
+    $member = fn ($col) => $students[$col - 1] ?? null;
+    $item = fn ($part, $i, $col) => $values[$part.'|'.($parts[$part]['items'][$i]['key'] ?? '').'|'.$col] ?? null;
+    $own = function ($part, $col) use ($parts, $values) {
+        $got = collect($parts[$part]['items'] ?? [])->map(fn ($it) => $values[$part.'|'.$it['key'].'|'.$col] ?? null)->filter(fn ($v) => $v !== null);
+
+        return $got->isEmpty() ? null : $got->sum();
+    };
+    $rows = collect($summary['students'])->keyBy(fn ($r) => $r['member']->id);
+    $partKeys = $parts->keys();
+    $cell = fn ($col, $part) => ($m = $member($col)) ? ($rows[$m->id]['values'][$part] ?? null) : null;
+    $total = function ($col) use ($member, $rows, $partKeys) {
+        $r = ($m = $member($col)) ? ($rows[$m->id] ?? null) : null;
+
+        return $r === null ? null : ($r['total'] ?? ($partKeys->every(fn ($k) => ($r['values'][$k] ?? null) !== null) ? round($partKeys->sum(fn ($k) => $r['values'][$k]), 2) : null));
+    };
+    $count = max($students->count(), 1);
+    $avg = fn ($key) => round(collect($summary['students'])->sum(fn ($r) => $r['values'][$key] ?? 0) / $count, 2);
+    $haveAll = collect($summary['students'])->isNotEmpty() && $students->keys()->every(fn ($i) => $total($i + 1) !== null);
+    $grand = $haveAll ? round($avg('output') + $avg('oral') + $avg('skills'), 2) : null;
 @endphp
 <!DOCTYPE html>
 <html lang="en">
@@ -102,9 +125,9 @@
         <table class="keep">
             <tr><th>Criteria</th><th style="width:11%">Weight (%)</th><th style="width:12%">Rating</th></tr>
             @foreach ($outputCriteria as [$text, $weight])
-                <tr><td>{{ $text }}</td><td class="c">{{ $weight }}</td><td></td></tr>
+                <tr><td>{{ $text }}</td><td class="c">{{ $weight }}</td><td class="c">{{ $fmt($item('output', $loop->index, 0)) }}</td></tr>
             @endforeach
-            <tr class="total"><td colspan="2">TOTAL SCORE</td><td class="blank"></td></tr>
+            <tr class="total"><td colspan="2">TOTAL SCORE</td><td class="blank">{{ $fmt($own('output', 0)) }}</td></tr>
         </table>
         <div class="formula">| Total Score | /60 |</div>
         <div class="formula">Formula for 60% Contribution: (Total Score / 60) x 60</div>
@@ -113,9 +136,9 @@
         <table class="keep">
             <tr><th style="width:34%">Criteria</th><th style="width:8%">Points</th>@foreach ($names() as $n)<th class="nm {{ $n ? 'filled' : '' }}"><div class="u">{{ $label($n) }}</div></th>@endforeach</tr>
             @foreach ($oralCriteria as [$text, $points])
-                <tr><td>{{ $text }}</td><td class="c">/{{ $points }}</td>@foreach (range(1, 5) as $_)<td class="score"></td>@endforeach</tr>
+                <tr><td>{{ $text }}</td><td class="c">/{{ $points }}</td>@foreach (range(1, 5) as $col)<td class="score c">{{ $member($col) ? $fmt($item('oral', $loop->parent->index, $member($col)->id)) : '' }}</td>@endforeach</tr>
             @endforeach
-            <tr class="total"><td colspan="2">TOTAL SCORE</td>@foreach (range(1, 5) as $_)<td class="blank"></td>@endforeach</tr>
+            <tr class="total"><td colspan="2">TOTAL SCORE</td>@foreach (range(1, 5) as $col)<td class="blank">{{ $member($col) ? $fmt($own('oral', $member($col)->id)) : '' }}</td>@endforeach</tr>
         </table>
         <div class="formula">| Total Score | /20 |</div>
         <div class="formula">Formula for 20% Contribution: (Total Score / 20) x 20</div>
@@ -123,8 +146,8 @@
         <h2 style="margin-top:16pt">Skills test 20%</h2>
         <table class="keep">
             <tr><th style="width:34%">Criteria</th><th style="width:8%">Points</th>@foreach ($names() as $n)<th class="nm {{ $n ? 'filled' : '' }}"><div class="u">{{ $label($n) }}</div></th>@endforeach</tr>
-            <tr><td>Skills Demonstrated</td><td class="c">/20</td>@foreach (range(1, 5) as $_)<td class="score"></td>@endforeach</tr>
-            <tr class="total"><td colspan="2">TOTAL SCORE</td>@foreach (range(1, 5) as $_)<td class="blank"></td>@endforeach</tr>
+            <tr><td>Skills Demonstrated</td><td class="c">/20</td>@foreach (range(1, 5) as $col)<td class="score c">{{ $member($col) ? $fmt($item('skills', 0, $member($col)->id)) : '' }}</td>@endforeach</tr>
+            <tr class="total"><td colspan="2">TOTAL SCORE</td>@foreach (range(1, 5) as $col)<td class="blank">{{ $member($col) ? $fmt($own('skills', $member($col)->id)) : '' }}</td>@endforeach</tr>
         </table>
         <div class="formula">| Total Score | /20 |</div>
         <div class="formula">Formula for 20% Contribution: (Total Score / 20) x 20</div>
@@ -134,19 +157,20 @@
         <h2>Total</h2>
         <table class="keep">
             <tr><th style="width:34%">Criteria</th><th style="width:8%">Points</th>@foreach ($names() as $n)<th class="nm {{ $n ? 'filled' : '' }}"><div class="u">{{ $label($n) }}</div></th>@endforeach</tr>
-            @foreach ([['Capstone Project Output (60%)', 60], ['Individual Rating (20%)', 20], ['Skills Test (20%)', 20]] as [$text, $points])
-                <tr><td>{{ $text }}</td><td class="c">{{ $points }}</td>@foreach (range(1, 5) as $_)<td class="score"></td>@endforeach</tr>
+            @foreach ([['output', 'Capstone Project Output (60%)', 60], ['oral', 'Individual Rating (20%)', 20], ['skills', 'Skills Test (20%)', 20]] as [$key, $text, $points])
+                <tr><td>{{ $text }}</td><td class="c">{{ $points }}</td>@foreach (range(1, 5) as $col)<td class="score c">{{ $fmt($cell($col, $key)) }}</td>@endforeach</tr>
             @endforeach
-            <tr class="total"><td colspan="2">TOTAL SCORE (FOR INDIVIDUAL GRADE)</td>@foreach (range(1, 5) as $_)<td class="blank"></td>@endforeach</tr>
+            <tr class="total"><td colspan="2">TOTAL SCORE (FOR INDIVIDUAL GRADE)</td>@foreach (range(1, 5) as $col)<td class="blank">{{ $fmt($total($col)) }}</td>@endforeach</tr>
+            <tr><td colspan="2" class="r"><strong>VERDICT</strong></td>@foreach (range(1, 5) as $col)<td class="c" style="font-size:8pt">{{ ($m = $member($col)) ? ($rows[$m->id]['verdict'] ?? '') : '' }}</td>@endforeach</tr>
         </table>
 
         <h2 class="red" style="margin-top:18pt">Grand total</h2>
         <table class="keep">
             <tr><th style="width:34%">Criteria</th><th style="width:8%">Points</th><th></th><th style="width:30%;font-weight:normal">GRAND TOTAL</th></tr>
-            <tr><td>Manuscript</td><td class="c">60</td><td></td><td></td></tr>
-            <tr><td>Average for Individual Rating</td><td class="c">20</td><td>Score / (total member count)</td><td class="score"></td></tr>
-            <tr><td>Average for Skills Test</td><td class="c">20</td><td>Score / (total member count)</td><td class="score"></td></tr>
-            <tr class="total"><td colspan="3">GRAND TOTAL SCORE</td><td class="blank"></td></tr>
+            <tr><td>Manuscript</td><td class="c">60</td><td></td><td class="score c">{{ $fmt($haveAll ? $avg('output') : null) }}</td></tr>
+            <tr><td>Average for Individual Rating</td><td class="c">20</td><td>Score / (total member count)</td><td class="score c">{{ $fmt($haveAll ? $avg('oral') : null) }}</td></tr>
+            <tr><td>Average for Skills Test</td><td class="c">20</td><td>Score / (total member count)</td><td class="score c">{{ $fmt($haveAll ? $avg('skills') : null) }}</td></tr>
+            <tr class="total"><td colspan="3">GRAND TOTAL SCORE</td><td class="blank">{{ $fmt($grand) }}</td></tr>
         </table>
 
         <h2 class="red" style="margin-top:20pt">Verdicts</h2>
