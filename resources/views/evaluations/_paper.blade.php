@@ -70,7 +70,7 @@
                     $cols = $part['shared'] ? [['id' => 0, 'name' => 'Rating']] : $students->map(fn ($m) => ['id' => $m->id, 'name' => $m->user->name])->all();
                     // Once every score is in, a part scored with criteria shows the official form's own table: its saved total until points are
                     // typed into the items, which then count for that person. While scoring is still open, the criteria are rated one by one.
-                    $readonly = ! empty($crit) && $summary['ready'];
+                    $readonly = ! empty($crit) && ($summary['ready'] || $viewing);
                     $critTotal = fn ($col) => round(collect($crit)->sum(fn ($c) => (($values[$part['key'].'|'.$c['key'].'|'.$col] ?? 0) / 5) * $c['weight']) * $part['max'] / 100, 2);
                     $lines = $crit && ! $readonly ? collect($crit)->map(fn ($c) => ['key' => $c['key'], 'label' => $c['label'], 'max' => $c['weight'], 'rated' => true, 'description' => $c['description'] ?? null, 'checklist' => $c['checklist'] ?? [], 'evidence' => $c['evidence'] ?? null])->all() : $part['items'];
                 @endphp
