@@ -14,7 +14,7 @@
 #
 # Settings: ~/.examinus-academy-deploy (optional, shell syntax), for example
 #   APP_PATH=$HOME/examinus-academy
-#   PUBLIC_PATH=$HOME/academy.sic.edu.ph
+#   PUBLIC_PATH=$HOME/sites
 #   PHP_BIN=/opt/cpanel/ea-php83/root/usr/bin/php
 #   COMPOSER_BIN=/opt/cpanel/composer/bin/composer
 #   NPM_BIN=npm
@@ -26,7 +26,7 @@ SETTINGS="${DEPLOY_SETTINGS:-$HOME/.examinus-academy-deploy}"
 [ -f "$SETTINGS" ] && . "$SETTINGS"
 
 APP_PATH="${APP_PATH:-$HOME/examinus-academy}"
-PUBLIC_PATH="${PUBLIC_PATH:-$HOME/public_html}"
+PUBLIC_PATH="${PUBLIC_PATH:-$HOME/sites}"
 PHP_BIN="${PHP_BIN:-php}"
 COMPOSER_BIN="${COMPOSER_BIN:-composer}"
 NPM_BIN="${NPM_BIN:-npm}"
@@ -51,6 +51,10 @@ command -v "$COMPOSER_BIN" >/dev/null || fail "Composer ($COMPOSER_BIN) not foun
 command -v "$NPM_BIN" >/dev/null \
   || fail "npm ($NPM_BIN) not found, so the CSS and JS cannot be built here. Ask IT for Node.js, set NPM_BIN in $SETTINGS, or deploy the release zip instead (docs/deploy-cpanel.md)."
 [ -f "$APP_PATH/.env" ] || fail "$APP_PATH/.env is missing. Create it from .env.cpanel.example first (docs/deploy-cpanel.md, First install)."
+# public_html holds another site on this account; the app has its own web root (sites/ by default).
+# Resolve links first: cPanel's ~/www is a link to public_html.
+REAL_PUBLIC="$(readlink -f "$PUBLIC_PATH" 2>/dev/null || echo "$PUBLIC_PATH")"
+case "$(basename "$PUBLIC_PATH")/$(basename "$REAL_PUBLIC")" in public_html/*|www/*|*/public_html) fail "PUBLIC_PATH is $PUBLIC_PATH. This app must not write to public_html (or www, its link); use \$HOME/sites (set it in $SETTINGS)." ;; esac
 case "$PUBLIC_PATH/" in "$APP_PATH/"*) fail "PUBLIC_PATH must not be inside APP_PATH." ;; esac
 case "$APP_PATH/" in "$PUBLIC_PATH/"*) fail "APP_PATH must not be inside the web root ($PUBLIC_PATH)." ;; esac
 

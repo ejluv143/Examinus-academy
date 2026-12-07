@@ -466,15 +466,15 @@ On a machine where `npm` cannot install (an exFAT drive), build the assets first
 
 The zip holds two folders:
 
-- `examinus-academy/`: the app with production dependencies only. Upload it **above** `public_html`.
-- `public_html/`: the contents of `public/`, with `index.php` already pointing at `../examinus-academy`.
+- `examinus-academy/`: the app with production dependencies only. Upload it to your home folder, next to `sites/`.
+- `sites/`: the web root, the contents of `public/`, with `index.php` already pointing at `../examinus-academy`.
 
 ### Deploying from Actions
 
 The deploy job is **off by default**. It runs only when someone starts `release.yml` by hand and ticks **deploy**, and it waits for approval of the `production` environment. Before it can work:
 
 1. School IT confirms SSH access, the paths and PHP 8.3 ([#9](https://github.com/ejluv143/Examinus-academy/issues/9)).
-2. In the repository settings create the **production** environment, add required reviewers, and add the secrets `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`, `DEPLOY_APP_PATH` and `DEPLOY_PUBLIC_PATH` (and `DEPLOY_PORT` if it is not 22).
+2. In the repository settings create the **production** environment, add required reviewers, and add the secrets `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`, `DEPLOY_APP_PATH` (`/home/<user>/examinus-academy`) and `DEPLOY_PUBLIC_PATH` (`/home/<user>/sites`; the job refuses `public_html`), and `DEPLOY_PORT` if it is not 22.
 3. Create `.env` and the `storage/` folders on the server once by hand. A deploy never overwrites them.
 
 The job copies the running version to `<path>.previous` on the server (for a rollback), uploads the files, then runs `php artisan down`, `migrate --force`, the config, route and view caches, and `up`.
@@ -486,7 +486,7 @@ Recommended: protect `main` in the repository settings and require the **Code st
 Production is the school's cPanel server. The full runbook (first install, updates, rollback, backup and restore, troubleshooting) is [`docs/deploy-cpanel.md`](docs/deploy-cpanel.md). In short:
 
 1. Build the package (see [CI/CD](#cicd)).
-2. Upload `examinus-academy/` one level above `public_html`, and `public_html/` into it.
+2. Upload `examinus-academy/` and `sites/` to your home folder, side by side, and point the domain's document root at `sites/`. An existing `public_html` is not touched.
 3. Copy `.env.cpanel.example` to `.env` and fill in the cPanel database and mail account, then run `php artisan key:generate --force` (first install only), `php artisan migrate --force` and the caches.
 4. Add the one-minute cron: `* * * * * php /path/to/artisan schedule:run`.
 

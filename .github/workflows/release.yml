@@ -69,7 +69,7 @@ jobs:
       DEPLOY_PORT: ${{ secrets.DEPLOY_PORT || '22' }}
       DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
       DEPLOY_APP_PATH: ${{ secrets.DEPLOY_APP_PATH }}       # for example /home/<user>/examinus-academy
-      DEPLOY_PUBLIC_PATH: ${{ secrets.DEPLOY_PUBLIC_PATH }} # for example /home/<user>/public_html
+      DEPLOY_PUBLIC_PATH: ${{ secrets.DEPLOY_PUBLIC_PATH }} # for example /home/<user>/sites
     steps:
       - uses: actions/download-artifact@v8
         with:
@@ -84,6 +84,11 @@ jobs:
           for v in DEPLOY_APP_PATH DEPLOY_PUBLIC_PATH; do
             case "${!v}" in */) echo "::error::Secret $v must not end in /"; exit 1;; esac
           done
+          # public_html holds another site on the account; the app has its own web root (sites/).
+          # www is cPanel's link to public_html; the runner cannot resolve links on the server.
+          case "$(basename "$DEPLOY_PUBLIC_PATH")" in public_html|www)
+            echo "::error::DEPLOY_PUBLIC_PATH points at public_html (or www). Set it to /home/<user>/sites."; exit 1;;
+          esac
 
       - name: Unpack
         run: unzip -q examinus-academy.zip -d package
@@ -112,7 +117,7 @@ jobs:
           rsync -az --delete --exclude='/.env' --exclude='/storage/' --exclude='/bootstrap/cache/' \
             -e "$SSH" package/examinus-academy/ "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_APP_PATH/"
           # The public folder.
-          rsync -az -e "$SSH" package/public_html/ "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_PUBLIC_PATH/"
+          rsync -az -e "$SSH" package/sites/ "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_PUBLIC_PATH/"
 
       - name: Migrate and refresh the caches
         run: |
