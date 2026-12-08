@@ -7,9 +7,7 @@
     @endphp
 
     <div class="mx-auto w-full max-w-4xl px-space-lg py-space-xl">
-        <div class="font-label-sm text-label-sm uppercase tracking-[0.14em] text-outline">Capstone Coordinator</div>
-        <h1 class="mt-space-sm font-heading text-[28px] font-semibold leading-tight tracking-tight text-on-surface">Announce<span class="text-primary">ments</span></h1>
-        <p class="mt-1 font-body-md text-body-md text-secondary">Post a notice for students, for faculty, or for everyone. It shows at the top of their dashboard and rings their bell once, when you post it.</p>
+        <x-page-banner :eyebrow="['Capstone Coordinator']" title="Announcements" subtitle="Post a notice for students, for faculty, or for everyone. It shows at the top of their dashboard and rings their bell once, when you post it." />
 
         @if (session('status'))
             <div class="mt-space-lg rounded-lg bg-secondary-container px-space-md py-space-sm font-body-md text-body-md text-on-secondary-container">{{ session('status') }}</div>
@@ -18,7 +16,7 @@
             <div role="alert" class="mt-space-lg rounded-lg bg-error-container px-space-md py-space-sm font-body-md text-body-md text-on-error-container">@foreach ($errors->all() as $e)<p>{{ $e }}</p>@endforeach</div>
         @endif
 
-        <form method="POST" action="{{ $editing ? route('announcements.update', $editing) : route('announcements.store') }}" class="mt-space-lg space-y-space-sm rounded-xl bg-surface-container-lowest p-space-md ring-1 ring-outline-variant/40">
+        <form method="POST" action="{{ $editing ? route('announcements.update', $editing) : route('announcements.store') }}" class="mt-space-lg space-y-space-sm rounded-2xl bg-surface-container-lowest p-space-lg ring-1 ring-outline-variant/40">
             @csrf
             @if ($editing) @method('PUT') @endif
             <h2 class="font-title-md text-title-md font-semibold text-on-surface">{{ $editing ? 'Edit announcement' : 'New announcement' }}</h2>

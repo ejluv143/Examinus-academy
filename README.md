@@ -249,6 +249,8 @@ The home page (`/`) goes straight to the sign-in page at http://localhost:8000/l
 
 - **Adviser workspace:** an adviser's sidebar is Overview, Projects, Consultations, Defense Schedule, Evaluations, Approvals, Announcements and Settings. The project page has a header and Overview, Proposal, Files, Forms, Diagrams and Journals tabs; each milestone opens the team's uploaded files in the same viewer the panel uses. Capstone 2 asks for one ACM-formatted manuscript (Chapters 1-5) for the adviser and the panel, due 5 days before the defense, and approving it makes the team ready for a defense schedule. Downloads are named `SIT-<year>-<project title>-<document>`. Advisers see the panels' evaluation results read-only and only the approvals of their own teams.
 
+- **Coordinator dashboard:** a banner with the coordinator's shortcuts, key numbers, To do counters (teams without an adviser, panels to fill, final defenses to schedule, scores and approval sheets), trend and progress charts, the pipeline donut, upcoming defenses and the latest announcement. Assign advisers, Panel assignments, Evaluation criteria, Announcements and Term reports share the same banner. The coordinator sidebar no longer lists Document Reviews or Diagrams (both are in the project page).
+
 Which of these screens a role can open is set by a super admin on **Roles & Permissions** (`/super-admin/permissions`). The defaults match the table above: faculty get the read screens and see only the teams they advise or sit on the panel of; coordinators and admins get everything. 
 
 ### Super admin screens

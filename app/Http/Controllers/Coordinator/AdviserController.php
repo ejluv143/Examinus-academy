@@ -23,7 +23,7 @@ class AdviserController extends Controller
     {
         $term = Term::current();
         $teams = $term
-            ? Team::query()->where('term_id', $term->id)->with(['activeMembers', 'project.staff.user'])->orderBy('alias')->get()
+            ? Team::query()->where('term_id', $term->id)->with(['activeMembers.user', 'project.staff.user'])->orderBy('alias')->get()
             : collect();
 
         $faculty = User::query()->advisers()->orderBy('name')->get(['id', 'name']);
