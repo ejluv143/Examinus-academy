@@ -1,6 +1,5 @@
 <?php
 
-use App\Enums\ProjectStatus;
 use App\Models\ProjectStaff;
 use App\Models\User;
 use App\Services\ProjectService;
@@ -20,36 +19,28 @@ test('the dashboard is real: no sample data and no fake numbers', function () {
 });
 
 test('an empty term says so honestly', function () {
-    $this->actingAs($this->coordinator)->get('/dashboard')->assertSee('Nothing needs you right now')->assertSee('Teams appear here as students create them.')->assertSee('No files uploaded yet.');
+    $this->actingAs($this->coordinator)->get('/dashboard')->assertSee('No teams yet.')->assertSee('No files uploaded yet.');
 });
 
-test('teams without an adviser or with a waiting proposal need the coordinator', function () {
-    $noAdviser = teamWith($this->term, 3);
+test('the dashboard says how many teams still lack an adviser and links to the coordinator jobs', function () {
+    teamWith($this->term, 3);
     $waiting = teamWith($this->term, 3);
-    $adviser = User::factory()->faculty()->create();
     $project = app(ProjectService::class)->forTeam($waiting);
-    $project->update(['status' => ProjectStatus::Proposed, 'title' => 'Waiting Proposal']);
-    ProjectStaff::create(['project_id' => $project->id, 'user_id' => $adviser->id, 'type' => 'adviser']);
+    ProjectStaff::create(['project_id' => $project->id, 'user_id' => User::factory()->faculty()->create()->id, 'type' => 'adviser']);
 
     $this->actingAs($this->coordinator)->get('/dashboard')
-        ->assertSee('No adviser yet')->assertSee($noAdviser->alias)->assertSee('Assign adviser')
-        ->assertSee('Proposal submitted, waiting for the adviser')->assertSee('Waiting Proposal')
-        ->assertSee('Assign advisers')->assertSee('Without an adviser');
+        ->assertSee('still without an adviser')->assertSee('Assign advisers')->assertSee('Without an adviser')
+        ->assertDontSee('Needs you')->assertDontSee('Activity')
+        ->assertSee('To do')->assertSee('Upcoming defenses')->assertSee('Where the teams are')->assertSee('Files uploaded, last 14 days')->assertSee('Defenses, planned vs done')->assertDontSee('@if');
 });
 
-test('a small draft team is told how many members it still needs', function () {
-    teamWith($this->term, 2);
-
-    $this->actingAs($this->coordinator)->get('/dashboard')->assertSee('Needs 1 more member before it can propose');
-});
-
-test('numbers, pipeline, uploads and activity come from real data', function () {
+test('numbers, pipeline, and uploads come from real data', function () {
     $team = teamWith($this->term, 3);
     $this->actingAs($team->activeMembers()->first()->user);
     gqlUpload('mutation($f: Upload!) { uploadDeliverable(code: "D4", file: $f) { number } }', UploadedFile::fake()->createWithContent('manuscript.pdf', '%PDF-1.4 x'));
 
     $this->actingAs($this->coordinator)->get('/dashboard')
-        ->assertSee('Files this week')->assertSee('manuscript.pdf')->assertSee('Download')->assertSee('uploaded a file')->assertSee('D4, version 1')
+        ->assertSee('Files this week')->assertSee('manuscript.pdf')->assertSee('Download')->assertSee('Complete Proposal Manuscript')
         ->assertSee('Pipeline')->assertSee('Draft');
 });
 

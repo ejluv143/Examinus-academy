@@ -14,6 +14,8 @@
         </span>
     </a>
 
+    <x-mode-switcher />
+
     <div class="sb-scroll">
         <p class="sb-section"><span>{{ $section }}</span></p>
 
@@ -35,7 +37,12 @@
         </nav>
     </div>
 
-    <a href="{{ route('settings') }}" class="sb-user" title="Profile and settings">
+    {{-- The theme button sits just above the person's card; its menu opens upward. --}}
+    <div class="relative mx-3 mt-3 flex items-center justify-between">
+        <span class="sb-user-role pl-1 uppercase tracking-wider">Theme</span>
+        <x-dimmer::controls variant="sidebar" />
+    </div>
+    <a href="{{ route('settings') }}" class="sb-user !mt-2" title="Profile and settings">
         <x-avatar :user="auth()->user()" size="h-9 w-9" />
         <span class="flex min-w-0 flex-1 flex-col leading-tight">
             <span class="sb-user-name truncate">{{ auth()->user()->name }}</span>

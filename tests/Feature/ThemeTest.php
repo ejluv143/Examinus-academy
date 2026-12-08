@@ -4,7 +4,7 @@ use App\Models\User;
 
 test('signed-in pages carry the default, light and dark switcher', function () {
     $this->actingAs(User::factory()->coordinator()->create())->get('/dashboard')
-        ->assertOk()->assertSee('dimmer-controls', false)->assertSee('aria-label="Light theme"', false)->assertSee('aria-label="Dark theme"', false)->assertSee('aria-label="Default theme"', false);
+        ->assertOk()->assertSee('dimmer-controls', false)->assertSee('aria-label="Theme"', false)->assertSee('Navy sidebar, light pages')->assertSee('Everything light')->assertSee('Easy on the eyes at night');
     $this->actingAs(User::factory()->create())->get(route('student.dashboard'))->assertOk()->assertSee('dimmer-controls', false);
     $this->actingAs(User::factory()->faculty()->create())->get('/dashboard')->assertOk()->assertSee('dimmer-controls', false);
 });
@@ -35,7 +35,7 @@ test('there are three separate themes and the device setting does not pick one',
     $init = file_get_contents(resource_path('views/partials/theme-init.blade.php'));
 
     // default, light and dark: no prefers-color-scheme anywhere, and only dark adds the dark class
-    expect($controls)->toContain('theme="default"')->toContain('theme="light"')->toContain('theme="dark"')->not->toContain('prefers-color-scheme')
+    expect($controls)->toContain("['default', 'Default'")->toContain("['light', 'Light'")->toContain("['dark', 'Dark'")->not->toContain('prefers-color-scheme')
         ->and($init)->not->toContain('prefers-color-scheme')->toContain("'default', 'light', 'dark'")->toContain("if (t === 'dark')");
     expect(file_get_contents(base_path('lang/vendor/dimmer/en/dimmer.php')))->toContain('Default theme')->toContain('Light theme')->toContain('Dark theme');
 });

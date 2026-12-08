@@ -14,23 +14,6 @@
             <span class="font-data-tabular text-data-tabular">{{ \App\Models\Term::current()?->label ?? config('academy.term_label') }}</span>
         </div>
 
-        {{-- A teacher is often an adviser and a panelist: switch between the two views. --}}
-        @if (count(\App\Support\FacultyMode::available(auth()->user())) > 1)
-            @php $mode = \App\Support\FacultyMode::current(auth()->user()); $modeCounts = \App\Support\FacultyMode::counts(auth()->user()); $modes = \App\Support\FacultyMode::available(auth()->user()); @endphp
-            <form method="POST" action="{{ route('mode.update') }}" data-no-spinner class="flex rounded-full bg-surface-container-low p-0.5 ring-1 ring-outline-variant/40" role="group" aria-label="Working as">
-                @csrf
-                @foreach (collect(['adviser' => ['Adviser', 'supervisor_account'], 'panel' => ['Panel', 'gavel'], 'coordinator' => ['Coordinator', 'dashboard']])->only($modes) as $value => [$label, $icon])
-                    <button type="submit" name="mode" value="{{ $value }}" @if ($mode === $value) aria-pressed="true" @else aria-pressed="false" @endif title="{{ $value === 'adviser' ? $modeCounts['adviser'].' teams you advise' : ($value === 'panel' ? $modeCounts['panel'].' defenses on your panel' : 'All teams and coordinator tools') }}"
-                        @class(['flex items-center gap-1 rounded-full px-space-sm py-1 font-label-md text-label-md font-semibold transition-colors', 'bg-primary text-on-primary' => $mode === $value, 'text-secondary hover:text-on-surface' => $mode !== $value])>
-                        <span class="material-symbols-outlined text-[16px]">{{ $icon }}</span><span class="hidden sm:inline">{{ $label }}</span>@if ($value !== 'coordinator')<span class="rounded-full bg-black/10 px-1.5 text-[11px] leading-4">{{ $modeCounts[$value] }}</span>@endif
-                    </button>
-                @endforeach
-            </form>
-        @endif
-
-        {{-- Light, dark or system (awcodes/dimmer) --}}
-        <div class="rounded-lg bg-surface-container-low p-0.5 text-on-surface-variant"><x-dimmer::controls /></div>
-
         @if (app(\App\Services\ChatService::class)->canChat(auth()->user()))
             <x-message-tray />
         @endif

@@ -5,12 +5,15 @@ namespace App\Http\Controllers;
 use App\Enums\Permission;
 use App\Enums\ProjectStatus;
 use App\Enums\UserRole;
+use App\Models\Announcement;
+use App\Models\Defense;
 use App\Models\Document;
 use App\Models\DocumentVersion;
 use App\Models\Event;
 use App\Models\Project;
 use App\Models\Team;
 use App\Models\Term;
+use App\Services\ApprovalService;
 use App\Services\ConsultationService;
 use App\Support\FacultyMode;
 use Illuminate\Http\Request;
@@ -67,7 +70,41 @@ class DashboardController extends Controller
         $uploads = $projectIds->isEmpty() ? collect() : DocumentVersion::query()
             ->whereHas('document', fn ($q) => $q->whereIn('project_id', $projectIds))->with(['document.project.team', 'uploader'])->latest('id')->limit(5)->get();
 
+        // The coordinator's jobs, as counts that link to the page where each is done.
+        $defenses = $term ? Defense::query()->forTerm($term)->with(['team', 'panel.user'])->orderBy('scheduled_at')->get() : collect();
+        $assigned = $defenses->whereNotNull('team_id');
+        $finalTeamIds = $defenses->where('kind', 'final')->pluck('team_id')->filter();
+        $scoredIds = $assigned->isEmpty() ? collect() : Defense::query()->whereIn('id', $assigned->pluck('id'))->whereHas('grades')->pluck('id');
+        $approvalSheets = $assigned->isEmpty() ? collect() : Defense::query()->whereIn('id', $assigned->pluck('id'))->whereHas('grades')
+            ->with(['team.project.documents', 'grades', 'findings', 'signatures', 'approval'])->get()->map(fn (Defense $d) => app(ApprovalService::class)->state($d));
+
+        // Trend: files uploaded per day for two weeks, and how many teams have reached each step.
+        $days = collect(range(13, 0))->map(fn (int $i) => now()->subDays($i)->startOfDay());
+        $perDay = $projectIds->isEmpty() ? collect() : DocumentVersion::query()->whereHas('document', fn ($q) => $q->whereIn('project_id', $projectIds))
+            ->where('created_at', '>=', $days->first())->get(['created_at'])->countBy(fn ($v) => $v->created_at->toDateString());
+        $approved = fn (Team $t, array $codes) => $t->project?->documents->contains(fn ($d) => in_array($d->deliverable->value, $codes, true) && $d->status === Document::APPROVED);
+        $milestones = [
+            ['Proposal sent', $teams->filter(fn (Team $t) => $status($t) !== ProjectStatus::Draft)->count()],
+            ['Chapters 1-3 approved', $teams->filter(fn (Team $t) => $approved($t, ['D4']))->count()],
+            ['Technology and Chapter 4 approved', $teams->filter(fn (Team $t) => $approved($t, ['D23', 'D22']))->count()],
+            ['Final manuscript approved', $teams->filter(fn (Team $t) => $t->project?->readyForFinalDefense())->count()],
+        ];
+
         return view('dashboard', [
+            'trend' => $days->map(fn ($d) => ['day' => $d, 'n' => (int) ($perDay[$d->toDateString()] ?? 0)]),
+            'filesLastWeek' => $projectIds->isEmpty() ? 0 : DocumentVersion::query()->whereHas('document', fn ($q) => $q->whereIn('project_id', $projectIds))->whereBetween('created_at', [now()->subWeeks(2), now()->subWeek()])->count(),
+            'milestones' => $milestones,
+            'funnel' => [['Scheduled', $assigned->count()], ['Scored', $scoredIds->count()], ['Approval sheet complete', $approvalSheets->where('complete', true)->count()]],
+            'upcoming' => $defenses->filter(fn (Defense $d) => $d->scheduled_at->isFuture())->take(5)->values(),
+            'needPanel' => $defenses->reject->isPanelComplete()->count(),
+            'unscheduledFinal' => $teams->filter(fn (Team $t) => $t->project?->readyForFinalDefense() && ! $finalTeamIds->contains($t->id))->values(),
+            'awaitingScores' => $assigned->filter(fn (Defense $d) => $d->scheduled_at->isPast() && ! $scoredIds->contains($d->id))->count(),
+            'scored' => $scoredIds->count(),
+            'sheetsToFinish' => $approvalSheets->filter(fn ($st) => $st['eligible'] && ! $st['complete'])->count(),
+            'sheetsReady' => $approvalSheets->where('ready', true)->count(),
+            'liveAnnouncements' => Announcement::query()->live()->count(),
+            'latestAnnouncement' => Announcement::query()->latest('id')->first(),
+
             'term' => $term,
             'teams' => $teams,
             'canAssign' => $canAssign,

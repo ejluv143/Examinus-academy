@@ -249,6 +249,12 @@ The home page (`/`) goes straight to the sign-in page at http://localhost:8000/l
 
 - **Adviser workspace:** an adviser's sidebar is Overview, Projects, Consultations, Defense Schedule, Evaluations, Approvals, Announcements and Settings. The project page has a header and Overview, Proposal, Files, Forms, Diagrams and Journals tabs; each milestone opens the team's uploaded files in the same viewer the panel uses. Capstone 2 asks for one ACM-formatted manuscript (Chapters 1-5) for the adviser and the panel, due 5 days before the defense, and approving it makes the team ready for a defense schedule. Downloads are named `SIT-<year>-<project title>-<document>`. Advisers see the panels' evaluation results read-only and only the approvals of their own teams.
 
+- **Coordinator dashboard:** a banner with the coordinator's shortcuts, key numbers, To do counters (teams without an adviser, panels to fill, final defenses to schedule, scores and approval sheets), trend and progress charts, the pipeline donut, upcoming defenses and the latest announcement. Assign advisers, Panel assignments, Evaluation criteria, Announcements and Term reports share the same banner. The coordinator sidebar no longer lists Document Reviews or Diagrams (both are in the project page).
+
+- **Panel overview:** a banner with the next defense, key numbers, what needs the panelist, the latest uploads of their defense teams, and each defense with its three steps (scoring, all scores in, verdict).
+
+- **Panel team page:** a panelist opens a team's work from a compact icon bar (Document, Results, Diagram, Score sheet) that stays in the toolbar in full screen; icons are Phosphor (`@phosphor-icons/web`).
+
 Which of these screens a role can open is set by a super admin on **Roles & Permissions** (`/super-admin/permissions`). The defaults match the table above: faculty get the read screens and see only the teams they advise or sit on the panel of; coordinators and admins get everything. 
 
 ### Super admin screens
@@ -327,6 +333,7 @@ Account details and password are at `/profile`. The theme and active sessions ar
 - **Confirmations** (log out, remove a photo or an AI connection, revoke a token, leave a diagram with unsaved changes) all use one in-app card instead of the browser's own boxes. Every text box has a visible edge, so fields never melt into the card behind them in the dark theme.
 - **Log out** asks "Log out of Examinus Academy?" before signing you out.
 - **Other tabs:** logging out in one tab signs out the other open tabs too (BroadcastChannel); guest pages ignore it.
+- **Theme and view switch:** the Default, Light and Dark theme menu and the Adviser / Panel / Coordinator view switch are in the sidebar and open outside it. Page banners, chips and cards follow all three themes.
 - **Messages:** round Messages and Notifications buttons in the top bar; opening a chat from the tray docks a small Messenger-style window at the bottom right (minimize to a round photo, close, open in Messages), with no calls.
 - **Log out everywhere:** logging out also ends the account's sessions in every other browser and device (the saved `sessions` rows are deleted); another browser notices on its next request.
 - **Sidebar:** one shared component (`resources/views/components/sidebar-shell.blade.php`, styles in the `.sb-*` rules of `resources/css/app.css`) serves the student and staff menus: a navy panel with a soft glow (white in the light theme), an icon tile per item, a glowing rail and gradient pill on the current page, and a card at the bottom with your photo, name and role that opens Settings.
