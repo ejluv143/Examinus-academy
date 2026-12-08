@@ -34,7 +34,7 @@ test('the submissions page loads the catalogue through the api, grouped by stage
     $this->actingAs($this->member)->get(route('student.submissions.index'))->assertOk()->assertSee('submissionsApp(', false);
 
     $list = gql(DELIVERABLE_LIST)->json('data.deliverables');
-    expect($list)->toHaveCount(14)
+    expect($list)->toHaveCount(13)
         ->and(collect($list)->pluck('stage')->unique()->values()->all())->toBe(['Research Subject', 'Capstone 1', 'Capstone 2', 'All stages'])
         ->and(collect($list)->firstWhere('code', 'D4')['versions'])->toBe([]);
 });
@@ -123,7 +123,7 @@ test('only members download their team files', function () {
 test('the catalogue covers D1 to D21 and asks for the client letter first', function () {
     expect(Deliverable::cases())->toHaveCount(23)
         ->and(collect(Deliverable::uploads())->map->value->all())
-        ->toBe(['D20', 'D21', 'D4', 'D23', 'D22', 'D15', 'D16']);
+        ->toBe(['D20', 'D21', 'D4', 'D23', 'D22', 'D15']);
 });
 
 test('the uploader deletes one version and the others stay', function () {

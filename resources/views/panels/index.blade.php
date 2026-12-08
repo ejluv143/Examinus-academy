@@ -2,23 +2,13 @@
     <x-slot name="title">Panel Assignments</x-slot>
 
     <div class="mx-auto w-full max-w-6xl px-space-lg py-space-xl" x-data="{ adding: {{ $errors->has('panel') && old('venue') ? 'true' : 'false' }} }">
-        <div class="flex flex-wrap items-center gap-x-space-sm gap-y-space-xs font-label-sm text-label-sm uppercase tracking-[0.14em] text-outline">
-            <span>Defense panels</span><span class="h-px w-6 bg-outline-variant"></span><span>{{ $term?->label ?? config('academy.term_label') }}</span>
-        </div>
-
-        <div class="mt-space-sm flex flex-col justify-between gap-space-md md:flex-row md:items-end">
-            <div>
-                <h1 class="font-heading text-[28px] font-semibold leading-[1.2] tracking-tight text-on-surface">Panel <span class="text-primary">assignments</span></h1>
-                <p class="mt-space-xs max-w-2xl font-body-md text-body-md text-secondary">Schedule a proposal hearing or final defense and choose its panel in the same form: a chair and at least two members, up to ten people in all.</p>
+        <x-page-banner :eyebrow="['Defense panels', $term?->label ?? config('academy.term_label')]" title="Panel assignments" subtitle="Schedule a proposal hearing or final defense and choose its panel in the same form: a chair and at least two members, up to ten people in all.">
+            <div class="flex gap-space-sm text-center">
+                <div class="min-w-24 rounded-2xl bg-white/12 px-space-md py-space-sm ring-1 ring-white/20 backdrop-blur"><div class="font-heading text-[28px] font-semibold leading-none">{{ $defenses->count() }}</div><div class="mt-1 font-label-sm text-label-sm text-on-primary/80">Defenses</div></div>
+                <div class="min-w-24 rounded-2xl bg-white/12 px-space-md py-space-sm ring-1 ring-white/20 backdrop-blur"><div class="font-heading text-[28px] font-semibold leading-none">{{ $needPanel }}</div><div class="mt-1 font-label-sm text-label-sm text-on-primary/80">Need a panel</div></div>
             </div>
-            <div class="flex items-end gap-space-lg">
-                <dl class="flex gap-space-lg">
-                    <div><dt class="font-label-sm text-label-sm text-outline">Defenses</dt><dd class="font-heading text-[28px] font-light leading-none text-on-surface">{{ $defenses->count() }}</dd></div>
-                    <div><dt class="font-label-sm text-label-sm text-outline">Need a panel</dt><dd class="font-heading text-[28px] font-light leading-none text-on-surface">{{ $needPanel }}</dd></div>
-                </dl>
-                @if ($term)<button type="button" @click="adding = ! adding" class="rounded-full bg-inverse-surface px-space-md py-2 font-label-md text-label-md text-inverse-on-surface transition-colors hover:bg-on-surface" x-text="adding ? 'Close' : 'Schedule a defense'">Schedule a defense</button>@endif
-            </div>
-        </div>
+            @if ($term)<button type="button" @click="adding = ! adding" class="flex items-center gap-1.5 rounded-full bg-white px-space-md py-2 font-label-md text-label-md font-semibold text-primary transition-opacity hover:opacity-90" x-text="adding ? 'Close' : 'Schedule a defense'">Schedule a defense</button>@endif
+        </x-page-banner>
 
         @if (session('status'))<div class="mt-space-lg rounded-lg bg-secondary-container px-space-md py-space-sm font-body-md text-body-md text-on-secondary-container">{{ session('status') }}</div>@endif
         @if ($errors->any())<div role="alert" class="mt-space-lg rounded-lg bg-error-container px-space-md py-space-sm font-body-md text-body-md text-on-error-container">@foreach ($errors->all() as $e)<p>{{ $e }}</p>@endforeach</div>@endif
@@ -52,21 +42,25 @@
         @elseif ($defenses->isEmpty())
             <p class="mt-space-xl font-body-md text-body-md text-secondary">No defenses scheduled yet. Use “Schedule a defense” to add the first one.</p>
         @else
-            <ul class="mt-space-xl divide-y divide-outline-variant/40 border-y border-outline-variant/40">
+            <ul class="mt-space-lg space-y-space-sm">
                 @foreach ($defenses as $d)
                     @php
                         $chair = $d->panel->firstWhere('role', 'chair'); $members = $d->panel->where('role', 'member'); $complete = $d->isPanelComplete();
                     @endphp
-                    <li x-data="{ editing: false, archiving: false }">
+                    <li x-data="{ editing: false, archiving: false }" class="rounded-2xl bg-surface-container-lowest px-space-md ring-1 ring-outline-variant/40 transition hover:shadow-md">
                         <div class="grid grid-cols-1 items-center gap-x-space-lg gap-y-space-xs py-space-md md:grid-cols-12">
                             <div class="md:col-span-3">
                                 @if ($d->team)<div class="font-label-md text-label-md font-semibold text-on-surface">Team {{ $d->team->alias }}</div>
                                 @else
-                                    @php $open = $teams->reject(fn ($t) => $defenses->contains(fn ($x) => $x->team_id === $t->id && $x->kind === $d->kind)); @endphp
+                                    @php
+                                        $open = $teams->reject(fn ($t) => $defenses->contains(fn ($x) => $x->team_id === $t->id && $x->kind === $d->kind));
+                                        // For a final defense, teams whose adviser approved the final manuscript come first.
+                                        if ($d->kind === 'final') { $open = $open->sortByDesc(fn ($t) => (int) $t->project?->readyForFinalDefense())->values(); }
+                                    @endphp
                                     <form method="POST" action="{{ route('panels.team', $d) }}" class="flex items-center gap-space-xs">
                                         @csrf @method('PUT')
                                         <select name="team_id" required aria-label="Assign a team" class="w-full rounded-lg border-0 bg-surface-container-low px-space-sm py-1 font-body-sm text-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary">
-                                            <option value="">{{ $open->isEmpty() ? 'No team free' : 'Assign a team' }}</option>@foreach ($open as $t)<option value="{{ $t->id }}">{{ $t->alias }}</option>@endforeach
+                                            <option value="">{{ $open->isEmpty() ? 'No team free' : 'Assign a team' }}</option>@foreach ($open as $t)<option value="{{ $t->id }}">{{ $t->alias }}@if ($d->kind === 'final' && $t->project?->readyForFinalDefense()) · ready for defense @endif</option>@endforeach
                                         </select>
                                         <button class="font-label-md text-label-md font-medium text-primary hover:underline">Assign</button>
                                     </form>

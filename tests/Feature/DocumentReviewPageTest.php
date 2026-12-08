@@ -149,11 +149,12 @@ test('an adviser cannot review another advisers team', function () {
     $this->actingAs($stranger)->post(route('reviews.resolve', Comment::sole()))->assertForbidden();
 });
 
-test('the sidebar has no fake badge on Document Reviews', function () {
+test('the coordinator sidebar no longer lists Document Reviews or Diagrams (both are in the project)', function () {
     $version = uploadFor($this->member);
     $this->actingAs($this->adviser)->post(route('reviews.comment', $version), ['body' => 'Look here.', 'page' => 1]);
 
-    $this->actingAs($this->coordinator)->get('/document-reviews')->assertSee('Document Reviews')->assertSee('aria-current="page"', false);
+    $this->actingAs($this->coordinator)->get('/document-reviews')->assertOk()
+        ->assertDontSee('href="'.route('reviews.index').'"', false)->assertDontSee('href="'.route('diagrams.index').'"', false);
 });
 
 test('a pdf can be opened in full view or in a new tab, a non-pdf has neither', function () {
@@ -255,7 +256,7 @@ test('the review workspace can be shown inside another page, without the app men
     $embedded->assertSee('Download')->assertSee(route('reviews.file', $version), false);
 
     $full = $this->get(route('reviews.show', $version))->assertOk();
-    $full->assertSee('All documents')->assertSee('Document Reviews')->assertDontSee('name="embed"', false);
+    $full->assertSee('All documents')->assertDontSee('name="embed"', false);
 });
 
 test('posting from inside the frame keeps the person in the frame, and posting from the full page does not', function () {
@@ -409,4 +410,16 @@ test('open comments on a page can be shown in the margin; resolved ones and thos
         ->assertSee('data-card="'.$open->id.'" data-page="2"', false)
         ->assertDontSee('data-card="'.$resolved->id.'"', false)
         ->assertDontSee('data-card="'.$general->id.'"', false);
+});
+
+test('approving the final manuscript makes the team ready for a defense schedule and tells the coordinator', function () {
+    $project = $this->team->fresh()->project;
+    $version = uploadFor($this->member, 'D15', 'final.pdf');
+    expect($project->fresh()->readyForFinalDefense())->toBeFalse();
+
+    $this->actingAs($this->adviser)->get(route('reviews.show', $version))->assertSee('Approve for final defense');
+    $this->actingAs($this->adviser)->post(route('reviews.approve', $version))->assertSessionHasNoErrors();
+
+    expect($project->fresh()->readyForFinalDefense())->toBeTrue();
+    $this->actingAs($this->coordinator)->get(route('projects.show', $this->team))->assertSee('Ready for defense schedule');
 });

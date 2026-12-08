@@ -16,18 +16,21 @@
     <x-slot name="title">Settings</x-slot>
 
     <div class="mx-auto w-full max-w-6xl px-space-lg py-space-xl">
-        <div class="flex flex-wrap items-center gap-x-space-sm gap-y-space-xs font-label-sm text-label-sm uppercase tracking-[0.14em] text-outline"><span>Your account</span><span class="h-px w-6 bg-outline-variant"></span><span>{{ auth()->user()->role->label() }}</span></div>
+        <header class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary via-primary to-primary-container p-space-lg text-on-primary shadow-sm">
+            <div class="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-white/10 blur-2xl"></div>
+            <div class="pointer-events-none absolute -bottom-28 left-1/3 h-60 w-60 rounded-full bg-white/10 blur-3xl"></div>
+            <div class="relative">
+                <div class="flex flex-wrap items-center gap-x-space-sm font-label-sm text-label-sm uppercase tracking-[0.16em] text-on-primary/80"><span>Your account</span><span class="h-px w-6 bg-on-primary/40"></span><span>{{ auth()->user()->role->label() }}</span></div>
+                <h1 class="mt-space-sm font-heading text-[32px] font-semibold leading-[1.15] tracking-tight">Settings</h1>
+                <p class="mt-space-xs max-w-2xl font-body-md text-body-md text-on-primary/90">How the app looks and how your account is protected. Your name and email are in <a href="{{ route('profile') }}" class="font-semibold underline underline-offset-2 hover:opacity-90">Profile</a>.</p>
+            </div>
+        </header>
 
-        <div class="mt-space-sm">
-            <h1 class="font-heading text-[28px] font-semibold leading-[1.2] tracking-tight text-on-surface">Settings</h1>
-            <p class="mt-space-xs max-w-2xl font-body-md text-body-md text-secondary">How the app looks and how your account is protected. Your name and email are in <a href="{{ route('profile') }}" class="font-semibold text-primary hover:underline">Profile</a>.</p>
-        </div>
-
-        <div class="mt-space-xl">
+        <div class="mt-space-lg space-y-space-md">
             @foreach ($sections as $i => $sec)
-                <section id="{{ $sec['key'] }}" class="grid grid-cols-1 gap-x-space-xl gap-y-space-md border-t border-outline-variant/40 py-space-lg md:grid-cols-12">
+                <section id="{{ $sec['key'] }}" class="grid scroll-mt-24 grid-cols-1 gap-x-space-xl gap-y-space-md rounded-2xl bg-surface-container-lowest p-space-lg ring-1 {{ ($sec['danger'] ?? false) ? 'ring-rose-200' : 'ring-outline-variant/40' }} md:grid-cols-12">
                     <div class="md:col-span-4">
-                        <div class="font-data-tabular text-data-tabular text-outline">{{ str_pad((string) ($i + 1), 2, '0', STR_PAD_LEFT) }}</div>
+                        <div class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-primary-fixed font-data-tabular text-data-tabular font-bold text-primary">{{ $i + 1 }}</div>
                         <h2 class="font-heading text-[18px] font-semibold {{ ($sec['danger'] ?? false) ? 'text-rose-700' : 'text-on-surface' }}">{{ $sec['title'] }}</h2>
                         <p class="mt-1 max-w-xs font-body-sm text-body-sm text-secondary">{{ $sec['text'] }}</p>
                     </div>

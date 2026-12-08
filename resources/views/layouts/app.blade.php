@@ -51,5 +51,8 @@
         </div>
         <x-impersonation-banner />
         @livewireScripts
+        @if (auth()->check() && app(\App\Services\ChatService::class)->canChat(auth()->user()))
+            <x-chat-window />
+        @endif
     </body>
 </html>

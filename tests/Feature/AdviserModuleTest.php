@@ -37,7 +37,7 @@ test('an adviser with no teams is told so', function () {
 
 test('the adviser menu has only adviser tools', function () {
     $this->actingAs($this->adviser)->get('/dashboard')
-        ->assertSee('Projects')->assertSee('Journals')->assertSee('Consultations')->assertSee('Document Reviews')
+        ->assertSee('Projects')->assertDontSee('Form Reviews')->assertDontSee('Journals')->assertSee('Consultations')->assertDontSee('Document Reviews')
         ->assertSee('Evaluations')->assertDontSee('Assign Advisers')->assertDontSee('Panel Assignments')->assertDontSee('Approvals')->assertDontSee('Reports');
 });
 
@@ -212,4 +212,11 @@ test('an adviser can approve a proposal with a comment the team can read', funct
     $project = $this->project->fresh();
     expect($project->status)->toBe(ProjectStatus::ApprovedByAdviser)->and($project->review_note)->toBe('Good title. Proceed.');
     $this->actingAs($this->adviser)->get(route('projects.show', $this->team))->assertSee('Approved with a comment')->assertSee('Good title. Proceed.');
+});
+
+test('the adviser reads the journals inside the project page', function () {
+    $member = $this->team->activeMembers()->first();
+    Journal::create(['team_member_id' => $member->id, 'week_of' => now()->startOfWeek()->toDateString(), 'hours' => 4, 'body' => 'Built the queue screen.']);
+
+    $this->actingAs($this->adviser)->get(route('projects.show', $this->team))->assertOk()->assertSee('Built the queue screen.')->assertSee('Acknowledge');
 });

@@ -2,11 +2,9 @@
     <x-slot name="title">Evaluation criteria</x-slot>
 
     <div class="mx-auto w-full max-w-5xl px-space-lg py-space-xl">
-        <div class="flex flex-wrap items-center gap-x-space-sm gap-y-space-xs font-label-sm text-label-sm uppercase tracking-[0.14em] text-outline"><span>Evaluation</span><span class="h-px w-6 bg-outline-variant"></span><span>Criteria</span></div>
-        <h1 class="mt-space-sm font-heading text-[28px] font-semibold leading-[1.2] tracking-tight text-on-surface">Evaluation <span class="text-primary">criteria</span></h1>
-        <p class="mt-space-xs max-w-2xl font-body-md text-body-md text-secondary">Break each score of a defense form into criteria. Panelists rate every criterion from 1 to 5. A part uses its criteria only when their weights add up to 100%; until then it stays one plain score.</p>
+        <x-page-banner :eyebrow="['Evaluation', 'Criteria']" title="Evaluation criteria" subtitle="Break each score of a defense form into criteria. Panelists rate every criterion from 1 to 5. A part uses its criteria only when their weights add up to 100%; until then it stays one plain score." />
 
-        <details class="mt-space-md max-w-3xl rounded-xl bg-surface-container-low p-space-md">
+        <details class="mt-space-lg rounded-2xl bg-surface-container-lowest p-space-md ring-1 ring-outline-variant/40">
             <summary class="cursor-pointer font-label-md text-label-md font-semibold text-primary">Rating scale and notes from the review guide</summary>
             <ul class="mt-space-sm space-y-0.5 font-body-sm text-body-sm text-on-surface">@foreach ($scale as $n => [$name, $std])<li><span class="font-semibold">{{ $n }} · {{ $name }}</span> — {{ $std }}</li>@endforeach</ul>
             <p class="mt-space-sm font-body-sm text-body-sm text-secondary">The ISO/IEC 25010 characteristics measure the quality of the software product. They are not a complete academic capstone rubric: research methodology, literature review, documentation and presentation are assessed separately. The weights in the guide are proposed, and institutions may revise them. Critical security, privacy, data integrity or safety defects may require rejection or re-evaluation whatever the total, so a critical finding blocks the verdict until it is verified.</p>
@@ -21,7 +19,7 @@
 
                 @foreach ($kind['parts'] as $part)
                     @php $left = round(100 - $part['total'], 2); @endphp
-                    <div class="mt-space-md border-t border-outline-variant/40 pt-space-md" x-data="{ adding: false }">
+                    <div class="mt-space-md rounded-2xl bg-surface-container-lowest p-space-md ring-1 ring-outline-variant/40" x-data="{ adding: false }">
                         <div class="flex flex-wrap items-center justify-between gap-space-sm">
                             <div>
                                 <div class="font-label-md text-label-md font-semibold text-on-surface">{{ $part['label'] }}</div>

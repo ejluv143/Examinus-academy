@@ -105,8 +105,8 @@ test('the adviser, a panelist and the coordinator read the diagrams on the proje
     foreach ([$panelist, $coordinator] as $reader) {
         $this->actingAs($reader)->get(route('projects.show', $this->team))->assertOk()->assertSee('Our workflow')->assertSee('flowchart TD', false);
     }
-    // The adviser opens diagrams from the Diagrams page, not the team page.
-    $this->actingAs($adviser)->get(route('projects.show', $this->team))->assertOk()->assertDontSee('flowchart TD', false);
+    // The adviser sees the team's diagrams in the Diagrams tab too.
+    $this->actingAs($adviser)->get(route('projects.show', $this->team))->assertOk()->assertSee('flowchart TD', false);
     $this->actingAs(User::factory()->faculty()->create())->get(route('projects.show', $this->team))->assertForbidden();
 });
 
@@ -260,9 +260,9 @@ test('students and guests cannot open the staff diagram browser, and staff find 
     $this->get(route('diagrams.index'))->assertRedirect('/login');
 
     $html = $this->actingAs(User::factory()->faculty()->create())->get('/dashboard')->getContent();
-    expect($html)->toContain(route('diagrams.index'));
+    expect($html)->not->toContain(route('diagrams.index'));   // an adviser opens diagrams from the project page
     $html = $this->actingAs(User::factory()->coordinator()->create())->get('/dashboard')->getContent();
-    expect($html)->toContain(route('diagrams.index'));
+    expect($html)->not->toContain(route('diagrams.index'));   // and so does the coordinator
 });
 
 test('diagram text reaches the page as escaped data, never as markup', function () {

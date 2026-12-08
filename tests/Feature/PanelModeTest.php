@@ -51,7 +51,7 @@ test('switching to panel mode changes the dashboard and the menu, and back again
         ->assertDontSee('Journals')->assertDontSee('Log consultation');
 
     $this->actingAs($this->teacher)->post('/mode', ['mode' => 'adviser']);
-    $this->actingAs($this->teacher)->get('/dashboard')->assertSee('Adviser Dashboard')->assertSee('Journals');
+    $this->actingAs($this->teacher)->get('/dashboard')->assertSee('Adviser Dashboard')->assertDontSee('Journals');
 });
 
 test('a teacher who advises nobody but sits on a panel starts in panel mode', function () {

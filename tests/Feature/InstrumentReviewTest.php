@@ -205,6 +205,6 @@ test('an uploaded form is reviewed by score, with nothing to tick line by line',
     expect($i->review()->first()->total)->toBe(88.0);
 });
 
-test('the adviser menu links to form reviews', function () {
-    $this->actingAs($this->adviser)->get(route('dashboard'))->assertOk()->assertSee('Form Reviews');
+test('the adviser menu has no separate form reviews link, forms are in the project page', function () {
+    $this->actingAs($this->adviser)->get(route('dashboard'))->assertOk()->assertDontSee('Form Reviews');
 });
