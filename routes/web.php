@@ -34,6 +34,7 @@ use App\Http\Controllers\Student\TeamController;
 use App\Http\Controllers\SuperAdmin;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/login');
@@ -259,6 +260,8 @@ Route::middleware(['auth'])->group(function () {
 require __DIR__.'/auth.php';
 
 Route::post('logout', function (Request $request) {
+    // Logging out ends the account's sessions in every browser and device, not only this one.
+    DB::table('sessions')->where('user_id', $request->user()->id)->delete();
     Auth::guard('web')->logout();
     $request->session()->invalidate();
     $request->session()->regenerateToken();

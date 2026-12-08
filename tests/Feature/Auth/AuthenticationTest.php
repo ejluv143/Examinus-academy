@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Livewire\Volt\Volt;
 
 test('login screen can be rendered', function () {
@@ -82,4 +83,17 @@ test('a good login does not send the failure event', function () {
     $user = User::factory()->create();
 
     Volt::test('pages.auth.login')->set('form.email', $user->email)->set('form.password', 'password')->call('login')->assertNotDispatched('login-failed');
+});
+
+test('logging out ends the account\'s sessions in every browser, and only that account\'s', function () {
+    $user = User::factory()->create();
+    $other = User::factory()->create();
+    foreach ([['a', $user->id], ['b', $user->id], ['c', $other->id]] as [$id, $uid]) {
+        DB::table('sessions')->insert(['id' => $id, 'user_id' => $uid, 'ip_address' => '127.0.0.1', 'user_agent' => 'test', 'payload' => '', 'last_activity' => time()]);
+    }
+
+    $this->actingAs($user)->post('/logout')->assertRedirect('/');
+
+    expect(DB::table('sessions')->where('user_id', $user->id)->count())->toBe(0)
+        ->and(DB::table('sessions')->where('user_id', $other->id)->count())->toBe(1);
 });
