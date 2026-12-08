@@ -102,7 +102,7 @@
                     <button class="rounded-lg bg-error px-space-md py-space-sm font-label-md text-label-md font-medium text-on-error hover:opacity-90">Return for revision</button>
                 </form>
                 @if ($document->status !== 'approved')
-                    <form method="POST" action="{{ route('reviews.approve', $version) }}" class="mt-space-xs">@csrf @if ($embed)<input type="hidden" name="embed" value="1">@endif<button class="rounded-lg bg-primary-container px-space-md py-space-sm font-label-md text-label-md font-medium text-on-primary hover:bg-primary">Approve this deliverable</button></form>
+                    <form method="POST" action="{{ route('reviews.approve', $version) }}" class="mt-space-xs">@csrf @if ($embed)<input type="hidden" name="embed" value="1">@endif<button class="rounded-lg bg-primary-container px-space-md py-space-sm font-label-md text-label-md font-medium text-on-primary hover:bg-primary">{{ in_array($version->document->deliverable->value, ['D15', 'D16'], true) ? 'Approve for final defense' : 'Approve this deliverable' }}</button></form>
                 @endif
             @endif
         </div>

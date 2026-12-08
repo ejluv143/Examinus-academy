@@ -24,14 +24,15 @@ class EvaluationController extends Controller
     public function __construct(private GradingService $grading) {}
 
     /**
-     * Coordinators and admins review: they read every panelist's evaluation but never fill one in. Someone who is also on a
+     * Coordinators, admins and advisers review: they read every panelist's evaluation but never fill one in. Someone who is also on a
      * panel scores in panel mode.
      */
     private function reviewing(Request $request): bool
     {
         $user = $request->user();
 
-        return $user->hasPermission(Permission::TeamsViewAll) && ! FacultyMode::isPanel($user);
+        // An adviser reads what each panelist gave; the panelists score.
+        return FacultyMode::isAdviser($user) || ($user->hasPermission(Permission::TeamsViewAll) && ! FacultyMode::isPanel($user));
     }
 
     /** The panelist whose own evaluation is asked for with ?panelist=, for a reviewer only: 404 for anyone who is not on the panel. */
@@ -160,7 +161,7 @@ class EvaluationController extends Controller
         $this->authorize('evaluate', $defense);
 
         if ($this->reviewing($request)) {
-            return back()->withErrors(['evaluation' => 'The coordinator view is read-only. Switch to panel mode to fill in your own scores.']);
+            return back()->withErrors(['evaluation' => 'This view is read-only. Switch to panel mode to fill in your own scores.']);
         }
 
         try {
@@ -175,7 +176,7 @@ class EvaluationController extends Controller
     public function addFinding(Request $request, Defense $defense, FindingService $findings): RedirectResponse
     {
         $this->authorize('score', $defense);
-        abort_if($this->reviewing($request), 403, 'The coordinator view is read-only.');
+        abort_if($this->reviewing($request), 403, 'This view is read-only.');
         $data = $request->validate([
             'characteristic' => ['nullable', 'string', 'max:160'], 'finding' => ['required', 'string', 'max:2000'],
             'severity' => ['required', 'in:minor,major,critical'], 'corrective_action' => ['required', 'string', 'max:2000'],
@@ -193,7 +194,7 @@ class EvaluationController extends Controller
     public function updateFinding(Request $request, Finding $finding, FindingService $findings): RedirectResponse
     {
         $this->authorize('score', $finding->defense);
-        abort_if($this->reviewing($request), 403, 'The coordinator view is read-only.');
+        abort_if($this->reviewing($request), 403, 'This view is read-only.');
         $data = $request->validate([
             'characteristic' => ['nullable', 'string', 'max:160'], 'finding' => ['required', 'string', 'max:2000'],
             'severity' => ['required', 'in:minor,major,critical'], 'corrective_action' => ['required', 'string', 'max:2000'],
@@ -211,7 +212,7 @@ class EvaluationController extends Controller
     public function verifyFinding(Request $request, Finding $finding, FindingService $findings): RedirectResponse
     {
         $this->authorize('score', $finding->defense);
-        abort_if($this->reviewing($request), 403, 'The coordinator view is read-only.');
+        abort_if($this->reviewing($request), 403, 'This view is read-only.');
         $findings->verify($finding, $request->user());
 
         return back()->with('status', 'Finding marked as verified.');
@@ -222,7 +223,7 @@ class EvaluationController extends Controller
         $this->authorize('evaluate', $defense);
 
         if ($this->reviewing($request)) {
-            return back()->withErrors(['evaluation' => 'The coordinator view is read-only. Only the panel chair issues the verdict.']);
+            return back()->withErrors(['evaluation' => 'This view is read-only. Only the panel chair issues the verdict.']);
         }
 
         try {

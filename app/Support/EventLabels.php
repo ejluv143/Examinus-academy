@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\Deliverable;
 use App\Models\Event;
 
 /** Plain-words versions of audit events, for activity lists. */
@@ -23,6 +24,7 @@ class EventLabels
         'term.created' => 'added a term', 'term.made_current' => 'made a term the current one',
         'permissions.updated' => 'changed role permissions', 'permissions.reset' => 'reset role permissions to the defaults',
         'announcement.posted' => 'posted an announcement', 'announcement.updated' => 'edited an announcement', 'announcement.deleted' => 'deleted an announcement', 'user.verification_resent' => 'sent the email confirmation link again', 'user.impersonation_started' => 'started viewing the app as this person', 'user.impersonation_stopped' => 'stopped viewing the app as this person',
+        'document.revision_requested' => 'asked for a revision', 'document.approved' => 'approved a file', 'document.version_deleted' => 'removed an uploaded version', 'document.written' => 'wrote a document',
         'system.storage_checked' => 'ran the storage test', 'document.file_missing' => 'told a team to upload a missing file again',
         'user.created' => 'created an account', 'user.role_changed' => 'changed an account role', 'user.deactivated' => 'deactivated an account',
         'user.reactivated' => 'reactivated an account', 'user.password_reset' => 'reset an account password',
@@ -33,7 +35,8 @@ class EventLabels
         $text = self::LABELS[$event->type] ?? $event->type;
 
         if ($event->type === 'document.uploaded' && isset($event->after['deliverable'])) {
-            $text .= ' ('.$event->after['deliverable'].', version '.$event->after['version'].')';
+            $title = Deliverable::tryFrom($event->after['deliverable'])?->title();
+            $text .= $title ? ': '.$title.' (version '.$event->after['version'].')' : ' (version '.$event->after['version'].')';
         }
 
         return $text;

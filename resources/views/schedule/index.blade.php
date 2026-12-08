@@ -2,23 +2,26 @@
     <x-slot name="title">Defense Schedules</x-slot>
 
     <div class="mx-auto w-full max-w-6xl px-space-lg py-space-xl" x-data="{ sel: null }">
-        <div class="flex flex-wrap items-center gap-x-space-sm gap-y-space-xs font-label-sm text-label-sm uppercase tracking-[0.14em] text-outline">
-            <span>Defenses</span><span class="h-px w-6 bg-outline-variant"></span><span>{{ $term?->label ?? config('academy.term_label') }}</span>
-        </div>
-
-        <div class="mt-space-sm flex flex-col justify-between gap-space-md md:flex-row md:items-end">
-            <div>
-                <h1 class="font-heading text-[28px] font-semibold leading-[1.2] tracking-tight text-on-surface">Defense <span class="text-primary">schedule</span></h1>
-                <p class="mt-space-xs max-w-2xl font-body-md text-body-md text-secondary">{{ $manage ? 'Every proposal hearing and final defense of the term.' : 'The defenses of the teams you advise and the panels you sit on.' }}</p>
+        <header class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary via-primary to-primary-container p-space-lg text-on-primary shadow-sm">
+            <div class="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-white/10 blur-2xl"></div>
+            <div class="pointer-events-none absolute -bottom-28 left-1/3 h-60 w-60 rounded-full bg-white/10 blur-3xl"></div>
+            <div class="relative flex flex-col justify-between gap-space-md lg:flex-row lg:items-start">
+                <div>
+                    <div class="flex flex-wrap items-center gap-x-space-sm font-label-sm text-label-sm uppercase tracking-[0.16em] text-on-primary/80"><span>Defenses</span><span class="h-px w-6 bg-on-primary/40"></span><span>{{ $term?->label ?? config('academy.term_label') }}</span></div>
+                    <h1 class="mt-space-sm font-heading text-[32px] font-semibold leading-[1.15] tracking-tight">Defense schedule</h1>
+                    <p class="mt-space-xs max-w-2xl font-body-md text-body-md text-on-primary/90">{{ $manage ? 'Every proposal hearing and final defense of the term.' : 'The defenses of the teams you advise and the panels you sit on.' }}</p>
+                </div>
+                @if ($manage)<a href="{{ route('panels.index') }}" class="inline-flex items-center gap-1.5 self-start rounded-full bg-white px-space-md py-2 font-label-md text-label-md font-semibold text-primary transition-opacity hover:opacity-90"><span class="material-symbols-outlined text-[18px]">group</span>Panels and scheduling</a>@endif
             </div>
-            <div class="flex items-end gap-space-lg">
-                <dl class="flex gap-space-lg">
-                    <div><dt class="font-label-sm text-label-sm text-outline">Upcoming</dt><dd class="font-heading text-[28px] font-light leading-none text-on-surface">{{ $upcoming->count() }}</dd></div>
-                    <div><dt class="font-label-sm text-label-sm text-outline">Next 7 days</dt><dd class="font-heading text-[28px] font-light leading-none text-on-surface">{{ $thisWeek }}</dd></div>
-                </dl>
-                @if ($manage)<a href="{{ route('panels.index') }}" class="rounded-full bg-inverse-surface px-space-md py-2 font-label-md text-label-md text-inverse-on-surface transition-colors hover:bg-on-surface">Panels and scheduling</a>@endif
-            </div>
-        </div>
+            <dl class="relative mt-space-lg grid grid-cols-2 gap-space-sm md:max-w-md">
+                @foreach ([[$upcoming->count(), 'Upcoming', 'event_upcoming'], [$thisWeek, 'Next 7 days', 'today']] as [$n, $label, $icon])
+                    <div class="rounded-2xl bg-white/12 p-space-md ring-1 ring-white/20 backdrop-blur">
+                        <div class="flex items-center justify-between"><dd class="font-heading text-[30px] font-semibold leading-none tracking-tight">{{ $n }}</dd><span class="material-symbols-outlined text-[24px] text-on-primary/70">{{ $icon }}</span></div>
+                        <dt class="mt-space-sm font-label-md text-label-md font-semibold">{{ $label }}</dt>
+                    </div>
+                @endforeach
+            </dl>
+        </header>
 
         @unless ($term)
             <div class="mt-space-xl rounded-xl bg-amber-50 p-space-md font-body-md text-body-md text-amber-900 ring-1 ring-amber-200">No term is open yet.</div>

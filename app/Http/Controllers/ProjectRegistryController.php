@@ -170,6 +170,7 @@ class ProjectRegistryController extends Controller
             'adviser' => $project?->staff->firstWhere('type', 'adviser')?->user,
             'uploads' => collect(Deliverable::uploads())->map(fn (Deliverable $d) => [$d, $documents->get($d->value)?->versions->first(), $documents->get($d->value)?->versions->count() ?? 0]),
             'journals' => $journals,
+            'journalEntries' => $seesConsultations ? Journal::query()->whereIn('team_member_id', $team->activeMembers->pluck('id'))->with('member.user')->orderByDesc('week_of')->get() : collect(),
             'diagrams' => $diagrams,
             'events' => $events,
             'canAssign' => $request->user()->hasPermission(Permission::AdvisersAssign),
@@ -218,10 +219,10 @@ class ProjectRegistryController extends Controller
     private function milestones(?Project $project, $documents): array
     {
         $steps = [
-            [1, 'D1–D3', 'Team & title', []],
-            [2, 'D20, D21, D4', 'Proposal defense', [Deliverable::D20, Deliverable::D21, Deliverable::D4]],
-            [3, 'D23, D22', 'Chapter 4', [Deliverable::D23, Deliverable::D22]],
-            [4, 'D15, D16', 'Final defense', [Deliverable::D15, Deliverable::D16]],
+            [1, 'Team and title', 'Team & title', []],
+            [2, 'Letter of approval with signatures, needs assessment and Chapters 1–3', 'Proposal defense', [Deliverable::D20, Deliverable::D21, Deliverable::D4]],
+            [3, 'Technology to use and Chapter 4', 'Chapter 4', [Deliverable::D23, Deliverable::D22]],
+            [4, 'ACM-formatted manuscript, Chapters 1–5, for the adviser and the panel', 'Final defense', [Deliverable::D15]],
         ];
 
         return array_map(function ($s) use ($project, $documents) {
@@ -234,7 +235,9 @@ class ProjectRegistryController extends Controller
                 [$done, $total] = [$submitted ? 1 : 0, 1];
             }
 
-            return ['step' => $step, 'codes' => $codes, 'title' => $title, 'anchor' => $files ? 'deliverable-'.$files[0]->value : 'proposal', 'done' => $done, 'total' => $total,
+            $uploaded = collect($files)->map(fn (Deliverable $d) => [$d, $documents->get($d->value)?->versions->first()]);
+
+            return ['step' => $step, 'files' => $uploaded->all(), 'codes' => $codes, 'title' => $title, 'anchor' => $files ? 'deliverable-'.$files[0]->value : 'proposal', 'done' => $done, 'total' => $total,
                 'state' => $done === $total ? 'done' : ($done > 0 ? 'active' : 'waiting')];
         }, $steps);
     }

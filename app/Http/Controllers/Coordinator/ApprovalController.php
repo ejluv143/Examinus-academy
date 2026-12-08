@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Defense;
 use App\Models\Term;
 use App\Services\ApprovalService;
+use App\Support\FacultyMode;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -15,12 +16,13 @@ class ApprovalController extends Controller
 {
     public function __construct(private ApprovalService $approvals) {}
 
-    public function index()
+    public function index(Request $request)
     {
         $term = Term::current();
+        // An adviser sees the approvals of the teams assigned to them only.
         $rows = $term
-            ? Defense::query()->forTerm($term)->assigned()->whereHas('grades')
-                ->with(['team.project.staff.user', 'team.project.documents', 'panel.user', 'grades', 'findings', 'signatures', 'approval'])->orderByDesc('scheduled_at')->get()
+            ? FacultyMode::filterDefenses($request->user(), Defense::query()->forTerm($term)->assigned()->whereHas('grades')
+                ->with(['team.project.staff.user', 'team.project.documents', 'panel.user', 'grades', 'findings', 'signatures', 'approval'])->orderByDesc('scheduled_at')->get())
                 ->map(fn (Defense $d) => ['defense' => $d, 'state' => $this->approvals->state($d)])
             : collect();
 
@@ -33,9 +35,10 @@ class ApprovalController extends Controller
         ]);
     }
 
-    public function show(Defense $defense)
+    public function show(Request $request, Defense $defense)
     {
         abort_unless($defense->grades()->exists(), 404);
+        abort_unless(FacultyMode::filterDefenses($request->user(), collect([$defense]))->isNotEmpty(), 403);
         $defense->load(['team.project.staff.user', 'team.activeMembers.user', 'panel.user', 'grades.member.user', 'findings.author', 'signatures', 'approval.completer']);
 
         return view('approvals.show', [

@@ -211,7 +211,6 @@ test('criteria apply to per-student parts too', function () {
     [$c1, $c2] = RubricCriterion::where('part', 'adviser')->pluck('id');
     $students = $this->team->activeMembers()->pluck('id');
 
-    $this->actingAs($this->adviser)->get(route('evaluations.show', $proposal))->assertSee('Initiative')->assertSee('Quality of work')->assertSee('worth 30 points');
     $this->grading->save($proposal, $this->adviser, ['adviser' => [(string) $c1 => [$students[0] => 5, $students[1] => 4, $students[2] => 3], (string) $c2 => [$students[0] => 5, $students[1] => 4, $students[2] => 1]]]);
 
     $by = collect($this->grading->summary($proposal->fresh())['students'])->pluck('values.adviser')->all();
@@ -239,13 +238,13 @@ test('evaluators record findings and strangers cannot', function () {
     $data = ['characteristic' => 'Security', 'finding' => 'Role check missing on the grades page.', 'severity' => 'major', 'corrective_action' => 'Add a policy check and a test.'];
 
     $this->actingAs($this->panel[1])->post(route('evaluations.findings.add', $this->final), $data)->assertSessionHas('status');
-    $this->actingAs($this->adviser)->post(route('evaluations.findings.add', $this->final), $data)->assertSessionHas('status');
+    $this->actingAs($this->adviser)->post(route('evaluations.findings.add', $this->final), $data)->assertForbidden();   // an adviser reads the panel's results
     $this->actingAs($stranger)->post(route('evaluations.findings.add', $this->final), $data)->assertForbidden();
     $this->actingAs($this->team->activeMembers()->first()->user)->post(route('evaluations.findings.add', $this->final), $data)->assertForbidden();
 
-    expect(Finding::count())->toBe(2);
+    expect(Finding::count())->toBe(1);
     $this->actingAs($this->coordinator)->get(route('evaluations.show', $this->final))->assertSee('Role check missing on the grades page.')->assertSee('Add a policy check and a test.')->assertSee('Major');
-    expect(Event::where('type', 'finding.added')->count())->toBe(2);
+    expect(Event::where('type', 'finding.added')->count())->toBe(1);
 });
 
 test('findings are validated', function () {
@@ -409,4 +408,9 @@ test('a coordinator reading a panelist\'s form sees the official output table, n
     $page->assertSee('The output should be consistent with the objectives')->assertSee('Group Debugging')
         ->assertDontSee('Functional suitability')->assertDontSee('Checklist and evidence')->assertDontSee('Very Good')->assertDontSee('name="scores[', false);
     expect($this->grading->summaryFor($this->final->fresh(), $this->panel[0])['students'][0]['values']['output'])->toBe(48.0);
+});
+
+test('an adviser reads the panel results, read-only, with each panelist to pick', function () {
+    $this->actingAs($this->adviser)->get(route('evaluations.show', $this->final))->assertOk()->assertSee('Panel total')->assertSee('Read-only')->assertDontSee('Issue verdict');
+    $this->actingAs($this->adviser)->post(route('evaluations.issue', $this->final))->assertSessionHasErrors('evaluation');
 });
