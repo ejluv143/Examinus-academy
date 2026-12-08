@@ -34,7 +34,7 @@ test('the submissions page loads the catalogue through the api, grouped by stage
     $this->actingAs($this->member)->get(route('student.submissions.index'))->assertOk()->assertSee('submissionsApp(', false);
 
     $list = gql(DELIVERABLE_LIST)->json('data.deliverables');
-    expect($list)->toHaveCount(19)
+    expect($list)->toHaveCount(14)
         ->and(collect($list)->pluck('stage')->unique()->values()->all())->toBe(['Research Subject', 'Capstone 1', 'Capstone 2', 'All stages'])
         ->and(collect($list)->firstWhere('code', 'D4')['versions'])->toBe([]);
 });
@@ -73,8 +73,8 @@ test('the file type is checked per deliverable', function () {
     $this->actingAs($this->member);
 
     uploadTo('D4', UploadedFile::fake()->createWithContent('a.docx', 'x'))->assertJsonPath('errors.0.message', 'D4 accepts PDF files only.');
-    uploadTo('D18', pdf())->assertJsonPath('errors.0.message', 'D18 accepts ZIP files only.');
-    uploadTo('D10', UploadedFile::fake()->createWithContent('a.docx', 'x'))->assertJsonPath('data.uploadDeliverable.number', 1);
+    uploadTo('D15', UploadedFile::fake()->createWithContent('a.zip', 'x'))->assertJsonPath('errors.0.message', 'D15 accepts PDF files only.');
+    uploadTo('D18', UploadedFile::fake()->createWithContent('a.zip', 'x'))->assertJsonPath('data.uploadDeliverable.number', 1);
 
     expect(DocumentVersion::count())->toBe(1);
 });
@@ -120,10 +120,10 @@ test('only members download their team files', function () {
     $this->get(route('student.submissions.download', $version))->assertRedirect(route('login'));
 });
 
-test('the catalogue covers D1 to D19', function () {
-    expect(Deliverable::cases())->toHaveCount(19)
+test('the catalogue covers D1 to D21 and asks for the client letter first', function () {
+    expect(Deliverable::cases())->toHaveCount(23)
         ->and(collect(Deliverable::uploads())->map->value->all())
-        ->toBe(['D4', 'D6', 'D7', 'D8', 'D10', 'D11', 'D12', 'D13', 'D15', 'D16', 'D17', 'D18']);
+        ->toBe(['D20', 'D21', 'D4', 'D23', 'D22', 'D15', 'D16']);
 });
 
 test('the uploader deletes one version and the others stay', function () {
@@ -157,4 +157,34 @@ test('a teammate cannot delete a version someone else uploaded', function () {
 
     $this->actingAs($other)->delete(route('student.submissions.destroy', DocumentVersion::sole()))->assertForbidden();
     expect(DocumentVersion::count())->toBe(1);
+});
+
+test('chapters 1 to 3 stay locked until the adviser approves the client letter and the needs assessment', function () {
+    config(['academy.require_prerequisites' => true]);
+    $this->actingAs($this->member);
+
+    $d4 = fn () => collect(gql('{ deliverables { code locked lockedReason } }')->json('data.deliverables'))->firstWhere('code', 'D4');
+    expect($d4()['locked'])->toBeTrue()->and($d4()['lockedReason'])->toContain('Upload the client letter');
+    uploadTo('D4', pdf())->assertJsonPath('errors.0.message', 'Upload the client letter (signed by the client and the adviser) and the needs assessment result. Chapters 1 to 3 open after that.');
+
+    uploadTo('D20', pdf())->assertJsonPath('data.uploadDeliverable.number', 1);
+    uploadTo('D21', pdf())->assertJsonPath('data.uploadDeliverable.number', 1);
+    uploadTo('D4', pdf())->assertJsonPath('errors.0.message', 'Your adviser still has to approve the client letter (signed by the client and the adviser) and the needs assessment result. Chapters 1 to 3 open after that.');
+
+    Document::query()->whereIn('deliverable', ['D20', 'D21'])->update(['status' => Document::APPROVED]);
+    uploadTo('D4', pdf())->assertJsonPath('data.uploadDeliverable.number', 1);
+    expect($d4()['locked'])->toBeFalse();
+});
+
+test('chapter 4 stays locked until the adviser approves the technology to use', function () {
+    config(['academy.require_prerequisites' => true]);
+    $this->actingAs($this->member);
+
+    uploadTo('D22', pdf())->assertJsonPath('errors.0.message', 'Upload the technology to use (framework, database, and iot controllers and sensors if any). Chapter 4 opens after that.');
+
+    uploadTo('D23', pdf())->assertJsonPath('data.uploadDeliverable.number', 1);
+    uploadTo('D22', pdf())->assertJsonPath('errors.0.message', 'Your adviser still has to approve the technology to use (framework, database, and iot controllers and sensors if any). Chapter 4 opens after that.');
+
+    Document::query()->where('deliverable', 'D23')->update(['status' => Document::APPROVED]);
+    uploadTo('D22', pdf())->assertJsonPath('data.uploadDeliverable.number', 1);
 });

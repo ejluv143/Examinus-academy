@@ -31,7 +31,7 @@ beforeEach(function () {
 
 test('a file that is gone from storage is listed, the ones that are there are not', function () {
     $kept = uploadedBy($this->student, 'D4', 'kept-manuscript.pdf');
-    $lost = uploadedBy($this->student, 'D6', 'lost-manuscript.pdf');
+    $lost = uploadedBy($this->student, 'D21', 'lost-manuscript.pdf');
     $this->disk->delete($lost->path);
 
     $this->actingAs($this->boss)->get(route('super-admin.missing-files.index'))->assertOk()

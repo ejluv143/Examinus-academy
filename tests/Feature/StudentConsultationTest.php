@@ -221,18 +221,16 @@ test('the adviser sees a consultation that is running right now, with who is pre
     $this->actingAs($this->lead)->post('/student/consultations/start', ['topic' => 'Live check', 'present' => [$this->second->id]]);
 
     $this->actingAs($this->adviser)->get('/consultations')->assertSee('In progress now')->assertSee('Live check')->assertSee('2 present so far');
-    $this->actingAs($this->adviser)->get("/projects/{$this->team->id}")->assertSee('Consultation in progress since 10:00 AM')->assertSee('Live check');
 });
 
-test('the project page shows consultations and attendance to the adviser and the coordinator', function () {
+test('the team page no longer carries the consultations log; the Consultations page does', function () {
     runSession($this, $this->lead, [], '2026-11-30 02:20:00');
     $coordinator = User::factory()->coordinator()->create();
 
-    foreach ([$this->adviser, $coordinator] as $viewer) {
-        $this->actingAs($viewer)->get("/projects/{$this->team->id}")->assertOk()->assertSee('Consultations and attendance')->assertSee('20 min')->assertSee('Absent: ');
+    foreach ([$coordinator, $this->adviser] as $viewer) {
+        $this->actingAs($viewer)->get("/projects/{$this->team->id}")->assertOk()->assertDontSee('Consultations and attendance');
     }
-    $this->actingAs($this->adviser)->get("/projects/{$this->team->id}")->assertSee('Export CSV');
-    $this->actingAs($coordinator)->get("/projects/{$this->team->id}")->assertDontSee('Export CSV');
+    $this->actingAs($this->adviser)->get('/consultations')->assertOk()->assertSee('20 min');
 });
 
 test('an adviser of another team cannot see this team\'s attendance', function () {

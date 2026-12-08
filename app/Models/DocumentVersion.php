@@ -30,6 +30,16 @@ class DocumentVersion extends Model
         return $this->hasMany(Comment::class);
     }
 
+    /** The name a file is saved under on download: SIT-year-project title-document, e.g. SIT-2026-Synapse-Core-Chapter-4.pdf */
+    public function downloadName(): string
+    {
+        $document = $this->document;
+        $project = Str::slug((string) ($document->project->title ?? 'Project'), '-');
+        $doc = Str::slug(preg_replace('/\s*\(.*$/', '', $document->deliverable->title()), '-');
+
+        return implode('-', array_filter(['SIT', $this->created_at?->format('Y'), $project !== '' ? $project : 'Project', $doc])).'.'.strtolower(pathinfo($this->original_name, PATHINFO_EXTENSION));
+    }
+
     /** Only PDFs can be read in the browser; other files are downloaded. */
     public function isPdf(): bool
     {

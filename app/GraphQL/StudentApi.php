@@ -4,6 +4,7 @@ namespace App\GraphQL;
 
 use App\Enums\Deliverable;
 use App\Enums\ProjectCategory;
+use App\Enums\ProjectStatus;
 use App\Enums\TeamRole;
 use App\Exceptions\RuleViolation;
 use App\Models\Comment;
@@ -121,8 +122,9 @@ class StudentApi
         $this->authorizeOrFail('update', $project);
 
         $input = $args['input'];
-        $adviser = ! empty($input['adviserId']) ? User::find($input['adviserId']) : null;
-        $this->run(fn () => $this->projects->saveDraft($project, array_intersect_key($input, array_flip(['title', 'category', 'scope', 'limitations', 'plan'])), $adviser, $user));
+        // The coordinator assigns advisers; a student save keeps whoever is assigned.
+        $adviser = $project->adviser();
+        $this->run(fn () => $this->projects->saveDraft($project, array_intersect_key($input, array_flip(['title', 'category', 'client', 'framework', 'database', 'controllers', 'sensors', 'scope', 'limitations', 'plan'])), $adviser, $user));
 
         return $this->presentProject($project->fresh(), $user);
     }
@@ -145,12 +147,15 @@ class StudentApi
             ? $this->projects->forTeam($team)->documents()->with('versions.uploader')->get()->keyBy(fn ($d) => $d->deliverable->value)
             : collect();
 
+        $project = $team ? $this->projects->forTeam($team) : null;
+
         return array_map(fn (Deliverable $d) => [
+            'locked' => $project && $this->submissions->lockedReason($project, $d) !== null, 'lockedReason' => $project ? $this->submissions->lockedReason($project, $d) : null,
             'code' => $d->value, 'title' => $d->title(), 'stage' => $d->stage(), 'kind' => $d->kind(), 'format' => $d->format(),
             'extensions' => $d->isUpload() ? $d->extensions() : [], 'isUpload' => $d->isUpload(),
             'status' => $documents->get($d->value)?->status, 'statusLabel' => $documents->get($d->value)?->statusLabel(), 'reviewNote' => $documents->get($d->value)?->review_note,
             'versions' => ($documents->get($d->value)?->versions ?? collect())->map(fn (DocumentVersion $v) => $this->presentVersion($v))->all(),
-        ], Deliverable::cases());
+        ], Deliverable::catalogue());
     }
 
     public function uploadDeliverable($root, array $args): array
@@ -413,9 +418,9 @@ class StudentApi
         $can = fn (string $ability) => Gate::forUser($user)->allows($ability, $project);
 
         return [
-            'id' => $project->id, 'code' => $project->code, 'title' => $project->title, 'category' => $project->category?->value,
+            'id' => $project->id, 'code' => $project->code, 'title' => $project->title, 'category' => $project->category?->value, 'client' => $project->client, 'framework' => $project->tech_framework, 'database' => $project->tech_database, 'controllers' => $project->tech_controllers, 'sensors' => $project->tech_sensors,
             'scope' => $project->scope, 'limitations' => $project->limitations, 'plan' => $project->plan,
-            'reviewNote' => $project->review_note, 'status' => $project->status->value, 'statusLabel' => $project->status->label(),
+            'reviewNote' => $project->review_note, 'revisionSections' => $project->status === ProjectStatus::RevisionRequested ? array_map(fn ($k) => Project::REVISION_SECTIONS[$k] ?? $k, $project->revision_sections ?? []) : [], 'status' => $project->status->value, 'statusLabel' => $project->status->label(),
             'adviser' => $adviser ? $this->person($adviser) : null, 'isComplete' => $project->isComplete(),
             'canEdit' => $can('update'), 'canSubmit' => $can('submit'), 'submittedAt' => $project->submitted_at,
         ];

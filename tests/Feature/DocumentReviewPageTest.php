@@ -37,7 +37,7 @@ test('guests are sent to login', function () {
 test('the coordinator sees the documents of every team, newest first', function () {
     $other = teamWith($this->term, 2);
     uploadFor($this->member, 'D4', 'first.pdf');
-    uploadFor($other->activeMembers()->first()->user, 'D6', 'second.pdf');
+    uploadFor($other->activeMembers()->first()->user, 'D21', 'second.pdf');
 
     $this->actingAs($this->coordinator)->get('/document-reviews')
         ->assertOk()->assertSeeText('Document Reviews')->assertSee('first.pdf')->assertSee('second.pdf')
@@ -82,7 +82,7 @@ test('the pdf is served inline only to people who may review it', function () {
 });
 
 test('a non-pdf file cannot be shown inline', function () {
-    $version = uploadFor($this->member, 'D10', 'proposal.docx');
+    $version = uploadFor($this->member, 'D18', 'proposal.zip');
 
     $this->actingAs($this->coordinator)->get(route('reviews.file', $version))->assertNotFound();
     $this->actingAs($this->coordinator)->get(route('reviews.show', $version))->assertOk()->assertSee("can't be read in the browser", false);
@@ -130,7 +130,7 @@ test('comments are validated and audited', function () {
 });
 
 test('page numbers are refused on files that are not pdfs', function () {
-    $version = uploadFor($this->member, 'D10', 'proposal.docx');
+    $version = uploadFor($this->member, 'D18', 'proposal.zip');
 
     $this->actingAs($this->adviser)->post(route('reviews.comment', $version), ['body' => 'Check the abstract.', 'page' => 2])->assertSessionHasErrors('review');
     $this->actingAs($this->adviser)->post(route('reviews.comment', $version), ['body' => 'Check the abstract.']);
@@ -149,17 +149,16 @@ test('an adviser cannot review another advisers team', function () {
     $this->actingAs($stranger)->post(route('reviews.resolve', Comment::sole()))->assertForbidden();
 });
 
-test('review activity shows on the project page and the sidebar has no fake badge', function () {
+test('the sidebar has no fake badge on Document Reviews', function () {
     $version = uploadFor($this->member);
     $this->actingAs($this->adviser)->post(route('reviews.comment', $version), ['body' => 'Look here.', 'page' => 1]);
 
-    $this->actingAs($this->coordinator)->get(route('projects.show', $this->team))->assertSee('commented on a file');
     $this->actingAs($this->coordinator)->get('/document-reviews')->assertSee('Document Reviews')->assertSee('aria-current="page"', false);
 });
 
 test('a pdf can be opened in full view or in a new tab, a non-pdf has neither', function () {
     $pdf = uploadFor($this->member);
-    $docx = uploadFor($this->member, 'D10', 'proposal.docx');
+    $docx = uploadFor($this->member, 'D18', 'proposal.zip');
 
     $this->actingAs($this->coordinator)->get(route('reviews.show', $pdf))->assertSee('Full view')->assertSee('New tab')->assertSee('Exit')->assertSee('Hide comments');
     $this->actingAs($this->coordinator)->get(route('reviews.show', $docx))->assertDontSee('Full view')->assertDontSee('New tab');

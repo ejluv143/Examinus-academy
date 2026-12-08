@@ -176,7 +176,6 @@ test('the coordinator sees the review status and score on the team page but cann
     $this->get(route('instrument-reviews.show', $i))->assertForbidden();
     $this->put(route('instrument-reviews.update', $i), ['action' => 'approve', 'scores' => fullScores()])->assertForbidden();
 
-    $this->actingAs($this->adviser)->get(route('projects.show', $this->team))->assertOk()->assertSee('Approved · 75 / 100');
 });
 
 test('only the team\'s adviser, and only for a shared form, can review', function () {

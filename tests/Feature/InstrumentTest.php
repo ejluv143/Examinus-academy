@@ -184,9 +184,11 @@ test('a shared form reaches the adviser and the coordinator, a draft does not', 
     expect($i->fresh()->isFinal())->toBeTrue()->and(Event::where('type', 'instrument.shared')->count())->toBe(1);
     expect($this->adviser->fresh()->notifications->pluck('data.title'))->toContain('New form from Team '.$this->team->alias);
 
+    // The coordinator sees the list on the team page; the adviser opens forms from Form Reviews instead.
+    $this->actingAs($this->coordinator)->get(route('projects.show', $this->team))->assertOk()->assertSee('Test &amp; research forms', false)->assertSee('Functional Test Case Form');
+    $this->actingAs($this->adviser)->get(route('projects.show', $this->team))->assertOk()->assertDontSee('Test &amp; research forms', false);
     foreach ([$this->adviser, $this->coordinator] as $staff) {
-        $this->actingAs($staff)->get(route('projects.show', $this->team))->assertOk()->assertSee('Test &amp; research forms', false)->assertSee('Functional Test Case Form');
-        $this->get(route('instruments.print', $i))->assertOk()->assertSee('Test Session Details');
+        $this->actingAs($staff)->get(route('instruments.print', $i))->assertOk()->assertSee('Test Session Details');
     }
 
     // Taking it back hides it from the team page again.
@@ -200,7 +202,7 @@ test('an uploaded form is shared and downloaded the same way', function () {
     $i = Instrument::sole();
     $this->post(route('student.instruments.share', $i));
 
-    $this->actingAs($this->adviser)->get(route('projects.show', $this->team))->assertSee('appendix-e.pdf');
+    $this->actingAs($this->coordinator)->get(route('projects.show', $this->team))->assertSee('appendix-e.pdf');
     $this->get(route('instruments.file', $i))->assertOk()->assertDownload('appendix-e.pdf');
 });
 

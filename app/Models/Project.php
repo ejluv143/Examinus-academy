@@ -10,13 +10,14 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Project extends Model
 {
-    protected $fillable = ['team_id', 'term_id', 'code', 'title', 'category', 'scope', 'limitations', 'plan', 'review_note', 'status', 'submitted_at'];
+    protected $fillable = ['team_id', 'term_id', 'code', 'title', 'category', 'client', 'tech_framework', 'tech_database', 'tech_controllers', 'tech_sensors', 'scope', 'limitations', 'plan', 'review_note', 'revision_sections', 'status', 'submitted_at'];
 
     protected function casts(): array
     {
         return [
             'status' => ProjectStatus::class,
             'category' => ProjectCategory::class,
+            'revision_sections' => 'array',
             'submitted_at' => 'datetime',
         ];
     }
@@ -58,15 +59,18 @@ class Project extends Model
         return $this->staff()->where('type', 'adviser')->with('user')->first()?->user;
     }
 
-    /** Every text field of the proposal is filled in. */
+    /** The parts of a proposal an adviser can ask the team to revise: key => label. */
+    public const REVISION_SECTIONS = ['title' => 'Title', 'client' => 'Client', 'scope' => 'Scope', 'limitations' => 'Limitations', 'technology' => 'Technology'];
+
+    /** The title, scope and limitations are filled in. */
     public function isComplete(): bool
     {
-        foreach (['title', 'scope', 'limitations', 'plan'] as $field) {
+        foreach (['title', 'scope', 'limitations'] as $field) {
             if (blank($this->{$field})) {
                 return false;
             }
         }
 
-        return $this->category !== null;
+        return true;
     }
 }

@@ -102,9 +102,11 @@ test('the adviser, a panelist and the coordinator read the diagrams on the proje
     $defense = Defense::create(['team_id' => $this->team->id, 'kind' => 'proposal', 'scheduled_at' => now()->addDays(3), 'venue' => 'Hall A']);
     app(PanelService::class)->assign($defense, $panelist, 'member', $coordinator);
 
-    foreach ([$adviser, $panelist, $coordinator] as $reader) {
+    foreach ([$panelist, $coordinator] as $reader) {
         $this->actingAs($reader)->get(route('projects.show', $this->team))->assertOk()->assertSee('Our workflow')->assertSee('flowchart TD', false);
     }
+    // The adviser opens diagrams from the Diagrams page, not the team page.
+    $this->actingAs($adviser)->get(route('projects.show', $this->team))->assertOk()->assertDontSee('flowchart TD', false);
     $this->actingAs(User::factory()->faculty()->create())->get(route('projects.show', $this->team))->assertForbidden();
 });
 

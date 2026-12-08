@@ -57,17 +57,17 @@ test('the detail page shows the proposal, team, adviser and deliverables', funct
 
     $this->actingAs($this->coordinator)->get(route('projects.show', $this->team))
         ->assertOk()->assertSee('Crop Doctor')->assertSee('Covers the farm.')->assertSee('Dr. Ada Adviser')->assertSee('Change adviser')
-        ->assertSee('Project Manager')->assertSee('Complete Proposal Manuscript')->assertSee('0 of 12 files started')->assertSee('Not submitted');
+        ->assertSee('Project Manager')->assertDontSee('>Deliverables</h2>', false)->assertDontSee('files started');
 });
 
-test('uploaded files and activity show up and the coordinator can download them', function () {
+test('the latest upload shows up and the coordinator can download it', function () {
     $member = $this->team->activeMembers()->first()->user;
     $this->actingAs($member);
     gqlUpload('mutation($f: Upload!) { uploadDeliverable(code: "D4", file: $f) { number } }', UploadedFile::fake()->createWithContent('thesis.pdf', '%PDF-1.4 hi'));
     $version = DocumentVersion::sole();
 
     $this->actingAs($this->coordinator)->get(route('projects.show', $this->team))
-        ->assertSee('thesis.pdf')->assertSee('1 of 12 files started')->assertSee('uploaded a file')->assertSee('D4, version 1')->assertSee('created the team');
+        ->assertSee('thesis.pdf')->assertDontSee('files started')->assertDontSee('>Activity</h2>', false);
     $this->get(route('projects.download', $version))->assertOk();
 });
 
@@ -94,10 +94,11 @@ test('the detail page shows milestone progress from the uploaded files', functio
     $member = $this->team->activeMembers()->first()->user;
     $this->actingAs($member);
     gqlUpload('mutation($f: Upload!) { uploadDeliverable(code: "D4", file: $f) { number } }', UploadedFile::fake()->createWithContent('a.pdf', '%PDF-1.4 a'));
-    gqlUpload('mutation($f: Upload!) { uploadDeliverable(code: "D11", file: $f) { number } }', UploadedFile::fake()->createWithContent('proto.pdf', '%PDF-1.4 b'));
+    gqlUpload('mutation($f: Upload!) { uploadDeliverable(code: "D22", file: $f) { number } }', UploadedFile::fake()->createWithContent('proto.pdf', '%PDF-1.4 b'));
+    gqlUpload('mutation($f: Upload!) { uploadDeliverable(code: "D23", file: $f) { number } }', UploadedFile::fake()->createWithContent('tech.pdf', '%PDF-1.4 c'));
 
     $this->actingAs($this->coordinator)->get(route('projects.show', $this->team))
-        ->assertSee('Step 2 · D4–D8')->assertSee('1 of 4 files')->assertSee('Prototype 1')->assertSee('Done')
+        ->assertSee('Step 2 · D20, D21, D4')->assertSee('1 of 3 files')->assertSee('Chapter 4')->assertSee('Done')
         ->assertSee('Latest upload')->assertSee('proto.pdf')->assertSee('SHA-256');
 });
 

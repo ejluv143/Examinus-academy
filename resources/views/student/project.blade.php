@@ -20,13 +20,14 @@
         <div x-show="error" x-cloak role="alert" class="mt-space-lg rounded-lg bg-error-container px-space-md py-space-sm font-body-md text-body-md text-on-error-container" x-text="error"></div>
         @if ($errors->any())<div role="alert" class="mt-space-lg rounded-lg bg-error-container px-space-md py-space-sm font-body-md text-body-md text-on-error-container">@foreach ($errors->all() as $e)<p>{{ $e }}</p>@endforeach</div>@endif
 
-        <div x-show="project?.status === 'revision_requested' && project?.reviewNote" x-cloak class="mt-space-lg rounded-xl bg-amber-50 p-space-md ring-1 ring-amber-200 dark:bg-amber-950/30 dark:ring-amber-800">
+        <div x-show="project?.status === 'revision_requested' && (project?.reviewNote || (project?.revisionSections ?? []).length)" x-cloak class="mt-space-lg rounded-xl bg-amber-50 p-space-md ring-1 ring-amber-200 dark:bg-amber-950/30 dark:ring-amber-800">
             <div class="flex items-start gap-space-sm"><span class="material-symbols-outlined mt-0.5 text-[20px] text-amber-700">rate_review</span>
                 <div><h2 class="font-label-md text-label-md font-semibold text-amber-900">Your adviser asked for revisions</h2>
-                    <p class="mt-1 whitespace-pre-line font-body-md text-body-md text-amber-900/90" x-text="project.reviewNote"></p>
+                    <p x-show="(project.revisionSections ?? []).length" class="mt-1 font-body-md text-body-md font-semibold text-amber-900">Please revise: <span x-text="project.revisionSections.join(', ')"></span></p>
+                    <p x-show="project.reviewNote" class="mt-1 whitespace-pre-line font-body-md text-body-md text-amber-900/90" x-text="project.reviewNote"></p>
                     <p class="mt-1 font-body-sm text-body-sm text-amber-800">Edit the proposal, save it and submit it again.</p></div></div>
         </div>
-        <div x-show="project?.status === 'approved_by_adviser'" x-cloak class="mt-space-lg flex items-start gap-space-sm rounded-xl bg-emerald-50 p-space-md font-body-md text-body-md text-emerald-900 ring-1 ring-emerald-200"><span class="material-symbols-outlined mt-0.5 text-[20px] text-emerald-700">verified</span><span>Your adviser approved this proposal. It is locked now.</span></div>
+        <div x-show="project?.status === 'approved_by_adviser'" x-cloak class="mt-space-lg flex items-start gap-space-sm rounded-xl bg-emerald-50 p-space-md font-body-md text-body-md text-emerald-900 ring-1 ring-emerald-200"><span class="material-symbols-outlined mt-0.5 text-[20px] text-emerald-700">verified</span><span>Your adviser approved this proposal. It is locked now.<span x-show="project?.reviewNote" x-cloak class="mt-1 block whitespace-pre-line" x-text="project?.reviewNote"></span></span></div>
         <div x-show="project && ! editable && project?.status === 'proposed'" x-cloak class="mt-space-lg flex items-start gap-space-sm rounded-xl bg-surface-container p-space-md font-body-md text-body-md text-on-surface-variant"><span class="material-symbols-outlined mt-0.5 text-[20px]">hourglass_top</span><span>Submitted <span x-text="submittedOn()"></span>. Your adviser is reviewing it, so it can't be edited right now.</span></div>
 
         <div x-show="project" x-cloak class="mt-space-lg grid grid-cols-1 items-start gap-x-space-xl lg:grid-cols-12">
@@ -35,20 +36,17 @@
                 <section class="grid grid-cols-1 gap-space-md border-t border-outline-variant/40 py-space-lg md:grid-cols-12">
                     <div class="md:col-span-4">
                         <div class="font-data-tabular text-data-tabular text-outline">01</div>
-                        <h2 class="font-heading text-[18px] font-semibold text-on-surface">Title and category</h2>
-                        <p class="mt-1 font-body-sm text-body-sm text-secondary">A short, specific name and the kind of system it is.</p>
+                        <h2 class="font-heading text-[18px] font-semibold text-on-surface">Title and client</h2>
+                        <p class="mt-1 font-body-sm text-body-sm text-secondary">A short, specific name and who the system is for.</p>
                     </div>
                     <div class="space-y-space-md md:col-span-8">
                         <div>
-                            <label for="title" class="font-label-md text-[13px] font-medium text-on-surface">Project title</label>
+                            <label for="title" class="font-label-md text-[13px] font-medium text-on-surface">Project title</label><span x-show="flagged('Title')" x-cloak class="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">Revise this</span>
                             <input id="title" x-model="form.title" maxlength="255" class="mt-1 w-full rounded-lg border-0 bg-surface-container-low px-space-sm py-space-sm font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-70">
                         </div>
                         <div>
-                            <label for="category" class="font-label-md text-[13px] font-medium text-on-surface">Category</label>
-                            <select id="category" x-model="form.category" class="mt-1 w-full rounded-lg border-0 bg-surface-container-low px-space-sm py-space-sm font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-70">
-                                <option value="">Choose a category</option>
-                                <template x-for="c in categories" :key="c.value"><option :value="c.value" :selected="c.value === form.category" x-text="c.label"></option></template>
-                            </select>
+                            <label for="client" class="font-label-md text-[13px] font-medium text-on-surface">Client</label><span x-show="flagged('Client')" x-cloak class="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">Revise this</span>
+                            <input id="client" x-model="form.client" maxlength="255" placeholder="Who is the system for? A person, office or company" class="mt-1 w-full rounded-lg border-0 bg-surface-container-low px-space-sm py-space-sm font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-70">
                         </div>
                     </div>
                 </section>
@@ -61,7 +59,7 @@
                     </div>
                     <div class="space-y-space-md md:col-span-8">
                         <div>
-                            <label for="scope" class="font-label-md text-[13px] font-medium text-on-surface">Scope</label>
+                            <label for="scope" class="font-label-md text-[13px] font-medium text-on-surface">Scope</label><span x-show="flagged('Scope')" x-cloak class="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">Revise this</span>
                             <div class="rich-field mt-1" id="scope" x-init="rich($el, 'scope', 'What the project covers.')" wire:ignore></div>
                         </div>
                     </div>
@@ -75,7 +73,7 @@
                     </div>
                     <div class="space-y-space-md md:col-span-8">
                         <div>
-                            <label for="limitations" class="font-label-md text-[13px] font-medium text-on-surface">Limitations</label>
+                            <label for="limitations" class="font-label-md text-[13px] font-medium text-on-surface">Limitations</label><span x-show="flagged('Limitations')" x-cloak class="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">Revise this</span>
                             <div class="rich-field mt-1" id="limitations" x-init="rich($el, 'limitations', 'What it does not cover.')" wire:ignore></div>
                         </div>
                     </div>
@@ -84,31 +82,28 @@
                 <section class="grid grid-cols-1 gap-space-md border-t border-outline-variant/40 py-space-lg md:grid-cols-12">
                     <div class="md:col-span-4">
                         <div class="font-data-tabular text-data-tabular text-outline">04</div>
-                        <h2 class="font-heading text-[18px] font-semibold text-on-surface">Design and development plan</h2>
-                        <p class="mt-1 font-body-sm text-body-sm text-secondary">Program, software and hardware requirements, and how the team will build it.</p>
+                        <h2 class="font-heading text-[18px] font-semibold text-on-surface">Technology to use</h2><span x-show="flagged('Technology')" x-cloak class="mt-1 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">Revise this</span>
+                        <p class="mt-1 font-body-sm text-body-sm text-secondary">The framework or language, the database, and for an IoT project the controllers and sensors.</p>
                     </div>
                     <div class="space-y-space-md md:col-span-8">
                         <div>
-                            <label for="plan" class="font-label-md text-[13px] font-medium text-on-surface">Plan</label>
-                            <div class="rich-field mt-1" id="plan" x-init="rich($el, 'plan', 'Program, software and hardware requirements, and how the team will build it.')" wire:ignore></div>
+                            <label for="framework" class="font-label-md text-[13px] font-medium text-on-surface">Framework or programming language</label>
+                            <input id="framework" x-model="form.framework" maxlength="255" placeholder="e.g. Laravel, React, Flutter, Python" class="mt-1 w-full rounded-lg border-0 bg-surface-container-low px-space-sm py-space-sm font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-70">
                         </div>
-                    </div>
-                </section>
-
-                <section class="grid grid-cols-1 gap-space-md border-t border-outline-variant/40 py-space-lg md:grid-cols-12">
-                    <div class="md:col-span-4">
-                        <div class="font-data-tabular text-data-tabular text-outline">05</div>
-                        <h2 class="font-heading text-[18px] font-semibold text-on-surface">Adviser</h2>
-                        <p class="mt-1 font-body-sm text-body-sm text-secondary">The faculty member who guides the team and reviews this proposal.</p>
-                    </div>
-                    <div class="space-y-space-md md:col-span-8">
                         <div>
-                            <label for="adviser_id" class="font-label-md text-[13px] font-medium text-on-surface">Adviser</label>
-                            <select id="adviser_id" x-model="form.adviserId" class="mt-1 w-full rounded-lg border-0 bg-surface-container-low px-space-sm py-space-sm font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-70">
-                                <option value="">Choose an adviser</option>
-                                <template x-for="f in faculty" :key="f.id"><option :value="f.id" :selected="f.id === form.adviserId" x-text="f.name"></option></template>
-                            </select>
-                            <p x-show="faculty.length === 0" class="mt-1 font-body-sm text-body-sm text-amber-700">No faculty accounts exist yet. Ask your coordinator.</p>
+                            <label for="database" class="font-label-md text-[13px] font-medium text-on-surface">Database</label>
+                            <input id="database" x-model="form.database" maxlength="255" placeholder="e.g. MySQL, PostgreSQL, Firebase" class="mt-1 w-full rounded-lg border-0 bg-surface-container-low px-space-sm py-space-sm font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-70">
+                        </div>
+                        <label class="flex items-center gap-space-xs font-body-md text-body-md text-on-surface"><input type="checkbox" x-model="usesIot" class="rounded border-outline-variant text-primary focus:ring-primary">This project uses IoT hardware</label>
+                        <div x-show="usesIot" x-cloak class="space-y-space-md">
+                            <div>
+                                <label for="controllers" class="font-label-md text-[13px] font-medium text-on-surface">Controllers</label>
+                                <input id="controllers" x-model="form.controllers" maxlength="500" placeholder="e.g. ESP32, Arduino Uno, Raspberry Pi" class="mt-1 w-full rounded-lg border-0 bg-surface-container-low px-space-sm py-space-sm font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-70">
+                            </div>
+                            <div>
+                                <label for="sensors" class="font-label-md text-[13px] font-medium text-on-surface">Sensors</label>
+                                <input id="sensors" x-model="form.sensors" maxlength="500" placeholder="e.g. DHT22 temperature, soil moisture, ultrasonic" class="mt-1 w-full rounded-lg border-0 bg-surface-container-low px-space-sm py-space-sm font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-70">
+                            </div>
                         </div>
                     </div>
                 </section>
@@ -140,30 +135,35 @@
                     <ul class="mt-space-xs space-y-1.5">
                         <template x-for="m in team?.members ?? []" :key="m.id"><li class="flex items-center justify-between gap-space-sm font-body-sm text-body-sm"><span class="truncate text-on-surface" x-text="m.user.name"></span><span class="shrink-0 text-secondary" x-text="m.roleLabel"></span></li></template>
                     </ul>
+
+                    <h2 class="mt-space-lg font-heading text-[15px] font-semibold text-on-surface">Adviser</h2>
+                    <p x-show="project?.adviser" class="mt-space-xs flex items-center gap-space-xs font-body-sm text-body-sm text-on-surface"><span class="material-symbols-outlined text-[18px] text-primary">person</span><span x-text="project?.adviser?.name"></span></p>
+                    <p x-show="! project?.adviser" class="mt-space-xs font-body-sm text-body-sm text-secondary">Not assigned yet. Your coordinator will assign one.</p>
                 </div>
             </aside>
         </div>
     </div>
 
     <script>
-        const PROJECT_FIELDS = 'id code title category scope limitations plan reviewNote status statusLabel isComplete canEdit canSubmit submittedAt adviser { id name }';
+        const PROJECT_FIELDS = 'id code title client framework database controllers sensors scope limitations reviewNote revisionSections status statusLabel isComplete canEdit canSubmit submittedAt adviser { id name }';
 
         function proposalApp() {
             return {
-                project: null, team: null, faculty: [], categories: [], busy: false, status: '', error: '', editors: {},
-                form: { title: '', category: '', scope: '', limitations: '', plan: '', adviserId: '' },
+                project: null, team: null, usesIot: false, categories: [], busy: false, status: '', error: '', editors: {},
+                form: { title: '', client: '', framework: '', database: '', controllers: '', sensors: '', scope: '', limitations: '' },
                 stage() { return { draft: 0, proposed: 1, revision_requested: 1, approved_by_adviser: 2 }[this.project?.status] ?? 0; },
-                filled() { const f = this.form; return [f.title, f.category, f.scope, f.limitations, f.plan, f.adviserId].filter((v) => String(v ?? '').trim() !== '').length; },
+                filled() { const f = this.form; return [f.title, f.client, f.framework, f.database, f.scope, f.limitations].filter((v) => String(v ?? '').trim() !== '').length; },
                 get editable() { return !! this.project?.canEdit; },
                 async load() {
                     try {
-                        const d = await gql('{ project { ' + PROJECT_FIELDS + ' } team { memberCount minToPropose members { id roleLabel user { name } } } faculty { id name } projectCategories { value label } }');
-                        this.team = d.team; this.faculty = d.faculty; this.categories = d.projectCategories; this.setProject(d.project);
+                        const d = await gql('{ project { ' + PROJECT_FIELDS + ' } team { memberCount minToPropose members { id roleLabel user { name } } } projectCategories { value label } }');
+                        this.team = d.team; this.categories = d.projectCategories; this.setProject(d.project);
                     } catch (e) { this.error = e.message; }
                 },
                 setProject(p) {
                     this.project = p;
-                    this.form = { title: p.title ?? '', category: p.category ?? '', scope: p.scope ?? '', limitations: p.limitations ?? '', plan: p.plan ?? '', adviserId: p.adviser?.id ?? '' };
+                    this.form = { title: p.title ?? '', client: p.client ?? '', framework: p.framework ?? '', database: p.database ?? '', controllers: p.controllers ?? '', sensors: p.sensors ?? '', scope: p.scope ?? '', limitations: p.limitations ?? '' };
+                    this.usesIot = !! (p.controllers || p.sensors);
                     this.syncEditors();
                 },
                 // The rich editor (BlockNote) keeps its text as Markdown in this.form.
@@ -179,10 +179,10 @@
                 checks() {
                     return [
                         { label: 'At least ' + (this.team?.minToPropose ?? 3) + ' team members', ok: (this.team?.memberCount ?? 0) >= (this.team?.minToPropose ?? 3) },
-                        { label: 'Title, category, scope, limitations and plan filled in', ok: !! this.project?.isComplete },
-                        { label: 'Adviser chosen', ok: !! this.project?.adviser },
+                        { label: 'Title, scope and limitations filled in', ok: !! this.project?.isComplete },
                     ];
                 },
+                flagged(label) { return this.project?.status === 'revision_requested' && (this.project?.revisionSections ?? []).includes(label); },
                 submittedOn() { return this.project?.submittedAt ? new Date(this.project.submittedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : ''; },
                 async act(run, ok) {
                     this.busy = true; this.error = ''; this.status = '';
@@ -190,7 +190,7 @@
                     this.busy = false;
                 },
                 save() {
-                    const f = this.form, input = { title: f.title || null, category: f.category || null, scope: f.scope || null, limitations: f.limitations || null, plan: f.plan || null, adviserId: f.adviserId || null };
+                    const f = this.form, input = { title: f.title || null, client: f.client || null, framework: f.framework || null, database: f.database || null, controllers: this.usesIot ? (f.controllers || null) : null, sensors: this.usesIot ? (f.sensors || null) : null, scope: f.scope || null, limitations: f.limitations || null };
                     return this.act(async () => this.setProject((await gql('mutation($i: ProposalInput!) { saveProposal(input: $i) { ' + PROJECT_FIELDS + ' } }', { i: input })).saveProposal), 'Draft saved.');
                 },
                 submit() { return this.act(async () => this.setProject((await gql('mutation { submitProposal { ' + PROJECT_FIELDS + ' } }')).submitProposal), 'Proposal submitted. Your adviser can now review it.'); },

@@ -27,6 +27,13 @@ enum Deliverable: string
     case D17 = 'D17';
     case D18 = 'D18';
     case D19 = 'D19';
+    /** Added later: the signed client letter and the needs assessment result open the proposal stage. */
+    case D20 = 'D20';
+    case D21 = 'D21';
+    /** Capstone 1 asks for chapter 4 only; the three prototype uploads (D11 to D13) are retired. */
+    case D22 = 'D22';
+    /** The technology to use (framework, database, IoT controllers and sensors) is uploaded and approved before chapter 4. */
+    case D23 = 'D23';
 
     public function title(): string
     {
@@ -50,6 +57,10 @@ enum Deliverable: string
             self::D17 => 'Research Approval Sheet (final)',
             self::D18 => 'Final softcopy, system, source and guides',
             self::D19 => 'Individual journals / progress reports',
+            self::D20 => 'Client Letter (signed by the client and the adviser)',
+            self::D21 => 'Needs Assessment Result',
+            self::D22 => 'Chapter 4',
+            self::D23 => 'Technology to Use (framework, database, and IoT controllers and sensors if any)',
         };
     }
 
@@ -57,8 +68,8 @@ enum Deliverable: string
     public function stage(): string
     {
         return match ($this) {
-            self::D1, self::D2, self::D3, self::D4, self::D5, self::D6, self::D7, self::D8, self::D9, self::D10 => 'Research Subject',
-            self::D11, self::D12, self::D13 => 'Capstone 1',
+            self::D1, self::D2, self::D3, self::D4, self::D5, self::D6, self::D7, self::D8, self::D9, self::D10, self::D20, self::D21 => 'Research Subject',
+            self::D11, self::D12, self::D13, self::D22, self::D23 => 'Capstone 1',
             self::D14, self::D15, self::D16, self::D17, self::D18 => 'Capstone 2',
             self::D19 => 'All stages',
         };
@@ -71,8 +82,16 @@ enum Deliverable: string
             self::D1, self::D2, self::D3, self::D5, self::D14 => 'form',
             self::D9 => 'physical',
             self::D19 => 'journal',
+            // No longer asked of teams. The codes stay so files already uploaded under them keep working.
+            self::D6, self::D7, self::D8, self::D10, self::D11, self::D12, self::D13 => 'retired',
             default => 'upload',
         };
+    }
+
+    /** Still accepted (the coordinator's approval sheet scan, old files) but no longer listed for teams. */
+    public function hiddenFromTeams(): bool
+    {
+        return in_array($this, [self::D17, self::D18], true);
     }
 
     public function isUpload(): bool
@@ -84,14 +103,15 @@ enum Deliverable: string
     public function format(): string
     {
         return match ($this) {
-            self::D4, self::D6, self::D15, self::D16 => 'PDF',
-            self::D7, self::D8, self::D17 => 'PDF scan',
-            self::D10 => 'PDF or Word',
-            self::D11, self::D12, self::D13 => 'ZIP or PDF',
+            self::D4, self::D15, self::D16, self::D22, self::D23 => 'PDF',
+            self::D17 => 'PDF scan',
             self::D18 => 'ZIP',
             self::D1, self::D2, self::D3, self::D5, self::D14 => 'Generated form (coming later)',
             self::D9 => 'Hardbound copy, tracked as received (coming later)',
             self::D19 => 'Weekly entries written in the app',
+            self::D20 => 'PDF scan with both signatures',
+            self::D21 => 'PDF',
+            self::D6, self::D7, self::D8, self::D10, self::D11, self::D12, self::D13 => 'No longer asked',
         };
     }
 
@@ -99,8 +119,6 @@ enum Deliverable: string
     public function extensions(): array
     {
         return match ($this) {
-            self::D10 => ['pdf', 'docx'],
-            self::D11, self::D12, self::D13 => ['zip', 'pdf'],
             self::D18 => ['zip'],
             default => ['pdf'],
         };
@@ -109,12 +127,43 @@ enum Deliverable: string
     /** A team can write this deliverable in the app instead of uploading it: the app saves it as a PDF. */
     public function canWrite(): bool
     {
-        return $this->isUpload() && in_array('pdf', $this->extensions(), true) && ! in_array($this, [self::D7, self::D8, self::D17, self::D11, self::D12, self::D13], true);
+        return $this->isUpload() && in_array('pdf', $this->extensions(), true) && ! in_array($this, [self::D20, self::D17], true);
     }
 
-    /** @return list<self> */
+    /** Files a team must upload before this one opens. Chapters 1 to 3 wait for the client letter and the needs assessment. */
+    public function prerequisites(): array
+    {
+        return match ($this) {
+            self::D4 => [self::D20, self::D21],
+            self::D22 => [self::D23],
+            default => [],
+        };
+    }
+
+    /**
+     * Everything shown to a team, in the order it is asked for: the client letter, the needs assessment and
+     * chapters 1 to 3 first, then the rest in catalogue order. Retired codes are left out.
+     *
+     * @return list<self>
+     */
+    public static function catalogue(): array
+    {
+        $first = [self::D20, self::D21, self::D4, self::D23, self::D22];
+        $rest = array_values(array_filter(self::cases(), fn (self $d) => $d->kind() !== 'retired' && ! $d->hiddenFromTeams() && ! in_array($d, $first, true)));
+        $rank = ['Research Subject' => 0, 'Capstone 1' => 1, 'Capstone 2' => 2, 'All stages' => 3];
+        usort($rest, fn (self $a, self $b) => $rank[$a->stage()] <=> $rank[$b->stage()]);
+
+        return [...$first, ...$rest];
+    }
+
+    /**
+     * The files a team uploads, in the order they are asked for: the client letter, the needs assessment and
+     * chapters 1 to 3 first, then the rest in catalogue order.
+     *
+     * @return list<self>
+     */
     public static function uploads(): array
     {
-        return array_values(array_filter(self::cases(), fn (self $d) => $d->isUpload()));
+        return array_values(array_filter(self::catalogue(), fn (self $d) => $d->isUpload()));
     }
 }

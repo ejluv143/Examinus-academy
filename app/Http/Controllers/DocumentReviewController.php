@@ -102,9 +102,9 @@ class DocumentReviewController extends Controller
             abort(404);
         }
 
-        return Storage::disk('local')->response($version->path, $version->original_name, [
+        return Storage::disk('local')->response($version->path, $version->downloadName(), [
             'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'inline; filename="'.addslashes($version->original_name).'"',
+            'Content-Disposition' => 'inline; filename="'.addslashes($version->downloadName()).'"',
             'X-Content-Type-Options' => 'nosniff',
         ]);
     }

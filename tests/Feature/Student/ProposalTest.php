@@ -116,13 +116,13 @@ test('an incomplete proposal cannot be submitted', function () {
     expect(fn () => $this->service->submit($project, $pm))->toThrow(RuleViolation::class, 'Fill in');
 });
 
-test('a proposal without an adviser cannot be submitted', function () {
+test('a proposal can be submitted before the coordinator assigns an adviser', function () {
     $team = teamWith($this->term, 3);
     $project = $this->service->forTeam($team);
     $pm = pmOf($team);
     $this->service->saveDraft($project, $this->full, null, $pm);
 
-    expect(fn () => $this->service->submit($project, $pm))->toThrow(RuleViolation::class, 'Choose an adviser');
+    expect($this->service->submit($project, $pm)->status)->toBe(ProjectStatus::Proposed);
 });
 
 test('only the Project Manager can submit', function () {
@@ -222,9 +222,10 @@ test('the proposal page loads its form through the api', function () {
 
 test('saving a draft through the api stores it and reads it back', function () {
     $team = teamWith($this->term, 3);
+    $this->service->assignAdviser($team, $this->adviser, User::factory()->coordinator()->create());
     $this->actingAs(pmOf($team));
 
-    gql(saveProposalQuery($this->full, $this->adviser->id))
+    gql(saveProposalQuery($this->full))
         ->assertJsonPath('data.saveProposal.title', 'Federated Learning for Diagnostics')->assertJsonPath('data.saveProposal.adviser.name', 'Dr. Adviser')
         ->assertJsonPath('data.saveProposal.isComplete', true)->assertJsonPath('data.saveProposal.canSubmit', true);
 
@@ -233,11 +234,12 @@ test('saving a draft through the api stores it and reads it back', function () {
         ->assertJsonPath('data.faculty.0.name', 'Dr. Adviser')->assertJsonCount(6, 'data.projectCategories');
 });
 
-test('the api refuses a non-faculty adviser id and a bad category', function () {
+test('a student cannot choose or change the adviser through the api, and a bad category is refused', function () {
     $team = teamWith($this->term, 3);
+    $this->service->assignAdviser($team, $this->adviser, User::factory()->coordinator()->create());
     $this->actingAs(pmOf($team));
 
-    gql(saveProposalQuery(['title' => 'x'], User::factory()->create()->id))->assertJsonPath('errors.0.message', 'The adviser must be a faculty member.');
+    gql(saveProposalQuery(['title' => 'x'], User::factory()->create()->id))->assertJsonPath('data.saveProposal.adviser.name', 'Dr. Adviser');
     expect(gql(saveProposalQuery(['category' => 'astrology']))->json('errors.0.message'))->toContain('Validation failed');
 });
 
@@ -261,7 +263,7 @@ test('a submit with missing parts shows the reason', function () {
     $team = teamWith($this->term, 3);
     $this->actingAs(pmOf($team));
 
-    gql('mutation { submitProposal { status } }')->assertJsonPath('errors.0.message', 'Fill in the title, category, scope, limitations and plan before submitting.');
+    gql('mutation { submitProposal { status } }')->assertJsonPath('errors.0.message', 'Fill in the title, scope and limitations before submitting.');
 });
 
 test('a student with no team is sent to create one first', function () {
@@ -280,4 +282,56 @@ test('a locked proposal cannot be changed through the api', function () {
     gql(saveProposalQuery(['title' => 'Changed by force']))->assertJsonPath('errors.0.message', 'You are not allowed to do that.');
     expect(Project::first()->title)->toBe('Federated Learning for Diagnostics');
     gql('{ project { canEdit canSubmit statusLabel } }')->assertJsonPath('data.project.canEdit', false)->assertJsonPath('data.project.statusLabel', 'Proposed');
+});
+
+test('a student can save who the client is and it comes back through the api', function () {
+    $team = teamWith($this->term, 3);
+    $this->actingAs(pmOf($team));
+
+    $this->service->saveDraft($this->service->forTeam($team), $this->full + ['client' => '  City Health Office '], null, pmOf($team));
+
+    expect($this->service->forTeam($team)->fresh()->client)->toBe('City Health Office');
+});
+
+test('resubmitting clears the sections the adviser flagged', function () {
+    $team = teamWith($this->term, 3);
+    $project = $this->service->forTeam($team);
+    $pm = pmOf($team);
+    $this->service->saveDraft($project, $this->full, null, $pm);
+    $project->update(['status' => ProjectStatus::RevisionRequested, 'review_note' => 'x', 'revision_sections' => ['title']]);
+
+    $this->service->submit($project->fresh(), $pm);
+
+    expect($project->fresh()->revision_sections)->toBeNull()->and($project->fresh()->review_note)->toBeNull();
+});
+
+test('the technology to use is saved, kept when a later save leaves it out, and shown to the adviser', function () {
+    $team = teamWith($this->term, 3);
+    $project = $this->service->forTeam($team);
+    $pm = pmOf($team);
+
+    $this->service->saveDraft($project, $this->full + ['framework' => ' Laravel ', 'database' => 'MySQL', 'controllers' => 'ESP32', 'sensors' => 'DHT22'], $this->adviser, $pm);
+    $fresh = $project->fresh();
+    expect($fresh->tech_framework)->toBe('Laravel')->and($fresh->tech_database)->toBe('MySQL')->and($fresh->tech_controllers)->toBe('ESP32')->and($fresh->tech_sensors)->toBe('DHT22');
+
+    // A save that does not mention the technology keeps it; blanks clear it.
+    $this->service->saveDraft($project->fresh(), $this->full, $this->adviser, $pm);
+    expect($project->fresh()->tech_framework)->toBe('Laravel');
+    $this->service->saveDraft($project->fresh(), $this->full + ['controllers' => '', 'sensors' => ''], $this->adviser, $pm);
+    expect($project->fresh()->tech_controllers)->toBeNull();
+
+    $this->actingAs($this->adviser)->get(route('projects.show', $team))->assertOk()->assertSee('Laravel')->assertSee('MySQL')->assertSee('IoT controllers')->assertSee('Not used');
+});
+
+test('the api saves the technology fields', function () {
+    $team = teamWith($this->term, 3);
+    $this->actingAs(pmOf($team));
+
+    gql('mutation { saveProposal(input: { title: "T", framework: "Flutter", database: "Firebase", controllers: "Arduino", sensors: "Ultrasonic" }) { framework database controllers sensors } }')
+        ->assertJsonPath('data.saveProposal.framework', 'Flutter')->assertJsonPath('data.saveProposal.database', 'Firebase')
+        ->assertJsonPath('data.saveProposal.controllers', 'Arduino')->assertJsonPath('data.saveProposal.sensors', 'Ultrasonic');
+});
+
+test('an adviser can send the technology back for revision', function () {
+    expect(Project::REVISION_SECTIONS)->toHaveKey('technology');
 });

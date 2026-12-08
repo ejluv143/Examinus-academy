@@ -51,7 +51,7 @@
     if ($adviserMode && $roleValue !== 'super_admin') {
         $items = [
             ['label' => 'Overview',         'icon' => 'dashboard',      'route' => 'dashboard'],
-            ['label' => 'My Teams',         'icon' => 'groups',         'route' => 'projects.index', 'match' => 'projects.*', 'permission' => 'projects.view'],
+            ['label' => 'Projects',         'icon' => 'folder',         'route' => 'projects.index', 'match' => 'projects.*', 'permission' => 'projects.view'],
             ['label' => 'Document Reviews', 'icon' => 'find_in_page',   'route' => 'reviews.index', 'match' => 'reviews.*', 'permission' => 'reviews.view'],
             ['label' => 'Form Reviews',     'icon' => 'fact_check',     'route' => 'instrument-reviews.index', 'match' => 'instrument-reviews.*'],
             ['label' => 'Diagrams',         'icon' => 'account_tree',   'route' => 'diagrams.index', 'match' => 'diagrams.*', 'permission' => 'diagrams.view'],
