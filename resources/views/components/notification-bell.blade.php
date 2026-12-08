@@ -13,8 +13,8 @@
                async readAll() { this.busy = true; try { const t = document.querySelector('meta[name=csrf-token]')?.content ?? ''; const r = await fetch('{{ route('notifications.read-all') }}', { method: 'POST', headers: { Accept: 'application/json', 'X-CSRF-TOKEN': t }, credentials: 'same-origin' }); if (r.ok) { this.unread = 0; this.items = this.items.map(i => ({ ...i, read: true })); } } catch (e) {} this.busy = false; } }"
      x-init="setInterval(() => refresh(), 30000)">
     <button type="button" @click="open = ! open; if (open) refresh()" :aria-expanded="open" aria-haspopup="true"
-            :aria-label="unread > 0 ? 'Notifications, ' + unread + ' unread' : 'Notifications'" class="relative rounded-full p-space-xs text-on-surface-variant transition-colors hover:bg-surface-container">
-        <span class="material-symbols-outlined text-[22px]" :style="unread > 0 ? 'font-variation-settings: \'FILL\' 1' : ''">notifications</span>
+            :aria-label="unread > 0 ? 'Notifications, ' + unread + ' unread' : 'Notifications'" class="relative flex h-10 w-10 items-center justify-center rounded-full bg-surface-container-high text-on-surface transition-colors hover:bg-surface-container-highest">
+        <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: 'FILL' 1">notifications</span>
         <span x-show="unread > 0" x-cloak x-text="unread > 99 ? '99+' : unread" class="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-error px-1 font-label-sm text-[10px] font-bold text-on-error"></span>
     </button>
 
