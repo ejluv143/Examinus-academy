@@ -350,6 +350,8 @@ docker compose exec app php artisan test
 
 Tests run on a separate MySQL database, `academy_test`. `tests/TestCase.php` refuses to run on any other database, so the suite can never wipe development data.
 
+Tests also never send real email: `tests/TestCase.php` switches the mailer to `array` for every test, because the container's own `MAIL_MAILER=smtp` is read before `phpunit.xml` and sign-up tests used to email the real inbox. `tests/Feature/MailSafetyTest.php` fails if that ever changes.
+
 Test helpers give every generated team alias a fixed-width numeric suffix, so name-based assertions never match another team by accident.
 
 The `Term` factory (used by `openTerm()`) picks a random school year from 2030 to 2090, so a test that creates a term by hand uses a year outside that range (for example `2029-2030`); a year inside it can collide with the generated term and fail now and then.
