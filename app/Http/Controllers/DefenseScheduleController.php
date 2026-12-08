@@ -18,7 +18,8 @@ class DefenseScheduleController extends Controller
     {
         $user = $request->user();
         $term = Term::current();
-        $manage = $user->hasPermission(Permission::TeamsViewAll);
+        // Panels and scheduling belong to the coordinator: an adviser only reads the schedule of their own teams.
+        $manage = $user->hasPermission(Permission::TeamsViewAll) && ! FacultyMode::isAdviser($user);
 
         $defenses = $term
             ? Defense::query()->forTerm($term)
@@ -67,7 +68,7 @@ class DefenseScheduleController extends Controller
             'events' => $events,
             'initialDate' => ($upcoming->first()?->scheduled_at ?? $now)->toDateString(),
             'thisWeek' => $upcoming->filter(fn (Defense $d) => $d->scheduled_at->lt($now->copy()->addWeek()))->count(),
-            'attention' => $upcoming->reject->isPanelComplete()->filter(fn (Defense $d) => $d->scheduled_at->lt($now->copy()->addDays(14)))->values(),
+            'attention' => ! $manage ? collect() : $upcoming->reject->isPanelComplete()->filter(fn (Defense $d) => $d->scheduled_at->lt($now->copy()->addDays(14)))->values(),
             'minutes' => Defense::MINUTES,
         ]);
     }

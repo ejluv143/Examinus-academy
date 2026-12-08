@@ -52,7 +52,7 @@ enum Deliverable: string
             self::D12 => '2nd Prototype (51-70%) + draft Ch. 1-4',
             self::D13 => '3rd Prototype (71-99%) + draft Ch. 1-4',
             self::D14 => 'Oral Defense Hearing Notice',
-            self::D15 => 'ACM-formatted manuscript, Ch. 1-5 (for panel)',
+            self::D15 => 'ACM-formatted Manuscript, Ch. 1-5 (for the adviser and the panel)',
             self::D16 => 'Complete Oral Defense Manuscript, Ch. 1-5 (for adviser)',
             self::D17 => 'Research Approval Sheet (final)',
             self::D18 => 'Final softcopy, system, source and guides',
@@ -91,7 +91,7 @@ enum Deliverable: string
     /** Still accepted (the coordinator's approval sheet scan, old files) but no longer listed for teams. */
     public function hiddenFromTeams(): bool
     {
-        return in_array($this, [self::D17, self::D18], true);
+        return in_array($this, [self::D16, self::D17, self::D18], true);
     }
 
     public function isUpload(): bool

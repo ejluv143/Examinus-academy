@@ -320,7 +320,7 @@ test('the technology to use is saved, kept when a later save leaves it out, and 
     $this->service->saveDraft($project->fresh(), $this->full + ['controllers' => '', 'sensors' => ''], $this->adviser, $pm);
     expect($project->fresh()->tech_controllers)->toBeNull();
 
-    $this->actingAs($this->adviser)->get(route('projects.show', $team))->assertOk()->assertSee('Laravel')->assertSee('MySQL')->assertSee('IoT controllers')->assertSee('Not used');
+    $this->actingAs($this->adviser)->get(route('projects.show', $team))->assertOk()->assertDontSee('Not used')->assertDontSee('Panel and defense');
 });
 
 test('the api saves the technology fields', function () {

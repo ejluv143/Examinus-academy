@@ -113,7 +113,7 @@ test('a deliverable is uploaded with the multipart protocol and listed with its 
 
     $list = gql('{ deliverables { code isUpload versions { number note downloadUrl } } }')->json('data.deliverables');
     $d4 = collect($list)->firstWhere('code', 'D4');
-    expect($list)->toHaveCount(14)->and($d4['versions'])->toHaveCount(1)->and($d4['versions'][0]['note'])->toBe('first');
+    expect($list)->toHaveCount(13)->and($d4['versions'])->toHaveCount(1)->and($d4['versions'][0]['note'])->toBe('first');
 });
 
 test('a wrong file type is refused through the api', function () {

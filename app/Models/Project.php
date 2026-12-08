@@ -73,4 +73,10 @@ class Project extends Model
 
         return true;
     }
+
+    /** The adviser approved the final manuscript, so the coordinator can put the team on the defense schedule. */
+    public function readyForFinalDefense(): bool
+    {
+        return $this->documents()->whereIn('deliverable', ['D15', 'D16'])->where('status', Document::APPROVED)->exists();
+    }
 }

@@ -98,8 +98,8 @@ test('the detail page shows milestone progress from the uploaded files', functio
     gqlUpload('mutation($f: Upload!) { uploadDeliverable(code: "D23", file: $f) { number } }', UploadedFile::fake()->createWithContent('tech.pdf', '%PDF-1.4 c'));
 
     $this->actingAs($this->coordinator)->get(route('projects.show', $this->team))
-        ->assertSee('Step 2 · D20, D21, D4')->assertSee('1 of 3 files')->assertSee('Chapter 4')->assertSee('Done')
-        ->assertSee('Latest upload')->assertSee('proto.pdf')->assertSee('SHA-256');
+        ->assertSee('Proposal defense')->assertSee('Letter of approval with signatures, needs assessment and Chapters 1–3')->assertSee('1 of 3 files')->assertSee('Chapter 4')->assertSee('Done')
+        ->assertSee('proto.pdf')->assertSee('files from the team')->assertSee('not uploaded yet')->assertSee('embed=1', false);
 });
 
 test('a submitted proposal completes the first milestone and a fresh team has none done', function () {

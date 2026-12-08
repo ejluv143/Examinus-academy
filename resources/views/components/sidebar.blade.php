@@ -4,8 +4,6 @@
     $items = [
         ['label' => 'Overview',          'icon' => 'dashboard',           'route' => 'dashboard'],
         ['label' => 'Projects',          'icon' => 'folder',              'route' => 'projects.index', 'match' => 'projects.*', 'permission' => 'projects.view'],
-        ['label' => 'Document Reviews',  'icon' => 'find_in_page',        'route' => 'reviews.index', 'match' => 'reviews.*', 'permission' => 'reviews.view'],
-        ['label' => 'Diagrams',          'icon' => 'account_tree',        'route' => 'diagrams.index', 'match' => 'diagrams.*', 'permission' => 'diagrams.view'],
         ['label' => 'Assign Advisers',   'icon' => 'supervisor_account',  'route' => 'advisers.index', 'permission' => 'advisers.assign'],
         ['label' => 'Panel Assignments', 'icon' => 'group',               'route' => 'panels.index', 'match' => 'panels.*', 'permission' => 'panels.manage'],
         ['label' => 'Defense Schedules', 'icon' => 'calendar_today',      'route' => 'schedule.index', 'permission' => 'schedule.view'],
@@ -52,19 +50,10 @@
         $items = [
             ['label' => 'Overview',         'icon' => 'dashboard',      'route' => 'dashboard'],
             ['label' => 'Projects',         'icon' => 'folder',         'route' => 'projects.index', 'match' => 'projects.*', 'permission' => 'projects.view'],
-            ['label' => 'Document Reviews', 'icon' => 'find_in_page',   'route' => 'reviews.index', 'match' => 'reviews.*', 'permission' => 'reviews.view'],
-            ['label' => 'Form Reviews',     'icon' => 'fact_check',     'route' => 'instrument-reviews.index', 'match' => 'instrument-reviews.*'],
-            ['label' => 'Diagrams',         'icon' => 'account_tree',   'route' => 'diagrams.index', 'match' => 'diagrams.*', 'permission' => 'diagrams.view'],
-            ['label' => 'Journals',         'icon' => 'edit_note',      'route' => 'journals.index', 'match' => 'journals.*'],
             ['label' => 'Consultations',    'icon' => 'event_available','route' => 'consultations.index', 'match' => 'consultations.*'],
             ['label' => 'Defense Schedule', 'icon' => 'calendar_today', 'route' => 'schedule.index', 'permission' => 'schedule.view'],
             ['label' => 'Evaluations',      'icon' => 'assignment_turned_in', 'route' => 'evaluations.index', 'match' => 'evaluations.*', 'permission' => 'evaluations.view'],
-            ['label' => 'Assign Advisers',  'icon' => 'supervisor_account', 'route' => 'advisers.index', 'permission' => 'advisers.assign'],
-            ['label' => 'Panel Assignments', 'icon' => 'group',         'route' => 'panels.index', 'match' => 'panels.*', 'permission' => 'panels.manage'],
-            ['label' => 'Evaluation Criteria', 'icon' => 'rule',        'route' => 'criteria.index', 'match' => 'criteria.*', 'permission' => 'criteria.manage'],
             ['label' => 'Approvals',        'icon' => 'check_circle',   'route' => 'approvals.index', 'match' => 'approvals.*', 'permission' => 'approvals.manage'],
-            ['label' => 'Announcements', 'icon' => 'campaign', 'route' => 'announcements.index', 'match' => 'announcements.*', 'permission' => 'announcements.manage'],
-            ['label' => 'Reports',          'icon' => 'bar_chart',      'route' => 'reports.index', 'match' => 'reports.*', 'permission' => 'reports.view'],
             ['label' => 'Announcements', 'icon' => 'campaign', 'route' => 'notices.index', 'match' => 'notices.*'],
             ['label' => 'Settings',         'icon' => 'settings',       'route' => 'settings'],
         ];
