@@ -253,6 +253,8 @@ The home page (`/`) goes straight to the sign-in page at http://localhost:8000/l
 
 - **Panel overview:** a banner with the next defense, key numbers, what needs the panelist, the latest uploads of their defense teams, and each defense with its three steps (scoring, all scores in, verdict).
 
+- **Panel team page:** a panelist opens a team's work from a compact icon bar (Document, Results, Diagram, Score sheet) that stays in the toolbar in full screen; icons are Phosphor (`@phosphor-icons/web`).
+
 Which of these screens a role can open is set by a super admin on **Roles & Permissions** (`/super-admin/permissions`). The defaults match the table above: faculty get the read screens and see only the teams they advise or sit on the panel of; coordinators and admins get everything. 
 
 ### Super admin screens
