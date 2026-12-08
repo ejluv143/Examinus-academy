@@ -378,7 +378,7 @@ body {
 }
 .sb-badge { border-radius: 9999px; background: rgba(127, 162, 255, .2); padding: .0625rem .5rem; font-size: .6875rem; font-weight: 700; color: #cddaff; }
 .sb-user {
-    margin: .75rem; display: flex; align-items: center; gap: .75rem; border-radius: 1rem; padding: .625rem;
+    position: relative; margin: .75rem; display: flex; align-items: center; gap: .75rem; border-radius: 1rem; padding: .625rem;
     background: linear-gradient(135deg, rgba(180, 197, 255, .12), rgba(180, 197, 255, .04)); box-shadow: 0 0 0 1px var(--sb-line) inset;
     color: var(--sb-text); transition: background-color .2s, box-shadow .2s;
 }
@@ -503,3 +503,66 @@ body {
 .flatpickr-day.selected, .flatpickr-day.selected:hover { background: var(--color-primary); border-color: var(--color-primary); }
 .flatpickr-day, .flatpickr-months .flatpickr-month, .flatpickr-current-month input.cur-year, span.flatpickr-weekday, .flatpickr-time .numInput { color: var(--color-on-surface); fill: var(--color-on-surface); }
 .flatpickr-months .flatpickr-prev-month svg, .flatpickr-months .flatpickr-next-month svg { fill: var(--color-on-surface); }
+
+/* ---------------------------------------------------------------------------------------------------------------
+   The page banners, status chips and floating chat in every theme (default, light and dark).
+   The banners are always a blue gradient with white text: in the dark theme the usual primary is a pale blue with
+   dark text, so the banner gets its own deep blues and the tokens inside it are put back to white-on-blue.
+   --------------------------------------------------------------------------------------------------------------- */
+header.bg-gradient-to-br {
+    --color-on-primary: #ffffff;
+    color: #ffffff;
+}
+:root.dark header.bg-gradient-to-br {
+    --tw-gradient-from: #16306f;
+    --tw-gradient-via: #1d3f98;
+    --tw-gradient-to: #2f5fe0;
+    --color-primary: #2f5fe0;                      /* a white button's text inside the banner */
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08), 0 8px 24px rgb(0 0 0 / 0.35);
+}
+:root[data-theme="light"] header.bg-gradient-to-br {
+    box-shadow: 0 8px 24px rgb(37 99 235 / 0.18);
+}
+header.bg-gradient-to-br .bg-white { color: #1d4ed8; }
+header.bg-gradient-to-br a.bg-white:hover, header.bg-gradient-to-br button.bg-white:hover { opacity: 0.92; }
+
+/* Tinted chips that were written with fixed colours: lifted for the dark theme like the other tints above. */
+:root.dark .bg-blue-100 { background-color: color-mix(in srgb, #3b82f6 22%, transparent); }
+:root.dark .text-blue-800 { color: #93c5fd; }
+:root.dark .bg-violet-100 { background-color: color-mix(in srgb, #8b5cf6 22%, transparent); }
+:root.dark .text-violet-800 { color: #c4b5fd; }
+:root.dark .bg-rose-100 { background-color: color-mix(in srgb, #f43f5e 22%, transparent); }
+:root.dark .text-amber-950 { color: #fde68a; }
+:root.dark .hover\:bg-amber-100:hover { background-color: color-mix(in srgb, #f59e0b 28%, transparent); }
+
+/* Cards that lift on hover and the sticky tab bar read well on a dark page too. */
+:root.dark .hover\:shadow-md:hover { box-shadow: 0 8px 24px rgb(0 0 0 / 0.45); }
+
+/* Light theme: the banners are light too (a soft blue wash with dark text), so the page does not carry a heavy blue block.
+   The default theme keeps the blue banner to go with its navy sidebar. */
+:root[data-theme="light"] header.bg-gradient-to-br {
+    --tw-gradient-from: #f3f7ff;
+    --tw-gradient-via: #e7efff;
+    --tw-gradient-to: #d9e6ff;
+    --color-on-primary: #0b1c30;
+    color: #0b1c30;
+    box-shadow: 0 0 0 1px rgb(37 99 235 / 0.12), 0 8px 24px rgb(37 99 235 / 0.10);
+}
+:root[data-theme="light"] header.bg-gradient-to-br [class*="bg-white/1"] { background-color: #ffffff; --tw-ring-color: rgb(37 99 235 / 0.14); }
+:root[data-theme="light"] header.bg-gradient-to-br .bg-white { background-color: #2563eb; color: #ffffff; }
+:root[data-theme="light"] header.bg-gradient-to-br .pointer-events-none { background-color: rgb(37 99 235 / 0.10); }
+
+/* The theme button in the sidebar's user card, and its menu (which opens upward). The sidebar has its own colours
+   (light in the light theme), so the menu puts the page colours back for itself. */
+.sb-theme-btn { color: var(--sb-text); background: rgba(180, 197, 255, .12); }
+.sb-theme-btn:hover { background: rgba(180, 197, 255, .24); color: var(--sb-text-strong); }
+:root[data-theme="light"] .sb-theme-btn { background: #e3eaf6; color: #2563eb; }
+:root[data-theme="light"] .sb-theme-btn:hover { background: #d3def2; }
+.theme-menu {
+    --color-surface-container-lowest: #ffffff; --color-surface-container-low: #eff4ff; --color-surface-container-high: #dce9ff;
+    --color-on-surface: #0b1c30; --color-secondary: #565f74; --color-outline-variant: #c3c6d7; --color-primary: #0040a1; --color-primary-fixed: #dae2ff;
+}
+:root.dark .theme-menu {
+    --color-surface-container-lowest: #0a0f19; --color-surface-container-low: #141c2b; --color-surface-container-high: #223048;
+    --color-on-surface: #e3ebf7; --color-secondary: #bec6e0; --color-outline-variant: #3a465b; --color-primary: #b4c5ff; --color-primary-fixed: #1c2e5e;
+}

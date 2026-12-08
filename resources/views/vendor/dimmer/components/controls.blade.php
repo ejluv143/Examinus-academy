@@ -1,5 +1,6 @@
 @props([
     'forceMode' => null,
+    'variant' => 'topbar',   // topbar: a round button with the menu below; sidebar: a small button in the user card, menu above
 ])
 
 {{--
@@ -13,6 +14,7 @@
 <div
     x-data="{
         dimmerTheme: null,
+        open: false,
 
         init: function () {
             let saved = localStorage.getItem('dimmer-theme');
@@ -39,25 +41,27 @@
             document.documentElement.classList.toggle('dark', this.dimmerTheme === 'dark')
         },
     }"
-    class="dimmer-controls flex items-center gap-x-1"
+    class="dimmer-controls {{ $variant === 'sidebar' ? '' : 'relative' }}"
     role="group"
     aria-label="Theme"
+    @click.outside="open = false"
+    @keydown.escape.window="open = false"
+    @dimmer-theme-changed.window="if ($event.detail !== dimmerTheme) dimmerTheme = $event.detail"
 >
-    <x-dimmer::button theme="default">
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-5 w-5">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M4.098 19.902a3.75 3.75 0 0 0 5.304 0l6.401-6.402M6.75 21A3.75 3.75 0 0 1 3 17.25V4.125C3 3.504 3.504 3 4.125 3h5.25c.621 0 1.125.504 1.125 1.125v4.072M6.75 21a3.75 3.75 0 0 0 3.75-3.75V8.197M6.75 21h13.125c.621 0 1.125-.504 1.125-1.125v-5.25c0-.621-.504-1.125-1.125-1.125h-4.072M10.5 8.197l2.88-2.88c.438-.439 1.15-.439 1.59 0l3.712 3.713c.439.44.439 1.152 0 1.591l-2.879 2.88M6.75 17.25h.008v.008H6.75v-.008Z" />
-        </svg>
-    </x-dimmer::button>
+    {{-- One palette button; the three themes are in the menu under it. --}}
+    <button type="button" @click="open = ! open" :aria-expanded="open" aria-haspopup="true" aria-label="Theme" title="Theme"
+        class="{{ $variant === 'sidebar' ? 'sb-theme-btn flex h-9 w-9 items-center justify-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary' : 'flex h-10 w-10 items-center justify-center rounded-full bg-surface-container-high text-on-surface transition-colors hover:bg-surface-container-highest focus:outline-none focus-visible:ring-2 focus-visible:ring-primary' }}">
+        <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: 'FILL' 1">palette</span>
+    </button>
 
-    <x-dimmer::button theme="light">
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-5 w-5">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2.25m6.364.386-1.591 1.591M21 12h-2.25m-.386 6.364-1.591-1.591M12 18.75V21m-4.773-4.227-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0Z" />
-        </svg>
-    </x-dimmer::button>
-
-    <x-dimmer::button theme="dark">
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-5 w-5">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M21.752 15.002A9.72 9.72 0 0 1 18 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 0 0 3 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 0 0 9.002-5.998Z" />
-        </svg>
-    </x-dimmer::button>
+    <div x-show="open" x-cloak x-transition class="theme-menu absolute z-50 overflow-hidden rounded-xl {{ $variant === 'sidebar' ? 'bottom-0 left-full z-[60] ml-5 w-64' : 'right-0 mt-2 w-60' }} bg-surface-container-lowest p-space-xs shadow-xl ring-1 ring-outline-variant/40" role="menu" aria-label="Choose a theme">
+        @foreach ([['default', 'Default', 'Navy sidebar, light pages', 'palette'], ['light', 'Light', 'Everything light', 'light_mode'], ['dark', 'Dark', 'Easy on the eyes at night', 'dark_mode']] as [$value, $label, $hint, $icon])
+            <button type="button" role="menuitemradio" :aria-checked="dimmerTheme === '{{ $value }}'" @click="dimmerTheme = '{{ $value }}'; open = false"
+                class="flex w-full items-center gap-space-sm rounded-lg px-space-sm py-space-sm text-left transition-colors hover:bg-surface-container-low" :class="dimmerTheme === '{{ $value }}' ? 'bg-primary-fixed/40' : ''">
+                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-container-high text-on-surface"><span class="material-symbols-outlined text-[20px]">{{ $icon }}</span></span>
+                <span class="min-w-0 flex-1"><span class="block font-label-md text-label-md font-semibold text-on-surface">{{ $label }}</span><span class="block font-body-sm text-[12px] text-secondary">{{ $hint }}</span></span>
+                <span class="material-symbols-outlined text-[20px] text-primary" x-show="dimmerTheme === '{{ $value }}'" x-cloak>check_circle</span>
+            </button>
+        @endforeach
+    </div>
 </div>
