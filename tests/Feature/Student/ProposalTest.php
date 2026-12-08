@@ -333,5 +333,5 @@ test('the api saves the technology fields', function () {
 });
 
 test('an adviser can send the technology back for revision', function () {
-    expect(\App\Models\Project::REVISION_SECTIONS)->toHaveKey('technology');
+    expect(Project::REVISION_SECTIONS)->toHaveKey('technology');
 });

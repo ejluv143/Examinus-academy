@@ -171,7 +171,7 @@ test('chapters 1 to 3 stay locked until the adviser approves the client letter a
     uploadTo('D21', pdf())->assertJsonPath('data.uploadDeliverable.number', 1);
     uploadTo('D4', pdf())->assertJsonPath('errors.0.message', 'Your adviser still has to approve the client letter (signed by the client and the adviser) and the needs assessment result. Chapters 1 to 3 open after that.');
 
-    \App\Models\Document::query()->whereIn('deliverable', ['D20', 'D21'])->update(['status' => \App\Models\Document::APPROVED]);
+    Document::query()->whereIn('deliverable', ['D20', 'D21'])->update(['status' => Document::APPROVED]);
     uploadTo('D4', pdf())->assertJsonPath('data.uploadDeliverable.number', 1);
     expect($d4()['locked'])->toBeFalse();
 });
@@ -185,6 +185,6 @@ test('chapter 4 stays locked until the adviser approves the technology to use', 
     uploadTo('D23', pdf())->assertJsonPath('data.uploadDeliverable.number', 1);
     uploadTo('D22', pdf())->assertJsonPath('errors.0.message', 'Your adviser still has to approve the technology to use (framework, database, and iot controllers and sensors if any). Chapter 4 opens after that.');
 
-    \App\Models\Document::query()->where('deliverable', 'D23')->update(['status' => \App\Models\Document::APPROVED]);
+    Document::query()->where('deliverable', 'D23')->update(['status' => Document::APPROVED]);
     uploadTo('D22', pdf())->assertJsonPath('data.uploadDeliverable.number', 1);
 });

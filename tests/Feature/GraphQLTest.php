@@ -86,7 +86,7 @@ test('the proposal is saved and only the Project Manager submits it', function (
     $adviser = User::factory()->faculty()->create();
 
     // Only a coordinator assigns the adviser; a student's save keeps whoever is assigned.
-    app(\App\Services\ProjectService::class)->assignAdviser($team, $adviser, User::factory()->coordinator()->create());
+    app(ProjectService::class)->assignAdviser($team, $adviser, User::factory()->coordinator()->create());
 
     $input = 'input: { title: "Crop Doctor", category: "web", scope: "s", limitations: "l", plan: "p" }';
     $this->actingAs($other);

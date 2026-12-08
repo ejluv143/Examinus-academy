@@ -11,7 +11,6 @@ use App\Services\ProjectService;
 use App\Support\FacultyMode;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 
 function defenseFor($team, $when = null, string $venue = 'Room 1')
 {
