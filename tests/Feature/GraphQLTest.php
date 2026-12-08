@@ -85,7 +85,10 @@ test('the proposal is saved and only the Project Manager submits it', function (
     $other = $team->activeMembers()->where('role', '!=', 'pm')->first()->user;
     $adviser = User::factory()->faculty()->create();
 
-    $input = 'input: { title: "Crop Doctor", category: "web", scope: "s", limitations: "l", plan: "p", adviserId: '.$adviser->id.' }';
+    // Only a coordinator assigns the adviser; a student's save keeps whoever is assigned.
+    app(\App\Services\ProjectService::class)->assignAdviser($team, $adviser, User::factory()->coordinator()->create());
+
+    $input = 'input: { title: "Crop Doctor", category: "web", scope: "s", limitations: "l", plan: "p" }';
     $this->actingAs($other);
     gql("mutation { saveProposal($input) { title isComplete adviser { name } canSubmit } }")
         ->assertJsonPath('data.saveProposal.title', 'Crop Doctor')->assertJsonPath('data.saveProposal.adviser.name', $adviser->name)
@@ -110,7 +113,7 @@ test('a deliverable is uploaded with the multipart protocol and listed with its 
 
     $list = gql('{ deliverables { code isUpload versions { number note downloadUrl } } }')->json('data.deliverables');
     $d4 = collect($list)->firstWhere('code', 'D4');
-    expect($list)->toHaveCount(19)->and($d4['versions'])->toHaveCount(1)->and($d4['versions'][0]['note'])->toBe('first');
+    expect($list)->toHaveCount(14)->and($d4['versions'])->toHaveCount(1)->and($d4['versions'][0]['note'])->toBe('first');
 });
 
 test('a wrong file type is refused through the api', function () {

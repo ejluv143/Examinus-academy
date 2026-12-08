@@ -22,6 +22,7 @@ use App\Support\InstrumentScores;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -67,11 +68,11 @@ class ProjectRegistryController extends Controller
      */
     private function panelTabs(Team $team, ?Project $project, $documents, $instruments, $diagrams, User $user): array
     {
-        // The manuscript the panel reads: for a proposal defense the revised (D6) or complete (D4) proposal; for a
+        // The manuscript the panel reads: for a proposal defense the complete (D4) proposal; for a
         // final defense the ACM-formatted (D15) or complete (D16) manuscript; otherwise the newest file there is.
         $defenses = Defense::query()->where('team_id', $team->id)->orderBy('scheduled_at')->get();
         $next = $defenses->first(fn ($d) => $d->scheduled_at && $d->scheduled_at->isFuture()) ?? $defenses->last();
-        $codes = ($next?->kind === 'proposal') ? ['D6', 'D4'] : (($next?->kind === 'final') ? ['D15', 'D16'] : []);
+        $codes = ($next?->kind === 'proposal') ? ['D4'] : (($next?->kind === 'final') ? ['D15', 'D16'] : []);
 
         $version = null;
         foreach ($codes as $code) {
@@ -182,12 +183,17 @@ class ProjectRegistryController extends Controller
         $project = $team->project ?? abort(404);
         $this->authorize('review', $project);
 
-        $data = $request->validate(['decision' => ['required', 'in:approve,revise'], 'note' => ['required_if:decision,revise', 'nullable', 'string', 'max:2000']]);
+        $data = $request->validate([
+            'decision' => ['required', 'in:approve,revise'],
+            'note' => ['nullable', 'string', 'max:2000'],
+            'sections' => ['nullable', 'array'],
+            'sections.*' => ['string', Rule::in(array_keys(Project::REVISION_SECTIONS))],
+        ]);
 
         try {
             $data['decision'] === 'approve'
-                ? $this->projects->approve($project, $request->user())
-                : $this->projects->requestRevision($project, $request->user(), $data['note']);
+                ? $this->projects->approve($project, $request->user(), $data['note'] ?? null)
+                : $this->projects->requestRevision($project, $request->user(), $data['note'] ?? '', $data['sections'] ?? []);
         } catch (RuleViolation $e) {
             return back()->withErrors(['decision' => $e->getMessage()]);
         }
@@ -200,24 +206,22 @@ class ProjectRegistryController extends Controller
         $this->authorize('view', $version);
         abort_unless($version->fileExists(), 404);
 
-        return Storage::disk('local')->download($version->path, $version->original_name);
+        return Storage::disk('local')->download($version->path, $version->downloadName());
     }
 
     /**
      * The six steps of the capstone (docs/DESIGN.md, section 6) with progress read from what the team has uploaded.
      * Steps made only of generated forms have no files to count, so they follow the proposal status.
      *
-     * @return list<array{step: int, codes: string, title: string, done: int, total: int, state: string}>
+     * @return list<array{step: int, codes: string, title: string, anchor: string, done: int, total: int, state: string}>
      */
     private function milestones(?Project $project, $documents): array
     {
         $steps = [
             [1, 'D1–D3', 'Team & title', []],
-            [2, 'D4–D8', 'Proposal defense', [Deliverable::D4, Deliverable::D6, Deliverable::D7, Deliverable::D8]],
-            [3, 'D11', 'Prototype 1', [Deliverable::D11]],
-            [4, 'D12', 'Prototype 2', [Deliverable::D12]],
-            [5, 'D13', 'Prototype 3', [Deliverable::D13]],
-            [6, 'D14–D18', 'Final defense', [Deliverable::D15, Deliverable::D16, Deliverable::D17, Deliverable::D18]],
+            [2, 'D20, D21, D4', 'Proposal defense', [Deliverable::D20, Deliverable::D21, Deliverable::D4]],
+            [3, 'D23, D22', 'Chapter 4', [Deliverable::D23, Deliverable::D22]],
+            [4, 'D15, D16', 'Final defense', [Deliverable::D15, Deliverable::D16]],
         ];
 
         return array_map(function ($s) use ($project, $documents) {
@@ -230,7 +234,7 @@ class ProjectRegistryController extends Controller
                 [$done, $total] = [$submitted ? 1 : 0, 1];
             }
 
-            return ['step' => $step, 'codes' => $codes, 'title' => $title, 'done' => $done, 'total' => $total,
+            return ['step' => $step, 'codes' => $codes, 'title' => $title, 'anchor' => $files ? 'deliverable-'.$files[0]->value : 'proposal', 'done' => $done, 'total' => $total,
                 'state' => $done === $total ? 'done' : ($done > 0 ? 'active' : 'waiting')];
         }, $steps);
     }

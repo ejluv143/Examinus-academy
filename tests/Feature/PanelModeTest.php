@@ -128,7 +128,7 @@ test('an empty panel mode says so', function () {
     $this->actingAs($nobody)->withSession(['faculty_mode' => 'panel'])->get('/dashboard')->assertSee('You are not on any panel yet');
 });
 
-test('a panel member does not see consultations and attendance, but the adviser and the coordinator still do', function () {
+test('the team page has no consultations log or activity list for anyone', function () {
     foreach ([$this->paneled, $this->advised] as $team) {
         $project = app(ProjectService::class)->forTeam($team);
         $student = $team->activeMembers()->first()->user;
@@ -136,17 +136,15 @@ test('a panel member does not see consultations and attendance, but the adviser 
         Event::record('project.saved', $project, $student, null, []);
     }
 
-    $activity = fn ($response) => strip_tags(Str::between($response->getContent(), 'Activity</h2>', '</section>'));
-
     // The teacher sits on the panel of one team and advises the other.
     $page = $this->actingAs($this->teacher)->get(route('projects.show', $this->paneled))->assertOk();
     $page->assertDontSee('Consultations and attendance')->assertDontSee('>Activity</h2>', false)->assertDontSee('saved the proposal draft');
 
-    $page = $this->get(route('projects.show', $this->advised))->assertOk()->assertSee('Consultations and attendance');
-    expect($activity($page))->toContain('started a consultation');
+    // The adviser's team page has no activity list or consultations log; those live in their own pages.
+    $this->get(route('projects.show', $this->advised))->assertOk()->assertDontSee('>Activity</h2>', false);
 
-    $page = $this->actingAs($this->coordinator)->get(route('projects.show', $this->paneled))->assertOk()->assertSee('Consultations and attendance');
-    expect($activity($page))->toContain('started a consultation');
+    // Nobody gets the consultations log or the activity list on the team page any more.
+    $this->actingAs($this->coordinator)->get(route('projects.show', $this->paneled))->assertOk()->assertDontSee('Consultations and attendance')->assertDontSee('>Activity</h2>', false);
 
     // The panel has no consultation export either.
     $this->actingAs($this->teacher)->get(route('consultations.export', [$this->paneled, 'csv']))->assertForbidden();
@@ -179,7 +177,7 @@ test('a panel member gets three buttons that open the work on the same page, in 
         ->assertDontSee('>Deliverables</h2>', false)->assertDontSee('>Proposal</h2>', false)->assertDontSee('>Adviser</h2>', false);
 
     // The adviser (of the other team) and the coordinator keep the milestones.
-    $this->get(route('projects.show', $this->advised))->assertOk()->assertSee('Capstone milestones')->assertSee('files started')->assertSee('>Activity</h2>', false)->assertDontSee('The submitted document');
+    $this->get(route('projects.show', $this->advised))->assertOk()->assertSee('Capstone milestones')->assertDontSee('>Activity</h2>', false)->assertDontSee('>Deliverables</h2>', false)->assertDontSee('Latest upload')->assertDontSee('The submitted document');
     $this->actingAs($this->coordinator)->get(route('projects.show', $this->paneled))->assertOk()->assertSee('Capstone milestones')->assertDontSee("The team's work for the defense", false);
 });
 

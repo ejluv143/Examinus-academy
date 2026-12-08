@@ -19,10 +19,43 @@ class SubmissionService
 {
     public function __construct(private readonly DocumentRenderer $renderer) {}
 
+    /** Why this deliverable is still closed to the team, or null when it is open. */
+    public function lockedReason(Project $project, Deliverable $deliverable): ?string
+    {
+        if (! config('academy.require_prerequisites')) {
+            return null;
+        }
+
+        $notUploaded = [];
+        $notApproved = [];
+        foreach ($deliverable->prerequisites() as $required) {
+            $document = $project->documents()->where('deliverable', $required->value)->first();
+            if (! $document || ! $document->versions()->exists()) {
+                $notUploaded[] = 'the '.strtolower($required->title()).'';
+            } elseif ($document->status !== Document::APPROVED) {
+                $notApproved[] = 'the '.strtolower($required->title()).'';
+            }
+        }
+
+        $reasons = [];
+        if ($notUploaded) {
+            $reasons[] = 'Upload '.implode(' and ', $notUploaded).'.';
+        }
+        if ($notApproved) {
+            $reasons[] = 'Your adviser still has to approve '.implode(' and ', $notApproved).'.';
+        }
+
+        return $reasons ? implode(' ', $reasons).' '.($deliverable === Deliverable::D22 ? 'Chapter 4' : 'Chapters 1 to 3').' open'.($deliverable === Deliverable::D22 ? 's' : '').' after that.' : null;
+    }
+
     public function upload(Project $project, Deliverable $deliverable, UploadedFile $file, User $actor, ?string $note = null): DocumentVersion
     {
         if (! $deliverable->isUpload()) {
             throw new RuleViolation($deliverable->value.' is not uploaded as a file.');
+        }
+
+        if ($reason = $this->lockedReason($project, $deliverable)) {
+            throw new RuleViolation($reason);
         }
 
         $extension = strtolower($file->getClientOriginalExtension());
@@ -52,6 +85,10 @@ class SubmissionService
      */
     public function write(Project $project, Deliverable $deliverable, string $markdown, User $actor, ?string $note = null): DocumentVersion
     {
+        if ($reason = $this->lockedReason($project, $deliverable)) {
+            throw new RuleViolation($reason);
+        }
+
         if (! $deliverable->canWrite()) {
             throw new RuleViolation($deliverable->value.' cannot be written in the app. Upload the file instead.');
         }

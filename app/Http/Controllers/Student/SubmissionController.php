@@ -38,7 +38,7 @@ class SubmissionController extends Controller
 
         abort_unless($version->fileExists(), 404);
 
-        return Storage::disk('local')->download($version->path, $version->original_name);
+        return Storage::disk('local')->download($version->path, $version->downloadName());
     }
 
     /** Everything the reviewers wrote on this file, as a printable report. */

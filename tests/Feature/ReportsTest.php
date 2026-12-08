@@ -120,7 +120,7 @@ test('teams by status and uploads by deliverable are counted', function () {
     $report = $this->actingAs($this->coordinator)->get('/reports')->viewData('report');
 
     expect(collect($report['statuses'])->pluck('count', 'value')->all())->toBe(['draft' => 1, 'proposed' => 1, 'revision_requested' => 0, 'approved_by_adviser' => 0])
-        ->and(collect($report['deliverables'])->firstWhere('code', 'D4')['count'])->toBe(1)->and(collect($report['deliverables'])->firstWhere('code', 'D6')['count'])->toBe(0);
+        ->and(collect($report['deliverables'])->firstWhere('code', 'D4')['count'])->toBe(1)->and(collect($report['deliverables'])->firstWhere('code', 'D21')['count'])->toBe(0);
 });
 
 test('workload counts teams advised, panels and consultations on track', function () {

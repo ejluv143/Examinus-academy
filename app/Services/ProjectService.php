@@ -36,21 +36,31 @@ class ProjectService
                 throw new RuleViolation('This proposal was submitted and is locked while it is reviewed.');
             }
 
-            $before = $project->only(['title', 'category', 'scope', 'limitations', 'plan']);
+            $before = $project->only(['title', 'category', 'client', 'tech_framework', 'tech_database', 'tech_controllers', 'tech_sensors', 'scope', 'limitations', 'plan']);
             $project->fill([
                 'title' => $data['title'] ?? null,
-                'category' => isset($data['category']) ? ProjectCategory::from($data['category']) : null,
+                'category' => array_key_exists('category', $data) ? (isset($data['category']) ? ProjectCategory::from($data['category']) : null) : $project->category,
+                'client' => filled($data['client'] ?? null) ? trim($data['client']) : null,
+                'tech_framework' => array_key_exists('framework', $data) ? $this->clean($data['framework']) : $project->tech_framework,
+                'tech_database' => array_key_exists('database', $data) ? $this->clean($data['database']) : $project->tech_database,
+                'tech_controllers' => array_key_exists('controllers', $data) ? $this->clean($data['controllers']) : $project->tech_controllers,
+                'tech_sensors' => array_key_exists('sensors', $data) ? $this->clean($data['sensors']) : $project->tech_sensors,
                 'scope' => $data['scope'] ?? null,
                 'limitations' => $data['limitations'] ?? null,
-                'plan' => $data['plan'] ?? null,
+                'plan' => array_key_exists('plan', $data) ? ($data['plan'] ?? null) : $project->plan,
             ])->save();
 
-            Event::record('project.saved', $project, $actor, $this->plain($before), $this->plain($project->only(['title', 'category', 'scope', 'limitations', 'plan'])));
+            Event::record('project.saved', $project, $actor, $this->plain($before), $this->plain($project->only(['title', 'category', 'client', 'tech_framework', 'tech_database', 'tech_controllers', 'tech_sensors', 'scope', 'limitations', 'plan'])));
 
             $this->setAdviser($project, $adviser, $actor);
 
             return $project;
         });
+    }
+
+    private function clean(?string $value): ?string
+    {
+        return filled($value) ? trim($value) : null;
     }
 
     public function submit(Project $project, User $actor): Project
@@ -73,15 +83,12 @@ class ProjectService
             }
 
             if (! $project->isComplete()) {
-                throw new RuleViolation('Fill in the title, category, scope, limitations and plan before submitting.');
-            }
-
-            if (! $project->adviser()) {
-                throw new RuleViolation('Choose an adviser before submitting.');
+                throw new RuleViolation('Fill in the title, scope and limitations before submitting.');
             }
 
             $project->update([
                 'review_note' => null,
+                'revision_sections' => null,
                 'status' => ProjectStatus::Proposed,
                 'submitted_at' => now(),
                 'code' => $project->code ?? $this->nextCode(),
@@ -94,25 +101,26 @@ class ProjectService
     }
 
     /** The adviser approves a submitted proposal. */
-    public function approve(Project $project, User $adviser): Project
+    public function approve(Project $project, User $adviser, ?string $note = null): Project
     {
-        return $this->decide($project, $adviser, ProjectStatus::ApprovedByAdviser, null, 'project.approved');
+        return $this->decide($project, $adviser, ProjectStatus::ApprovedByAdviser, filled($note) ? trim($note) : null, 'project.approved');
     }
 
     /** The adviser sends a submitted proposal back with a reason; the team may edit and resubmit. */
-    public function requestRevision(Project $project, User $adviser, string $note): Project
+    public function requestRevision(Project $project, User $adviser, string $note, array $sections = []): Project
     {
         $note = trim($note);
-        if (mb_strlen($note) < 5) {
-            throw new RuleViolation('Tell the team what to change (at least a few words).');
+        $sections = array_values(array_intersect(array_keys(Project::REVISION_SECTIONS), $sections));
+        if ($sections === [] && mb_strlen($note) < 5) {
+            throw new RuleViolation('Tell the team what to change (at least a few words), or pick the parts to revise.');
         }
 
-        return $this->decide($project, $adviser, ProjectStatus::RevisionRequested, $note, 'project.revision_requested');
+        return $this->decide($project, $adviser, ProjectStatus::RevisionRequested, $note, 'project.revision_requested', $sections);
     }
 
-    private function decide(Project $project, User $adviser, ProjectStatus $to, ?string $note, string $event): Project
+    private function decide(Project $project, User $adviser, ProjectStatus $to, ?string $note, string $event, array $sections = []): Project
     {
-        return DB::transaction(function () use ($project, $adviser, $to, $note, $event) {
+        return DB::transaction(function () use ($project, $adviser, $to, $note, $event, $sections) {
             $project = Project::query()->lockForUpdate()->findOrFail($project->id);
 
             if (! $project->isAdvisedBy($adviser)) {
@@ -123,8 +131,8 @@ class ProjectService
                 throw new RuleViolation('There is no submitted proposal waiting for a decision.');
             }
 
-            $project->update(['status' => $to, 'review_note' => $note]);
-            Event::record($event, $project, $adviser, ['status' => ProjectStatus::Proposed->value], ['status' => $to->value, 'note' => $note]);
+            $project->update(['status' => $to, 'review_note' => $note, 'revision_sections' => $sections ?: null]);
+            Event::record($event, $project, $adviser, ['status' => ProjectStatus::Proposed->value], ['status' => $to->value, 'note' => $note, 'sections' => $sections]);
 
             return $project;
         });
