@@ -251,6 +251,8 @@ The home page (`/`) goes straight to the sign-in page at http://localhost:8000/l
 
 - **Coordinator dashboard:** a banner with the coordinator's shortcuts, key numbers, To do counters (teams without an adviser, panels to fill, final defenses to schedule, scores and approval sheets), trend and progress charts, the pipeline donut, upcoming defenses and the latest announcement. Assign advisers, Panel assignments, Evaluation criteria, Announcements and Term reports share the same banner. The coordinator sidebar no longer lists Document Reviews or Diagrams (both are in the project page).
 
+- **Panel overview:** a banner with the next defense, key numbers, what needs the panelist, the latest uploads of their defense teams, and each defense with its three steps (scoring, all scores in, verdict).
+
 Which of these screens a role can open is set by a super admin on **Roles & Permissions** (`/super-admin/permissions`). The defaults match the table above: faculty get the read screens and see only the teams they advise or sit on the panel of; coordinators and admins get everything. 
 
 ### Super admin screens
