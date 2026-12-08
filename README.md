@@ -324,6 +324,7 @@ Account details and password are at `/profile`. The theme and active sessions ar
 - **Loading and motion:** a thin bar at the top for every page change, form submit and data request, a skeleton if a page is slow, and a spinner on the pressed button. Pages, lists and banners ease in, and the theme fades when switched. All motion stops for people who ask their system to reduce motion.
 - **Confirmations** (log out, remove a photo or an AI connection, revoke a token, leave a diagram with unsaved changes) all use one in-app card instead of the browser's own boxes. Every text box has a visible edge, so fields never melt into the card behind them in the dark theme.
 - **Log out** asks "Log out of Examinus Academy?" before signing you out.
+- **Other tabs:** logging out in one tab signs out the other open tabs too (BroadcastChannel); guest pages ignore it.
 - **Sidebar:** one shared component (`resources/views/components/sidebar-shell.blade.php`, styles in the `.sb-*` rules of `resources/css/app.css`) serves the student and staff menus: a navy panel with a soft glow (white in the light theme), an icon tile per item, a glowing rail and gradient pill on the current page, and a card at the bottom with your photo, name and role that opens Settings.
 
 Faculty can connect their own AI account under settings to draft revision comments from an uploaded PDF. The assistant only suggests comments. The reviewer reads, edits and posts each one. Keys are stored encrypted, and the PDF text is read with smalot/pdfparser, which `composer install` adds.
