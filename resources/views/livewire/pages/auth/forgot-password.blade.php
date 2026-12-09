@@ -24,9 +24,17 @@ new #[Layout('layouts.guest')] class extends Component
         // We will send the password reset link to this user. Once we have attempted
         // to send the link, we will examine the response then see the message we
         // need to show to the user. Finally, we'll send out a proper response.
-        $status = Password::sendResetLink(
-            $this->only('email')
-        );
+        // A broken mail sender must not show an error page: log it and tell the person what to do instead.
+        try {
+            $status = Password::sendResetLink(
+                $this->only('email')
+            );
+        } catch (\Throwable $e) {
+            report($e);
+            $this->addError('email', 'We could not send email right now. Ask your coordinator or a super admin to reset your password for you.');
+
+            return;
+        }
 
         if ($status != Password::RESET_LINK_SENT) {
             $this->addError('email', __($status));
