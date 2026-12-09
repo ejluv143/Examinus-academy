@@ -133,3 +133,15 @@ test('the term picker lists the system defense term and the banner names it', fu
     $sys = Term::create(['school_year' => '2033-2034', 'semester' => 2, 'track' => 'system', 'label' => 'AY 2033–2034 • Term 2', 'is_current' => false]);
     $this->actingAs($this->coordinator)->withSession(['viewing_term_id' => $sys->id])->get('/dashboard')->assertOk()->assertSee('AY 2033–2034 • Term 2 · System Defense');
 });
+
+test('a panelist types a score for every criterion right on the form, and the team gets one total', function () {
+    $defense = Defense::create(['team_id' => $this->team->id, 'kind' => 'system_database', 'scheduled_at' => now()->addDays(2), 'venue' => 'Lab']);
+    $panel = systemPanel($defense, $this->coordinator);
+
+    $html = $this->actingAs($panel[0])->get(route('evaluations.show', $defense))->assertOk()->getContent();
+    expect(substr_count($html, 'name="scores[rubric]['))->toBe(8)->and($html)->toContain('<form method="POST" action="'.route('evaluations.save', $defense));
+
+    $scores = ['c1' => 15, 'c2' => 10, 'c3' => 15, 'c4' => 15, 'c5' => 10, 'c6' => 10, 'c7' => 10, 'c8' => 15];
+    $this->actingAs($panel[0])->post(route('evaluations.save', $defense), ['scores' => ['rubric' => $scores]])->assertSessionHasNoErrors();
+    $this->actingAs($panel[0])->get(route('evaluations.show', $defense))->assertOk()->assertSee('value="15"', false);
+});
