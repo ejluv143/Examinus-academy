@@ -10,7 +10,7 @@ use App\Services\PeerEvaluationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
-/** A student rates each teammate, never themselves. The page only ever carries the ratings they gave. */
+/** A student rates each teammate, never themselves, and may leave a note about each. The page only ever carries what they gave. */
 class PeerEvaluationController extends Controller
 {
     public function __construct(private PeerEvaluationService $peers) {}
@@ -30,6 +30,8 @@ class PeerEvaluationController extends Controller
             'members' => $team->activeMembers()->with('user')->where('id', '!=', $me->id)->orderBy('id')->get(),
             'criteria' => $this->peers->criteria(),
             'given' => $this->peers->given($me),
+            'notes' => $this->peers->givenNotes($me),
+            'noteMax' => PeerEvaluationService::NOTE_MAX,
             'scale' => PeerEvaluationService::SCALE,
             'locked' => $this->peers->isLocked($team),
         ]);
@@ -38,10 +40,14 @@ class PeerEvaluationController extends Controller
     public function update(Request $request): RedirectResponse
     {
         $team = $this->team($request) ?? abort(404);
-        $data = $request->validate(['ratings' => ['required', 'array']]);
+        $data = $request->validate([
+            'ratings' => ['required', 'array'],
+            'notes' => ['nullable', 'array'],
+            'notes.*' => ['nullable', 'string', 'max:'.PeerEvaluationService::NOTE_MAX],
+        ]);
 
         try {
-            $this->peers->save($team->memberFor($request->user()), $data['ratings'], $request->user());
+            $this->peers->save($team->memberFor($request->user()), $data['ratings'], $request->user(), $data['notes'] ?? []);
         } catch (RuleViolation $e) {
             return back()->withInput()->withErrors(['ratings' => $e->getMessage()]);
         }
