@@ -200,11 +200,18 @@
                                     <td class="px-space-sm py-space-sm text-right font-data-tabular text-data-tabular text-on-surface">{{ $fmt($row['average']) }} <span class="text-outline">({{ $row['count'] }} of {{ $peer['members'] - 1 }})</span></td>
                                     <td class="py-space-sm pl-space-sm text-right font-data-tabular text-data-tabular font-semibold text-on-surface">{{ $fmt($row['points']) }}</td>
                                 </tr>
+                                @if ($row['notes'])
+                                    <tr><td colspan="3" class="pb-space-sm pr-space-md">
+                                        <ul class="space-y-1 border-l-2 border-outline-variant/60 pl-space-sm">
+                                            @foreach ($row['notes'] as $n)<li class="font-body-sm text-body-sm text-on-surface"><span class="font-semibold text-secondary">{{ $n['from'] }}:</span> <span class="whitespace-pre-line">{{ $n['note'] }}</span></li>@endforeach
+                                        </ul>
+                                    </td></tr>
+                                @endif
                             @endforeach
                         </tbody>
                     </table>
                 </div>
-                <p class="mt-space-xs font-body-sm text-body-sm text-outline">@if ($peer['criteria'])Each student rated their teammates from 1 to 5, never themselves, on {{ collect($peer['criteria'])->map(fn ($c) => $c['label'].' ('.$fmt($c['weight']).'%)')->join(', ', ' and ') }}; a rating counts for its criterion's weight. @else Each student rated their teammates from 1 to 5, never themselves. @endif Students never see these numbers.</p>
+                <p class="mt-space-xs font-body-sm text-body-sm text-outline">@if ($peer['criteria'])Each student rated their teammates from 1 to 5, never themselves, on {{ collect($peer['criteria'])->map(fn ($c) => $c['label'].' ('.$fmt($c['weight']).'%)')->join(', ', ' and ') }}; a rating counts for its criterion's weight. @else Each student rated their teammates from 1 to 5, never themselves. @endif Students never see these numbers or the notes.</p>
             </section>
         @endif
 

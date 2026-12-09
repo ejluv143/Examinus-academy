@@ -4,6 +4,7 @@ use App\Models\Defense;
 use App\Models\Event;
 use App\Models\Grade;
 use App\Models\PeerEvaluation;
+use App\Models\PeerNote;
 use App\Models\ProjectStaff;
 use App\Models\RubricCriterion;
 use App\Models\User;
@@ -212,4 +213,59 @@ test('ratings on the criteria are not lost while the coordinator has the weights
 
     $criteria->update(RubricCriterion::find($teamwork), 'Teamwork', 40, null, null, null, $coordinator);
     expect($service->results($this->team, 10)['answered'])->toBe(1)->and($service->given($this->a))->toEqual($answer);
+});
+
+// ---- optional notes -----------------------------------------------------------------------------------
+
+test('a student can leave an optional note about each teammate, change it and clear it', function () {
+    $this->actingAs($this->a->user)->get(route('student.peer-evaluation.index'))->assertOk()
+        ->assertSee('name="notes['.$this->b->id.']"', false)->assertSee('name="notes['.$this->c->id.']"', false)->assertDontSee('name="notes['.$this->a->id.']"', false);
+
+    // No notes at all is fine.
+    $this->actingAs($this->a->user)->put(route('student.peer-evaluation.update'), ['ratings' => ($this->ratings)($this->a, 4, 3)])->assertSessionHasNoErrors();
+    expect(PeerNote::count())->toBe(0);
+
+    $this->actingAs($this->a->user)->put(route('student.peer-evaluation.update'), ['ratings' => ($this->ratings)($this->a, 4, 3), 'notes' => [$this->b->id => '  Kept the team on schedule.  ', $this->c->id => '']])->assertSessionHasNoErrors();
+    expect(app(PeerEvaluationService::class)->givenNotes($this->a))->toBe([$this->b->id => 'Kept the team on schedule.']);
+    $this->actingAs($this->a->user)->get(route('student.peer-evaluation.index'))->assertSee('Kept the team on schedule.');
+
+    // A blank note removes the one given before.
+    $this->actingAs($this->a->user)->put(route('student.peer-evaluation.update'), ['ratings' => ($this->ratings)($this->a, 4, 3), 'notes' => [$this->b->id => ' ']])->assertSessionHasNoErrors();
+    expect(PeerNote::count())->toBe(0);
+});
+
+test('notes about yourself, about someone outside the team, too long, or without the ratings are refused', function () {
+    $outsider = teamWith($this->term, 1)->activeMembers()->first();
+    $ratings = ($this->ratings)($this->a, 4, 3);
+
+    foreach ([[$this->a->id => 'Me.'], [$outsider->id => 'Them.'], [$this->b->id => str_repeat('x', PeerEvaluationService::NOTE_MAX + 1)]] as $notes) {
+        $this->actingAs($this->a->user)->put(route('student.peer-evaluation.update'), ['ratings' => $ratings, 'notes' => $notes])->assertSessionHasErrors();
+    }
+    $this->actingAs($this->a->user)->put(route('student.peer-evaluation.update'), ['ratings' => [$this->b->id => 4], 'notes' => [$this->b->id => 'Good.']])->assertSessionHasErrors('ratings');
+
+    expect(PeerNote::count())->toBe(0)->and(PeerEvaluation::count())->toBe(0);
+});
+
+test('only the adviser and the coordinator read the notes, never the teammate they are about', function () {
+    $coordinator = User::factory()->coordinator()->create();
+    $adviser = User::factory()->faculty()->create();
+    ProjectStaff::create(['project_id' => app(ProjectService::class)->forTeam($this->team)->id, 'user_id' => $adviser->id, 'type' => 'adviser']);
+    $proposal = Defense::create(['team_id' => $this->team->id, 'kind' => 'proposal', 'scheduled_at' => now()->addDays(5), 'venue' => 'Hall A']);
+    app(PeerEvaluationService::class)->save($this->a, ($this->ratings)($this->a, 4, 3), $this->a->user, [$this->c->id => 'Missed two meetings.']);
+
+    expect(app(PeerEvaluationService::class)->results($this->team, 10)['rows'][2]['notes'])->toBe([['from' => $this->a->user->name, 'note' => 'Missed two meetings.']]);
+    $this->actingAs($adviser)->get(route('evaluations.show', $proposal))->assertOk()->assertSee('Missed two meetings.');
+    $this->actingAs($coordinator)->get(route('evaluations.show', $proposal))->assertOk()->assertSee('Missed two meetings.');
+
+    $this->actingAs($this->c->user)->get(route('student.peer-evaluation.index'))->assertOk()->assertDontSee('Missed two meetings.');
+    $this->actingAs($this->c->user)->get(route('evaluations.show', $proposal))->assertForbidden();
+});
+
+test('notes can no longer change once the proposal verdict is issued', function () {
+    app(PeerEvaluationService::class)->save($this->a, ($this->ratings)($this->a, 4, 3), $this->a->user, [$this->b->id => 'Helpful.']);
+    $proposal = Defense::create(['team_id' => $this->team->id, 'kind' => 'proposal', 'scheduled_at' => now()->subDay(), 'venue' => 'Hall A']);
+    Grade::create(['defense_id' => $proposal->id, 'team_member_id' => $this->a->id, 'kind' => 'proposal', 'components' => [], 'total' => 90, 'verdict' => 'Approved', 'issued_by' => User::factory()->faculty()->create()->id, 'issued_at' => now()]);
+
+    $this->actingAs($this->a->user)->put(route('student.peer-evaluation.update'), ['ratings' => ($this->ratings)($this->a, 4, 3), 'notes' => [$this->b->id => 'Changed.']])->assertSessionHasErrors('ratings');
+    expect(PeerNote::sole()->note)->toBe('Helpful.');
 });
