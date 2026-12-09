@@ -21,6 +21,9 @@ class Defense extends Model
     /** Prefix of the defense kinds made from a project rubric: system_database, system_api, system_architecture, system_application. */
     public const SYSTEM = 'system_';
 
+    /** The system defense that scores every switched-on rubric on one sheet. */
+    public const COMBINED = 'system_combined';
+
     protected $fillable = ['term_id', 'team_id', 'archived_team_id', 'kind', 'scheduled_at', 'venue', 'rubric'];
 
     protected function casts(): array
@@ -115,7 +118,8 @@ class Defense extends Model
     /** Every kind a defense can have, switched on or not, so older defenses keep their label. */
     public static function allKinds(): array
     {
-        $system = [];
+        // One sheet that holds every switched-on rubric (Database, API, System Architecture, UI and Application) in a single team score.
+        $system = [self::COMBINED => 'System defense · All rubrics (combined)'];
         foreach (config('project_rubrics') as $key => $rubric) {
             $system[self::SYSTEM.$key] = 'System defense · '.$rubric['name'];
         }
@@ -127,6 +131,9 @@ class Defense extends Model
     public static function schedulableKinds(?Term $term = null): array
     {
         $on = array_map(fn ($key) => self::SYSTEM.$key, ProjectRubric::enabledKeys());
+        if ($on !== []) {
+            $on[] = self::COMBINED;
+        }
 
         // A system defense term holds system defenses only. A capstone term takes the proposal and final, and also
         // the switched-on system defenses, so a team already registered there can be scheduled for one.

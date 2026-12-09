@@ -63,15 +63,15 @@ class PanelController extends Controller
 
     public function update(Request $request, Defense $defense): RedirectResponse
     {
-        $data = $request->validate(['scheduled_at' => ['required', 'date_format:Y-m-d\TH:i', 'after:now'], 'venue' => ['required', 'string', 'max:120']]);
+        $data = $request->validate(['scheduled_at' => ['required', 'date_format:Y-m-d\TH:i', 'after:now'], 'venue' => ['required', 'string', 'max:120'], 'kind' => ['nullable', 'string']]);
 
         try {
-            $this->panels->reschedule($defense, Carbon::parse($data['scheduled_at']), $data['venue'], $request->user());
+            $this->panels->reschedule($defense, Carbon::parse($data['scheduled_at']), $data['venue'], $request->user(), $data['kind'] ?? null);
         } catch (RuleViolation $e) {
             return back()->withInput()->withErrors(['panel' => $e->getMessage()]);
         }
 
-        return back()->with('status', 'Date and venue updated.');
+        return back()->with('status', 'Defense updated.');
     }
 
     public function archive(Request $request, Defense $defense): RedirectResponse

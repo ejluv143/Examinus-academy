@@ -10,7 +10,7 @@ class EventLabels
 {
     private const LABELS = [
         'team.created' => 'created the team', 'team.joined' => 'joined the team', 'team.left' => 'left the team',
-        'team.disbanded' => 'disbanded the team', 'team.role_changed' => 'changed role',
+        'team.disbanded' => 'disbanded the team', 'team.moved' => 'moved the team to another term', 'team.role_changed' => 'changed role',
         'project.saved' => 'saved the proposal draft', 'project.adviser_chosen' => 'changed the adviser',
         'project.submitted' => 'submitted the proposal', 'instrument.created' => 'started a test or research form', 'instrument.uploaded' => 'uploaded a test or research form', 'instrument.shared' => 'shared a test or research form', 'instrument.approved' => 'approved a test or research form', 'instrument.returned' => 'returned a test or research form for revision', 'document.uploaded' => 'uploaded a file', 'project.approved' => 'approved the proposal', 'project.revision_requested' => 'asked for revisions',
         'consultation.logged' => 'logged a consultation', 'consultation.started' => 'started a consultation', 'consultation.ended' => 'ended a consultation', 'consultation.cancelled' => 'cancelled a consultation', 'journal.acknowledged' => 'acknowledged a journal entry',

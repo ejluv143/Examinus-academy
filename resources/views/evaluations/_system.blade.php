@@ -5,18 +5,18 @@
     $canEdit = $myParts->isNotEmpty() && ! $issued;
     // A reviewer who picked a panelist reads that panelist's own filled-in sheet; nothing to type.
     $viewing = ! $canEdit && ! empty($panelist);
-    $part = $profile['parts'][0];
-    $rubricKey = substr($defense->kind, strlen(\App\Models\Defense::SYSTEM));
-    $deliverables = config('project_rubrics.'.$rubricKey.'.deliverables', []);
+    $parts = $profile['parts'];
+    $combined = $defense->kind === \App\Models\Defense::COMBINED;
     $rows = collect($summary['students'])->keyBy(fn ($r) => $r['member']->id);
     $firstRow = collect($summary['students'])->first();
-    $teamScore = $firstRow['values'][$part['key']] ?? null;
+    // Every part counts for an equal share of the team's 100 points (scale); a rubric's own score is out of 100.
+    $rawOf = fn ($part) => isset($firstRow['values'][$part['key']]) ? $firstRow['values'][$part['key']] / ($part['scale'] ?? 1) : null;
+    $teamScore = $firstRow['total'] ?? (collect($parts)->every(fn ($p) => isset($firstRow['values'][$p['key']])) ? round(collect($parts)->sum(fn ($p) => $firstRow['values'][$p['key']]), 2) : null);
     $partial = ! $summary['issued'] && ! $summary['ready'];
     $b = 'border border-slate-800';
     $th = $b.' bg-white px-2 py-1.5 text-center text-[13px] font-bold';
     $td = $b.' px-2 py-1 text-[13px]';
     $input = 'w-full min-w-[3.5rem] bg-transparent px-1 py-1 text-center text-[13px] text-slate-900 outline-none focus:bg-amber-50 focus:ring-2 focus:ring-inset focus:ring-sky-500';
-    $max = rtrim(rtrim(number_format($part['max'], 2), '0'), '.');
 @endphp
 <div class="mt-space-md rounded-lg bg-white p-4 text-slate-900 shadow-sm ring-1 ring-black/10 md:p-8">
     <div class="flex items-center justify-between gap-4">
@@ -30,7 +30,7 @@
     </div>
 
     <h1 class="mt-4 text-center text-[15px] font-bold">EVALUATION FOR SYSTEM DEFENSE</h1>
-    <p class="text-center text-[13px] font-semibold">{{ $part['label'] }}</p>
+    <p class="text-center text-[13px] font-semibold">{{ $combined ? 'All rubrics (combined)' : $parts[0]['label'] }}</p>
 
     <div class="mt-1 overflow-x-auto">
         <table class="w-full min-w-[36rem] border-collapse">
@@ -56,8 +56,14 @@
         </table>
     </div>
 
-    <h2 class="mt-7 text-[13px] font-bold uppercase">{{ $part['label'] }} - group grade ({{ $max }}%)</h2>
     @if ($canEdit)<form method="POST" action="{{ route('evaluations.save', $defense) }}">@csrf @endif
+    @foreach ($parts as $part)
+        @php
+            $max = 100;
+            $raw = $rawOf($part);
+            $deliverables = config('project_rubrics.'.($combined ? $part['key'] : substr($defense->kind, strlen(\App\Models\Defense::SYSTEM))).'.deliverables', []);
+        @endphp
+        <h2 class="mt-7 text-[13px] font-bold uppercase">{{ $part['label'] }} - group grade ({{ $max }}%)</h2>
         <div class="mt-1 overflow-x-auto" x-data="{ total: 0, calc() { let t = 0; this.$root.querySelectorAll('[data-pts]').forEach(i => { t += parseFloat(i.value) || 0; }); this.total = Math.round(t * 100) / 100; } }" x-init="calc()">
             <table class="w-full min-w-[36rem] border-collapse">
                 <thead>
@@ -86,26 +92,26 @@
                     @endforeach
                     <tr>
                         <td class="{{ $td }} text-right font-bold text-red-600" colspan="2">TOTAL SCORE</td>
-                        <td class="{{ $td }} text-center font-semibold">@if ($canEdit)<span x-text="total"></span>@else{{ $fmt($teamScore) }}@endif</td>
+                        <td class="{{ $td }} text-center font-semibold">@if ($canEdit)<span x-text="total"></span>@else{{ $fmt($raw) }}@endif</td>
                     </tr>
                 </tbody>
             </table>
         </div>
         <p class="mt-1 text-[13px] italic">| Total Score | /{{ $max }} |</p>
         <p class="text-[13px] italic">Formula for {{ $max }}% Contribution: (Total Score / {{ $max }}) x {{ $max }}</p>
-        @if ($canEdit)<button class="mt-6 rounded-md bg-sky-700 px-6 py-2 text-sm font-semibold text-white transition-colors hover:bg-sky-800">Save my scores</button></form>@endif
-
-    @if ($deliverables)
-        <h2 class="mt-7 text-[13px] font-bold uppercase">Expected deliverables</h2>
-        <ul class="mt-1 list-disc pl-6 text-[13px]">@foreach ($deliverables as $d)<li>{{ $d }}</li>@endforeach</ul>
-    @endif
+        @if ($deliverables)
+            <h2 class="mt-5 text-[13px] font-bold uppercase">Expected deliverables</h2>
+            <ul class="mt-1 list-disc pl-6 text-[13px]">@foreach ($deliverables as $dl)<li>{{ $dl }}</li>@endforeach</ul>
+        @endif
+    @endforeach
+    @if ($canEdit)<button class="mt-6 rounded-md bg-sky-700 px-6 py-2 text-sm font-semibold text-white transition-colors hover:bg-sky-800">Save my scores</button></form>@endif
 
     <h2 class="mt-8 text-[13px] font-bold uppercase">Total</h2>
     <div class="mt-1 overflow-x-auto">
         <table class="w-full min-w-[30rem] border-collapse">
             <thead><tr><th class="{{ $th }}">Criteria</th><th class="{{ $th }} w-24">Points</th><th class="{{ $th }} w-40">Team score</th></tr></thead>
             <tbody>
-                <tr><td class="{{ $td }}">{{ $part['label'] }} ({{ $max }}%)</td><td class="{{ $td }} text-center">{{ $max }}</td><td class="{{ $td }} text-center">{{ $fmt($teamScore) }}</td></tr>
+                @foreach ($parts as $p)<tr><td class="{{ $td }}">{{ $p['label'] }} (100%)</td><td class="{{ $td }} text-center">100</td><td class="{{ $td }} text-center">{{ $fmt($rawOf($p)) }}</td></tr>@endforeach
                 <tr>
                     <td class="{{ $td }} text-right font-bold text-red-600" colspan="2">TOTAL SCORE (FOR THE SYSTEM)</td>
                     <td class="{{ $td }} text-center font-semibold">{{ $fmt($teamScore) }}</td>
@@ -124,7 +130,7 @@
         <table class="w-full min-w-[30rem] border-collapse">
             <thead><tr><th class="{{ $th }}">Criteria</th><th class="{{ $th }} w-24">Points</th><th class="{{ $th }}"></th><th class="{{ $th }} w-40 font-normal">GRAND TOTAL</th></tr></thead>
             <tbody>
-                <tr><td class="{{ $td }}">{{ $part['label'] }}</td><td class="{{ $td }} text-center">{{ $max }}</td><td class="{{ $td }}"></td><td class="{{ $td }} text-center">{{ $fmt($teamScore) }}</td></tr>
+                @if ($combined)<tr><td class="{{ $td }}">Average of the {{ count($parts) }} rubrics</td><td class="{{ $td }} text-center">100</td><td class="{{ $td }}"></td><td class="{{ $td }} text-center">{{ $fmt($teamScore) }}</td></tr>@else<tr><td class="{{ $td }}">{{ $parts[0]['label'] }}</td><td class="{{ $td }} text-center">100</td><td class="{{ $td }}"></td><td class="{{ $td }} text-center">{{ $fmt($teamScore) }}</td></tr>@endif
                 <tr><td class="{{ $td }} text-right font-bold text-red-600" colspan="3">GRAND TOTAL SCORE</td><td class="{{ $td }} text-center font-semibold">{{ $fmt($teamScore) }}</td></tr>
             </tbody>
         </table>
