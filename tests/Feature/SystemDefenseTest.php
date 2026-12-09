@@ -192,3 +192,13 @@ test('one combined system defense holds every rubric on one sheet and gives the 
     $row = $grading->summary($defense->fresh())['students'][0];
     expect((float) $row['total'])->toBe(75.0);
 });
+
+test('the score box on the system sheet stops at the criterion weight, and the server refuses more', function () {
+    $defense = Defense::create(['team_id' => $this->team->id, 'kind' => 'system_database', 'scheduled_at' => now()->addDays(2), 'venue' => 'Lab']);
+    $panel = systemPanel($defense, $this->coordinator);
+
+    $html = $this->actingAs($panel[0])->get(route('evaluations.show', $defense))->assertOk()->getContent();
+    expect($html)->toContain('> 15) { $el.value = 15; }')->and($html)->toContain('max="15"');
+
+    $this->actingAs($panel[0])->post(route('evaluations.save', $defense), ['scores' => ['rubric' => ['c1' => 16]]])->assertSessionHasErrors();
+});

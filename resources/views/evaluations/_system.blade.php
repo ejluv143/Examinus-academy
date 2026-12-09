@@ -77,7 +77,7 @@
                             <td class="{{ $td }} text-center">{{ rtrim(rtrim(number_format($item['max'], 2), '0'), '.') }}</td>
                             <td class="{{ $b }} p-0">
                                 @if ($canEdit)
-                                        <input type="number" data-pts @input="calc()" name="scores[{{ $part['key'] }}][{{ $item['key'] }}]" min="0" max="{{ $item['max'] }}" step="0.25" aria-label="Rating for {{ $item['label'] }}, out of {{ $item['max'] }}" value="{{ old('scores.'.$part['key'].'.'.$item['key'], $shown ?? '') }}" class="{{ $input }}">
+                                        <input type="number" data-pts @input="if ($el.value !== '' && parseFloat($el.value) > {{ $item['max'] }}) { $el.value = {{ $item['max'] }}; } else if ($el.value !== '' && parseFloat($el.value) < 0) { $el.value = 0; } calc()" name="scores[{{ $part['key'] }}][{{ $item['key'] }}]" min="0" max="{{ $item['max'] }}" step="0.25" aria-label="Rating for {{ $item['label'] }}, out of {{ $item['max'] }}" value="{{ old('scores.'.$part['key'].'.'.$item['key'], $shown ?? '') }}" class="{{ $input }}">
                                 @else
                                     <span class="block min-h-8 px-1 py-1.5 text-center text-[13px]">{{ $viewing && $shown !== null ? $fmt($shown) : '' }}</span>
                                 @endif
