@@ -195,7 +195,7 @@
                         </tr></thead>
                         <tbody class="divide-y divide-outline-variant/40">
                             @foreach ($peer['rows'] as $row)
-                                <tr>
+                                <tr @class(['border-b-0!' => $row['notes']])>
                                     <td class="py-space-sm pr-space-md"><div class="font-label-md text-label-md font-semibold text-on-surface">{{ $row['member']->user->name }}</div><div class="font-body-sm text-body-sm text-secondary">{{ $row['member']->role->label() }}</div></td>
                                     <td class="px-space-sm py-space-sm text-right font-data-tabular text-data-tabular text-on-surface">{{ $fmt($row['average']) }} <span class="text-outline">({{ $row['count'] }} of {{ $peer['members'] - 1 }})</span></td>
                                     <td class="py-space-sm pl-space-sm text-right font-data-tabular text-data-tabular font-semibold text-on-surface">{{ $fmt($row['points']) }}</td>
