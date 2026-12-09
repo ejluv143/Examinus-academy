@@ -89,6 +89,12 @@ class Defense extends Model
         return $this->hasMany(Grade::class);
     }
 
+    /** The defense date has passed (the slot, MINUTES long, is over). Past defenses are listed apart from the active ones; nothing is deleted. */
+    public function hasPassed(): bool
+    {
+        return $this->scheduled_at->copy()->addMinutes(self::MINUTES)->isPast();
+    }
+
     /** The verdict was issued, so no score can change any more. */
     public function isIssued(): bool
     {

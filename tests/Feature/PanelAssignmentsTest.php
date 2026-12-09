@@ -185,29 +185,17 @@ test('removing a panelist frees the seat', function () {
     expect(Event::where('type', 'panel.removed')->count())->toBe(1);
 });
 
-test('a panelist cannot be booked on two defenses at overlapping times', function () {
+test('a panelist can be seated on defenses at overlapping times, and a defense can move onto their other booking', function () {
     $busy = faculty('Busy');
-    $other = teamWith($this->term, 3);
-    $clash = defenseOf($other, 'proposal', $this->defense->scheduled_at->copy()->addMinutes(60));
-    $later = defenseOf(teamWith($this->term, 3), 'proposal', $this->defense->scheduled_at->copy()->addMinutes(120));
+    $clash = defenseOf(teamWith($this->term, 3), 'proposal', $this->defense->scheduled_at->copy()->addMinutes(60));
 
     $this->service->assign($this->defense, $busy, 'member', $this->coordinator);
-
-    expect(fn () => $this->service->assign($clash, $busy, 'member', $this->coordinator))->toThrow(RuleViolation::class, 'another panel at that time');
-    $this->service->assign($later, $busy, 'member', $this->coordinator);
+    $this->service->assign($clash, $busy, 'member', $this->coordinator);
     expect(PanelMember::where('user_id', $busy->id)->count())->toBe(2);
-});
 
-test('moving a defense onto a panelists other booking is refused', function () {
-    $busy = faculty('Busy');
-    $other = defenseOf(teamWith($this->term, 3), 'proposal', now()->addDays(20)->setTime(14, 0));
-    $this->service->assign($other, $busy, 'member', $this->coordinator);
-    $this->service->assign($this->defense, $busy, 'member', $this->coordinator);
-
-    $this->actingAs($this->coordinator)->put(route('panels.update', $this->defense), ['scheduled_at' => now()->addDays(20)->setTime(14, 30)->format('Y-m-d\TH:i'), 'venue' => 'Hall A'])
-        ->assertSessionHasErrors('panel');
-
-    expect($this->defense->fresh()->scheduled_at->isSameDay(now()->addDays(10)))->toBeTrue();
+    $this->actingAs($this->coordinator)->put(route('panels.update', $this->defense), ['scheduled_at' => $clash->scheduled_at->format('Y-m-d\TH:i'), 'venue' => 'Hall A'])
+        ->assertSessionDoesntHaveErrors('panel');
+    expect($this->defense->fresh()->scheduled_at->equalTo($clash->scheduled_at))->toBeTrue();
 });
 
 test('nobody is capped on how many panels they sit on in a term', function () {

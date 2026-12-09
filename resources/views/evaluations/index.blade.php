@@ -28,13 +28,21 @@
         @elseif ($rows->isEmpty())
             <p class="mt-space-xl font-body-md text-body-md text-secondary">{{ auth()->user()->hasRole(\App\Enums\UserRole::Faculty) ? 'You have no defense to evaluate yet. Defenses you sit on, or that your teams have, appear here.' : 'No defenses are scheduled yet. Schedule one in Panel assignments.' }}</p>
         @else
+            @php $pastCount = $rows->filter(fn ($r) => $r['defense']->hasPassed())->count(); @endphp
+            <div x-data="{ showPast: false }">
+            @if ($pastCount)
+                <div class="mt-space-lg flex items-center justify-between gap-space-sm rounded-xl bg-surface-container px-space-md py-space-xs">
+                    <span class="font-body-md text-body-md text-secondary"><span class="material-symbols-outlined align-middle text-[18px]">inventory_2</span> {{ $pastCount }} past {{ str('defense')->plural($pastCount) }} are kept apart below the active ones.</span>
+                    <button type="button" @click="showPast = ! showPast" class="rounded-full px-space-sm py-1 font-label-md text-label-md font-semibold text-primary hover:bg-surface-container-high" x-text="showPast ? 'Hide past defenses' : 'Show past defenses'"></button>
+                </div>
+            @endif
             <ul class="mt-space-lg grid grid-cols-1 gap-space-md md:grid-cols-2">
                 @foreach ($rows as $r)
                     @php
                         $d = $r['defense']; $s = $r['summary'];
                         $state = $s['issued'] ? ['Verdict issued', 'bg-emerald-500', 'bg-emerald-100 text-emerald-800'] : ($s['ready'] ? ['Ready to issue', 'bg-blue-500', 'bg-blue-100 text-blue-800'] : ['In progress', 'bg-amber-500', 'bg-amber-100 text-amber-900']);
                     @endphp
-                    <li>
+                    <li @if ($d->hasPassed()) x-show="showPast" x-cloak @endif>
                         <a href="{{ route('evaluations.show', $d) }}" class="group relative block h-full overflow-hidden rounded-2xl bg-surface-container-lowest p-space-md pt-space-lg ring-1 ring-outline-variant/40 transition hover:-translate-y-0.5 hover:shadow-md hover:ring-primary/50">
                             <span class="absolute inset-x-0 top-0 h-1.5 {{ $state[1] }}"></span>
                             <div class="flex items-start justify-between gap-space-sm">
@@ -56,6 +64,7 @@
                     </li>
                 @endforeach
             </ul>
+            </div>
         @endunless
     </div>
 </x-app-layout>

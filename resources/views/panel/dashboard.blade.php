@@ -103,12 +103,20 @@
                 @if ($rows->isEmpty())
                     <p class="mt-space-sm rounded-2xl bg-surface-container-lowest p-space-md font-body-md text-body-md text-secondary ring-1 ring-outline-variant/40">No defenses yet.</p>
                 @else
+                    @php $pastCount = $rows->where('past', true)->count(); @endphp
+                    <div x-data="{ showPast: false }">
+                    @if ($pastCount)
+                        <div class="mt-space-sm flex items-center justify-between gap-space-sm rounded-xl bg-surface-container px-space-md py-space-xs">
+                            <span class="font-body-sm text-body-sm text-secondary"><span class="material-symbols-outlined align-middle text-[18px]">inventory_2</span> {{ $pastCount }} past {{ str('defense')->plural($pastCount) }} archived</span>
+                            <button type="button" @click="showPast = ! showPast" class="rounded-full px-space-sm py-1 font-label-md text-label-md font-semibold text-primary hover:bg-surface-container-high" x-text="showPast ? 'Hide' : 'Show'"></button>
+                        </div>
+                    @endif
                     <ul class="mt-space-sm space-y-space-sm">
                         @foreach ($rows as $r)
                             @php
                                 $steps = [['Scoring', $r['started'] || $r['issued']], ['All scores in', $r['ready'] || $r['issued']], ['Verdict', $r['issued']]];
                             @endphp
-                            <li class="rounded-2xl bg-surface-container-lowest p-space-md ring-1 ring-outline-variant/40">
+                            <li @if ($r['past']) x-show="showPast" x-cloak @endif class="rounded-2xl bg-surface-container-lowest p-space-md ring-1 ring-outline-variant/40">
                                 <div class="flex items-start justify-between gap-space-sm">
                                     <div class="min-w-0">
                                         <div class="truncate font-title-md text-[15px] font-semibold text-on-surface">Team {{ $r['team']->alias }}</div>
@@ -127,6 +135,7 @@
                             </li>
                         @endforeach
                     </ul>
+                    </div>
                 @endif
             </section>
         </div>

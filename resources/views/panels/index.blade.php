@@ -25,7 +25,7 @@
             <div class="md:col-span-4"><label for="venue" class="font-label-md text-[13px] font-medium text-on-surface">Venue</label>
                 <input id="venue" name="venue" required maxlength="120" value="{{ old('venue') }}" placeholder="Conference Hall A" class="mt-1 w-full rounded-lg border-0 bg-surface-container-lowest px-space-sm py-space-sm font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"></div>
             <div class="md:col-span-12" x-data="{ members: @js(array_pad(array_map('strval', old('members', [])), 2, '')) }">
-                <div class="font-label-md text-[13px] font-medium text-on-surface">Panel <span class="font-normal text-outline">· a chair and at least two members, up to {{ \App\Services\PanelService::MAX_PANEL }} people. Clashes are checked when you save.</span></div>
+                <div class="font-label-md text-[13px] font-medium text-on-surface">Panel <span class="font-normal text-outline">· a chair and at least two members, up to {{ \App\Services\PanelService::MAX_PANEL }} people.</span></div>
                 <div class="mt-1 grid grid-cols-1 gap-space-sm md:grid-cols-3">
                     <select name="chair" aria-label="Chair" x-init="academyPick($el)" class="mt-1 w-full rounded-lg border-0 bg-surface-container-lowest px-space-sm py-space-sm font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"><option value="">Chair</option>@foreach ($roster as $r)<option value="{{ $r['user']->id }}" @selected((string) old('chair') === (string) $r['user']->id)>{{ $r['user']->name }} — {{ $r['load'] }} {{ \Illuminate\Support\Str::plural('panel', $r['load']) }}</option>@endforeach</select>
                     <template x-for="(id, i) in members" :key="i">
@@ -45,12 +45,20 @@
         @elseif ($defenses->isEmpty())
             <p class="mt-space-xl font-body-md text-body-md text-secondary">No defenses scheduled yet. Use “Schedule a defense” to add the first one.</p>
         @else
+            @php $pastCount = $defenses->filter->hasPassed()->count(); @endphp
+            <div x-data="{ showPast: false }">
+            @if ($pastCount)
+                <div class="mt-space-lg flex items-center justify-between gap-space-sm rounded-xl bg-surface-container px-space-md py-space-xs">
+                    <span class="font-body-md text-body-md text-secondary"><span class="material-symbols-outlined align-middle text-[18px]">inventory_2</span> {{ $pastCount }} past {{ str('defense')->plural($pastCount) }} are kept apart below the active ones.</span>
+                    <button type="button" @click="showPast = ! showPast" class="rounded-full px-space-sm py-1 font-label-md text-label-md font-semibold text-primary hover:bg-surface-container-high" x-text="showPast ? 'Hide past defenses' : 'Show past defenses'"></button>
+                </div>
+            @endif
             <ul class="mt-space-lg space-y-space-sm">
                 @foreach ($defenses as $d)
                     @php
                         $chair = $d->panel->firstWhere('role', 'chair'); $members = $d->panel->where('role', 'member'); $complete = $d->isPanelComplete();
                     @endphp
-                    <li x-data="{ editing: false, archiving: false }" class="rounded-2xl bg-surface-container-lowest px-space-md ring-1 ring-outline-variant/40 transition hover:shadow-md">
+                    <li x-data="{ editing: false, archiving: false }" @if ($d->hasPassed()) x-show="showPast" x-cloak @endif class="rounded-2xl bg-surface-container-lowest px-space-md ring-1 ring-outline-variant/40 transition hover:shadow-md">
                         <div class="grid grid-cols-1 items-center gap-x-space-lg gap-y-space-xs py-space-md md:grid-cols-12">
                             <div class="md:col-span-3">
                                 @if ($d->team)<div class="font-label-md text-label-md font-semibold text-on-surface">Team {{ $d->team->alias }}</div>
@@ -140,6 +148,7 @@
                     </li>
                 @endforeach
             </ul>
+            </div>
         @endunless
     </div>
 </x-app-layout>
