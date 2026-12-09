@@ -68,7 +68,7 @@
             @unless ($locked)
                 <div class="mt-space-lg flex flex-wrap items-center gap-space-md">
                     <button class="rounded-full bg-primary px-space-lg py-2 font-label-md text-label-md font-semibold text-on-primary hover:opacity-90">{{ $given ? 'Save changes' : 'Submit ratings' }}</button>
-                    <span class="font-body-sm text-body-sm text-outline">You can change your ratings until the verdict is issued.</span>
+                    <span class="font-body-sm text-body-sm text-outline">You can change your ratings and notes until the verdict is issued.</span>
                 </div>
             @endunless
         </form>
