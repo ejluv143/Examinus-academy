@@ -19,7 +19,7 @@ class SubmissionController extends Controller
 {
     public function index(Request $request, ProjectService $projects)
     {
-        $term = Term::current();
+        $term = Term::viewing();
         $team = $term ? $request->user()->currentTeam($term) : null;
 
         if (! $team) {
@@ -36,9 +36,26 @@ class SubmissionController extends Controller
     {
         $this->authorize('view', $version);
 
-        abort_unless(Storage::disk('local')->exists($version->path), 404);
+        abort_unless($version->fileExists(), 404);
 
-        return Storage::disk('local')->download($version->path, $version->original_name);
+        return Storage::disk('local')->download($version->path, $version->downloadName());
+    }
+
+    /** Everything the reviewers wrote on this file, as a printable report. */
+    public function printComments(Request $request, DocumentVersion $version)
+    {
+        $this->authorize('view', $version);
+
+        $version->load(['document.project.team']);
+
+        return view('reviews.print', [
+            'version' => $version,
+            'document' => $version->document,
+            'team' => $version->document->project->team,
+            'comments' => $version->printableComments(),
+            'own' => false,
+            'viewer' => $request->user(),
+        ]);
     }
 
     /** The uploader removes one version; the other versions stay. */

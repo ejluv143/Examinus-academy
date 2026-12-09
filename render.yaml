@@ -5,13 +5,9 @@ services:
     name: examinus-academy
     runtime: docker
     dockerfilePath: ./Dockerfile.render
-    # "starter" is needed for the persistent disk below. On "free" the app works but uploaded files are lost on every deploy.
-    plan: starter
+    # Uploads are kept in S3-compatible storage (UPLOADS_* below), so no persistent disk is needed and "free" works.
+    plan: free
     healthCheckPath: /up
-    disk:
-      name: uploads
-      mountPath: /var/www/html/storage/app
-      sizeGB: 5
     envVars:
       - key: APP_NAME
         value: Examinus Academy
@@ -39,6 +35,16 @@ services:
         sync: false
       - key: DB_USERNAME
         sync: false
+      - key: UPLOADS_BUCKET     # S3-compatible bucket for uploaded files (Supabase Storage, R2, ...)
+        sync: false
+      - key: UPLOADS_ENDPOINT   # e.g. https://<project>.storage.supabase.co/storage/v1/s3
+        sync: false
+      - key: UPLOADS_KEY
+        sync: false
+      - key: UPLOADS_SECRET
+        sync: false
+      - key: UPLOADS_REGION
+        value: auto
       - key: DB_PASSWORD
         sync: false
       - key: MYSQL_ATTR_SSL_CA  # hosted MySQL usually requires TLS. With Aiven, delete this line and set DB_SSL_CA_PEM instead.

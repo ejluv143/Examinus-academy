@@ -10,7 +10,7 @@ use App\Services\PeerEvaluationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
-/** A student rates every member of their team, themselves included. The page only ever carries the ratings they gave. */
+/** A student rates each teammate, never themselves. The page only ever carries the ratings they gave. */
 class PeerEvaluationController extends Controller
 {
     public function __construct(private PeerEvaluationService $peers) {}
@@ -26,9 +26,8 @@ class PeerEvaluationController extends Controller
 
         return view('student.peer-evaluation', [
             'team' => $team,
-            'me' => $me,
-            // The student first, then the teammates.
-            'members' => $team->activeMembers()->with('user')->orderBy('id')->get()->sortBy(fn ($m) => $m->id !== $me->id)->values(),
+            // The teammates only: a student is rated by the others, not by themselves.
+            'members' => $team->activeMembers()->with('user')->where('id', '!=', $me->id)->orderBy('id')->get(),
             'criteria' => $this->peers->criteria(),
             'given' => $this->peers->given($me),
             'scale' => PeerEvaluationService::SCALE,
@@ -52,7 +51,7 @@ class PeerEvaluationController extends Controller
 
     private function team(Request $request): ?Team
     {
-        $term = Term::current();
+        $term = Term::viewing();
 
         return $term ? $request->user()->currentTeam($term) : null;
     }

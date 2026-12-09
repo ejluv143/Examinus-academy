@@ -1,6 +1,18 @@
 import './password-strength.js';
 import { start as loadingStart, done as loadingDone } from './loading.js';
 
+// Logging out in one tab signs out every other open tab: the tab that logs out tells the rest over a BroadcastChannel.
+// Only pages with the signed-in layout (they carry <meta name="academy-auth">) react; guest pages ignore it.
+if ('BroadcastChannel' in window) {
+    const authChannel = new BroadcastChannel('academy-auth');
+    document.addEventListener('submit', (e) => {
+        if (e.target.matches('form[action$="/logout"]')) authChannel.postMessage('logout');
+    });
+    authChannel.onmessage = (e) => {
+        if (e.data === 'logout' && document.querySelector('meta[name="academy-auth"]')) window.location.assign('/');
+    };
+}
+
 // Heavy widgets load on demand so ordinary pages stay light.
 // Switching theme fades the colours: a class on <html> turns the transitions on for a third of a second.
 new MutationObserver(() => {
@@ -13,6 +25,8 @@ new MutationObserver(() => {
 window.academyEditor = (el, options) => import('./editor.jsx').then((m) => m.mount(el, options));
 window.academyDiagram = (source) => import('./mermaid.js').then((m) => m.render(source));
 window.academyFlow = (el, options) => import('./flow.jsx').then((m) => m.mount(el, options));
+window.academyPick = (el) => import('./pickers.js').then((m) => m.searchable(el));
+window.academyDate = (el) => import('./pickers.js').then((m) => m.datetime(el));
 window.academyCalendar = (el, options) => import('./calendar.js').then((m) => m.mount(el, options));
 
 /**

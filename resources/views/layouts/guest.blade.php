@@ -64,9 +64,5 @@
                 </div>
             </main>
         </div>
-
-        @if (request()->routeIs('login', 'register'))
-            @include('partials.legal-card')
-        @endif
     </body>
 </html>

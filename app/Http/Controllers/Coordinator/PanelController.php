@@ -22,69 +22,67 @@ class PanelController extends Controller
 
     public function index(Request $request)
     {
-        $term = Term::current();
+        $term = Term::viewing();
         $teams = $term ? Team::query()->where('term_id', $term->id)->with('project.staff')->orderBy('alias')->get() : collect();
 
         $defenses = $term
-            ? Defense::query()->whereHas('team', fn ($q) => $q->where('term_id', $term->id))->with(['team.project.staff.user', 'panel.user'])->orderBy('scheduled_at')->get()
+            ? Defense::query()->forTerm($term)->with(['team.project.staff.user', 'panel.user'])->orderBy('scheduled_at')->get()
+                // Active defenses first (soonest first), then the ones whose date has passed (latest first).
+                ->sortBy(fn (Defense $d) => $d->hasPassed() ? [1, -$d->scheduled_at->timestamp] : [0, $d->scheduled_at->timestamp])->values()
             : collect();
 
         return view('panels.index', [
             'term' => $term,
             'defenses' => $defenses,
             'teams' => $teams,
+            'roster' => $term ? $this->panels->roster($term->id) : collect(),
             'needPanel' => $defenses->reject->isPanelComplete()->count(),
-            'max' => config('academy.panel_max_load'),
-        ]);
-    }
-
-    public function show(Defense $defense)
-    {
-        $defense->load(['team.project.staff.user', 'team.activeMembers.user', 'panel.user']);
-
-        return view('panels.show', [
-            'defense' => $defense,
-            'team' => $defense->team,
-            'adviser' => $defense->team->project?->staff->firstWhere('type', 'adviser')?->user,
-            'chair' => $defense->panel->firstWhere('role', 'chair'),
-            'members' => $defense->panel->where('role', 'member')->values(),
-            'expert' => $defense->panel->firstWhere('role', 'expert'),
-            'candidates' => $this->panels->candidates($defense),
-            'complete' => $defense->isPanelComplete(),
-            'max' => config('academy.panel_max_load'),
         ]);
     }
 
     public function store(Request $request): RedirectResponse
     {
-        $term = Term::current() ?? abort(409, 'No term is open yet.');
+        $term = Term::viewing() ?? abort(409, 'No term is open yet.');
         $data = $request->validate([
-            'team_id' => ['required', 'integer', Rule::exists('teams', 'id')->where('term_id', $term->id)->whereNull('deleted_at')],
-            'kind' => ['required', Rule::in(array_keys(Defense::KINDS))],
+            'kind' => ['required', Rule::in(array_keys(Defense::schedulableKinds($term)))],
             'scheduled_at' => ['required', 'date_format:Y-m-d\TH:i', 'after:now'],
             'venue' => ['required', 'string', 'max:120'],
+            'chair' => ['nullable', 'integer', 'exists:users,id'],
+            'members' => ['nullable', 'array', 'max:'.PanelService::SEATS['member']],
+            'members.*' => ['nullable', 'integer', 'exists:users,id'],
         ]);
 
         try {
-            $defense = $this->panels->schedule(Team::findOrFail($data['team_id']), $data['kind'], Carbon::parse($data['scheduled_at']), $data['venue'], $request->user());
+            $defense = $this->panels->schedule($term, $data['kind'], Carbon::parse($data['scheduled_at']), $data['venue'], $request->user(), $data['chair'] ?? null, $data['members'] ?? []);
         } catch (RuleViolation $e) {
             return back()->withInput()->withErrors(['panel' => $e->getMessage()]);
         }
 
-        return redirect()->route('panels.show', $defense)->with('status', 'Defense scheduled. Now choose its panel.');
+        return redirect()->route('panels.index')->with('status', 'Defense scheduled.');
     }
 
     public function update(Request $request, Defense $defense): RedirectResponse
     {
-        $data = $request->validate(['scheduled_at' => ['required', 'date_format:Y-m-d\TH:i', 'after:now'], 'venue' => ['required', 'string', 'max:120']]);
+        $data = $request->validate(['scheduled_at' => ['required', 'date_format:Y-m-d\TH:i', 'after:now'], 'venue' => ['required', 'string', 'max:120'], 'kind' => ['nullable', 'string']]);
 
         try {
-            $this->panels->reschedule($defense, Carbon::parse($data['scheduled_at']), $data['venue'], $request->user());
+            $this->panels->reschedule($defense, Carbon::parse($data['scheduled_at']), $data['venue'], $request->user(), $data['kind'] ?? null);
         } catch (RuleViolation $e) {
             return back()->withInput()->withErrors(['panel' => $e->getMessage()]);
         }
 
-        return back()->with('status', 'Date and venue updated.');
+        return back()->with('status', 'Defense updated.');
+    }
+
+    public function archive(Request $request, Defense $defense): RedirectResponse
+    {
+        try {
+            $this->panels->archive($defense, $request->user());
+        } catch (RuleViolation $e) {
+            return back()->withErrors(['panel' => $e->getMessage()]);
+        }
+
+        return back()->with('status', 'Defense archived. You can schedule it again.');
     }
 
     public function assign(Request $request, Defense $defense): RedirectResponse
@@ -98,6 +96,36 @@ class PanelController extends Controller
         }
 
         return back()->with('status', $seat->user->name.' added as '.strtolower($seat->roleLabel()).'.');
+    }
+
+    public function assignTeam(Request $request, Defense $defense): RedirectResponse
+    {
+        $data = $request->validate(['team_id' => ['required', 'integer', Rule::exists('teams', 'id')->where('term_id', $defense->term_id)->whereNull('deleted_at')]]);
+
+        try {
+            $this->panels->assignTeam($defense, Team::findOrFail($data['team_id']), $request->user());
+        } catch (RuleViolation $e) {
+            return back()->withErrors(['panel' => $e->getMessage()]);
+        }
+
+        return back()->with('status', 'Team assigned.');
+    }
+
+    public function save(Request $request, Defense $defense): RedirectResponse
+    {
+        $data = $request->validate([
+            'chair' => ['nullable', 'integer', 'exists:users,id'],
+            'members' => ['nullable', 'array', 'max:'.PanelService::SEATS['member']],
+            'members.*' => ['nullable', 'integer', 'exists:users,id'],
+        ]);
+
+        try {
+            $this->panels->savePanel($defense, $data['chair'] ?? null, $data['members'] ?? [], $request->user());
+        } catch (RuleViolation $e) {
+            return back()->withInput()->withErrors(['panel' => $e->getMessage()]);
+        }
+
+        return back()->with('status', 'Panel saved.');
     }
 
     public function remove(Request $request, PanelMember $seat): RedirectResponse

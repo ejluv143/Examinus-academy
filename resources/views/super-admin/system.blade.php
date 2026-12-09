@@ -10,11 +10,40 @@
     <div class="mx-auto w-full max-w-6xl px-space-lg py-space-xl">
         <div class="font-label-sm text-label-sm uppercase tracking-[0.14em] text-outline">Super Admin</div>
         <h1 class="mt-space-sm font-heading text-[28px] font-semibold leading-tight tracking-tight text-on-surface">System <span class="text-primary">health</span></h1>
-        <p class="mt-1 max-w-2xl font-body-md text-body-md text-secondary">The database, the job queue, file storage and the server settings, checked when you open this page. Nothing here changes anything.</p>
+        <p class="mt-1 max-w-2xl font-body-md text-body-md text-secondary">The database, the job queue, file storage and the server settings, checked when you open this page. The only thing here that does anything is the upload storage test below, which writes and deletes one small file.</p>
 
         @if ($env['warnings'])
             <div role="alert" class="mt-space-lg rounded-xl bg-amber-50 p-space-md font-body-md text-body-md text-amber-900 ring-1 ring-amber-200">@foreach ($env['warnings'] as $w)<p>{{ $w }}</p>@endforeach</div>
         @endif
+
+        {{-- Where uploaded files are kept, with a real test of it. --}}
+        @php $check = session('storage_check'); @endphp
+        <section class="mt-space-xl rounded-xl bg-surface-container-low p-space-lg" aria-labelledby="upload-storage-h">
+            <div class="flex flex-col justify-between gap-space-sm sm:flex-row sm:items-start">
+                <div>
+                    <h2 id="upload-storage-h" class="font-heading text-[18px] font-semibold text-on-surface">Upload storage</h2>
+                    <p class="mt-1 max-w-xl font-body-md text-body-md text-secondary">Where students' files are kept. The test writes a tiny file, reads it back, then deletes it. If uploads are failing, this shows why.</p>
+                </div>
+                <form method="POST" action="{{ route('super-admin.system.storage') }}">@csrf
+                    <button class="rounded-lg bg-primary px-space-md py-space-sm font-label-md text-label-md font-semibold text-on-primary transition-colors hover:bg-primary-container">Run the storage test</button>
+                </form>
+            </div>
+            <dl class="mt-space-md grid grid-cols-1 gap-x-space-lg gap-y-1 font-body-md text-body-md sm:grid-cols-2">
+                @foreach ($storageWhere as $k => $v)
+                    <div class="flex justify-between gap-space-sm border-b border-outline-variant/40 py-space-xs"><dt class="capitalize text-secondary">{{ $k }}</dt><dd class="min-w-0 truncate text-right font-data-tabular text-data-tabular text-on-surface" title="{{ $v }}">{{ $v }}</dd></div>
+                @endforeach
+            </dl>
+            @if ($check)
+                <div role="status" class="mt-space-md rounded-lg p-space-md ring-1 {{ $check['ok'] ? 'bg-emerald-50 text-emerald-900 ring-emerald-200' : 'bg-rose-50 text-rose-900 ring-rose-200' }}">
+                    <p class="font-label-md text-label-md font-semibold">{{ $check['ok'] ? 'Storage works: it can write, read and delete files.' : 'Storage has a problem. Uploads will fail until it is fixed.' }} <span class="font-normal text-secondary">Checked {{ $check['at'] }}</span></p>
+                    <ul class="mt-space-xs space-y-1 font-body-md text-body-md">
+                        @foreach ($check['steps'] as $stp)
+                            <li class="flex items-start gap-space-xs"><span class="material-symbols-outlined text-[18px] {{ $stp['ok'] ? 'text-emerald-700' : 'text-rose-700' }}">{{ $stp['ok'] ? 'check_circle' : 'cancel' }}</span><span><span class="font-semibold">{{ $stp['name'] }}</span> <span class="text-secondary">{{ $stp['ms'] }} ms</span>@if ($stp['error'])<br><span class="break-words font-data-tabular text-data-tabular">{{ $stp['error'] }}</span>@endif</span></li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
+        </section>
 
         <div class="mt-space-xl grid grid-cols-1 gap-space-xl lg:grid-cols-2">
             <section>
@@ -41,7 +70,7 @@
             </section>
 
             <section>
-                <div class="flex items-center gap-space-sm"><h2 class="font-heading text-[18px] font-semibold text-on-surface">Storage</h2><span class="rounded-full px-2 py-0.5 font-label-sm text-label-sm font-semibold {{ $pill($st['writable'] && ($used === null || $used < 90)) }}">{{ ! $st['writable'] ? 'Not writable' : (($used ?? 0) >= 90 ? 'Almost full' : 'OK') }}</span></div>
+                <div class="flex items-center gap-space-sm"><h2 class="font-heading text-[18px] font-semibold text-on-surface">Server disk</h2><span class="rounded-full px-2 py-0.5 font-label-sm text-label-sm font-semibold {{ $pill($st['writable'] && ($used === null || $used < 90)) }}">{{ ! $st['writable'] ? 'Not writable' : (($used ?? 0) >= 90 ? 'Almost full' : 'OK') }}</span></div>
                 <dl class="mt-space-sm divide-y divide-outline-variant/40 border-y border-outline-variant/40 font-body-md text-body-md">
                     @foreach ([['Uploaded files', $size($st['uploads_bytes'])], ['Disk free', $size($st['free_bytes'])], ['Disk size', $size($st['total_bytes'])], ['Disk used', $used !== null ? $used.'%' : 'unknown']] as [$k, $v])
                         <div class="flex justify-between py-space-sm"><dt class="text-secondary">{{ $k }}</dt><dd class="font-data-tabular text-data-tabular text-on-surface">{{ $v }}</dd></div>
@@ -71,7 +100,11 @@
                     </div>
                     <div class="rounded-xl bg-surface-container-low p-space-md">
                         <div class="font-label-md text-label-md text-secondary">Connections now</div>
-                        <div class="mt-1 font-heading text-[26px] font-semibold text-on-surface">{{ $db['connections'] ?? 'n/a' }}</div>
+                        @if ($db['connections'] !== null)
+                            <div class="mt-1 font-heading text-[26px] font-semibold text-on-surface">{{ $db['connections'] }}</div>
+                        @else
+                            <div class="mt-1 font-heading text-[18px] font-semibold text-on-surface">Not readable on this database</div>
+                        @endif
                         <p class="mt-1 font-body-sm text-body-sm text-secondary">Open sessions on the database server.</p>
                     </div>
                     <div class="rounded-xl bg-surface-container-low p-space-md">

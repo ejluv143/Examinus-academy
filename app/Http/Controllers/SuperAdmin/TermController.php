@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\SuperAdmin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Defense;
 use App\Models\Event;
 use App\Models\Project;
 use App\Models\Team;
@@ -16,11 +17,12 @@ class TermController extends Controller
 {
     public function index()
     {
-        $terms = Term::query()->orderByDesc('school_year')->orderByDesc('semester')->get();
+        $terms = Term::query()->orderByDesc('school_year')->orderByDesc('semester')->orderBy('track')->get();
 
         return view('super-admin.terms', [
             'terms' => $terms,
             'teams' => Team::query()->selectRaw('term_id, count(*) as n')->groupBy('term_id')->pluck('n', 'term_id'),
+            'defenses' => Defense::query()->selectRaw('term_id, kind, count(*) as n')->groupBy('term_id', 'kind')->get()->groupBy('term_id'),
             'projects' => Project::query()->selectRaw('term_id, count(*) as n')->groupBy('term_id')->pluck('n', 'term_id'),
         ]);
     }
@@ -29,7 +31,8 @@ class TermController extends Controller
     {
         $data = $request->validate([
             'school_year' => ['required', 'regex:/^(\d{4})-(\d{4})$/'],
-            'semester' => ['required', 'integer', 'in:1,2', Rule::unique('terms', 'semester')->where('school_year', $request->input('school_year'))],
+            'semester' => ['required', 'integer', 'in:1,2', Rule::unique('terms', 'semester')->where('school_year', $request->input('school_year'))->where('track', $request->input('track', 'capstone'))],
+            'track' => ['nullable', Rule::in(array_keys(Term::TRACKS))],
             'make_current' => ['nullable', 'boolean'],
         ], ['semester.unique' => 'That term already exists.', 'school_year.regex' => 'Use the form 2026-2027.']);
 
@@ -38,15 +41,15 @@ class TermController extends Controller
             return back()->withErrors(['school_year' => 'The second year must follow the first, for example 2026-2027.'])->withInput();
         }
 
-        $term = Term::create(['school_year' => $data['school_year'], 'semester' => $data['semester'], 'label' => "AY {$from}–{$to} • Term {$data['semester']}"]);
-        Event::record('term.created', $term, $request->user(), null, ['label' => $term->label]);
+        $term = Term::create(['school_year' => $data['school_year'], 'semester' => $data['semester'], 'track' => $data['track'] ?? 'capstone', 'label' => "AY {$from}–{$to} • Term {$data['semester']}"]);
+        Event::record('term.created', $term, $request->user(), null, ['label' => $term->fullLabel()]);
 
         if ($request->boolean('make_current')) {
             $term->makeCurrent();
             Event::record('term.made_current', $term, $request->user(), null, ['label' => $term->label]);
         }
 
-        return back()->with('status', $term->label.' was added.');
+        return back()->with('status', $term->fullLabel().' was added.');
     }
 
     public function current(Request $request, Term $term): RedirectResponse
@@ -56,6 +59,6 @@ class TermController extends Controller
             Event::record('term.made_current', $term, $request->user(), null, ['label' => $term->label]);
         }
 
-        return back()->with('status', $term->label.' is now the current term. New teams are created in it.');
+        return back()->with('status', $term->fullLabel().' is now the current term. New teams are created in it.');
     }
 }

@@ -9,27 +9,38 @@
     </div>
 
     <div class="flex items-center gap-space-md">
-        <div class="hidden items-center gap-space-xs rounded-lg bg-surface-container px-space-sm py-space-xs text-on-surface-variant xl:flex">
-            <span class="material-symbols-outlined text-[18px] text-primary">event</span>
-            <span class="font-data-tabular text-data-tabular">{{ \App\Models\Term::current()?->label ?? config('academy.term_label') }}</span>
-        </div>
-
-        {{-- A teacher is often an adviser and a panelist: switch between the two views. --}}
-        @if (auth()->user()->hasRole(\App\Enums\UserRole::Faculty))
-            @php $mode = \App\Support\FacultyMode::current(auth()->user()); $modeCounts = \App\Support\FacultyMode::counts(auth()->user()); @endphp
-            <form method="POST" action="{{ route('mode.update') }}" data-no-spinner class="flex rounded-full bg-surface-container-low p-0.5 ring-1 ring-outline-variant/40" role="group" aria-label="Working as">
-                @csrf
-                @foreach (['adviser' => ['Adviser', 'supervisor_account'], 'panel' => ['Panel', 'gavel']] as $value => [$label, $icon])
-                    <button type="submit" name="mode" value="{{ $value }}" @if ($mode === $value) aria-pressed="true" @else aria-pressed="false" @endif title="{{ $value === 'adviser' ? $modeCounts['adviser'].' teams you advise' : $modeCounts['panel'].' defenses on your panel' }}"
-                        @class(['flex items-center gap-1 rounded-full px-space-sm py-1 font-label-md text-label-md font-semibold transition-colors', 'bg-primary text-on-primary' => $mode === $value, 'text-secondary hover:text-on-surface' => $mode !== $value])>
-                        <span class="material-symbols-outlined text-[16px]">{{ $icon }}</span><span class="hidden sm:inline">{{ $label }}</span><span class="rounded-full bg-black/10 px-1.5 text-[11px] leading-4">{{ $modeCounts[$value] }}</span>
-                    </button>
-                @endforeach
-            </form>
+        @php
+            $viewingTerm = \App\Models\Term::viewing();
+            $isStudent = auth()->user()->role->value === 'student';
+            $termChoices = \App\Models\Term::query()->when($isStudent, fn ($q) => $q->where('is_current', true))->orderByDesc('school_year')->orderByDesc('semester')->orderBy('track')->get();
+        @endphp
+        @if ($termChoices->count() < 2 && $isStudent || $termChoices->isEmpty())
+            <div class="hidden items-center gap-space-xs rounded-lg bg-surface-container px-space-sm py-space-xs text-on-surface-variant xl:flex">
+                <span class="material-symbols-outlined text-[18px] text-primary">event</span>
+                <span class="font-data-tabular text-data-tabular">{{ $viewingTerm?->label ?? config('academy.term_label') }}</span>
+            </div>
+        @else
+            <div class="relative hidden sm:block" x-data="{ open: false }" @click.outside="open = false" @keydown.escape.window="open = false">
+                <button type="button" class="flex items-center gap-space-xs rounded-full bg-primary-container/30 px-space-sm py-space-xs font-label-md text-label-md font-semibold text-primary hover:bg-primary-container/50" @click="open = ! open" :aria-expanded="open" aria-haspopup="listbox" title="Choose which term to look at">
+                    <span class="material-symbols-outlined text-[18px]">calendar_month</span>
+                    <span>{{ $viewingTerm?->fullLabel() ?? config('academy.term_label') }}</span>
+                    <span class="material-symbols-outlined text-[18px]">expand_more</span>
+                </button>
+                <ul x-show="open" x-cloak x-transition.opacity class="absolute right-0 z-50 mt-1 max-h-80 w-64 overflow-auto rounded-xl bg-surface-container-lowest p-1 shadow-lg ring-1 ring-outline-variant/40" role="listbox">
+                    @foreach ($termChoices as $t)
+                        <li>
+                            <form method="POST" action="{{ route('term.select') }}">@csrf
+                                <input type="hidden" name="term" value="{{ $t->id }}">
+                                <button class="flex w-full items-center justify-between gap-space-sm rounded-lg px-space-sm py-space-xs text-left font-body-md text-body-md hover:bg-surface-container {{ $t->id === $viewingTerm?->id ? 'font-semibold text-primary' : 'text-on-surface' }}" role="option" aria-selected="{{ $t->id === $viewingTerm?->id ? 'true' : 'false' }}">
+                                    <span>{{ $t->fullLabel() }}</span>
+                                    @if ($t->is_current)<span class="rounded-full bg-emerald-100 px-2 py-0.5 font-label-sm text-label-sm font-semibold text-emerald-800">Current</span>@endif
+                                </button>
+                            </form>
+                        </li>
+                    @endforeach
+                </ul>
+            </div>
         @endif
-
-        {{-- Light, dark or system (awcodes/dimmer) --}}
-        <div class="rounded-lg bg-surface-container-low p-0.5 text-on-surface-variant"><x-dimmer::controls /></div>
 
         @if (app(\App\Services\ChatService::class)->canChat(auth()->user()))
             <x-message-tray />

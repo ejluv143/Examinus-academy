@@ -21,12 +21,12 @@ class AdviserController extends Controller
 
     public function index(Request $request)
     {
-        $term = Term::current();
+        $term = Term::viewing();
         $teams = $term
-            ? Team::query()->where('term_id', $term->id)->with(['activeMembers', 'project.staff.user'])->orderBy('alias')->get()
+            ? Team::query()->where('term_id', $term->id)->with(['activeMembers.user', 'project.staff.user'])->orderBy('alias')->get()
             : collect();
 
-        $faculty = User::query()->where('role', UserRole::Faculty->value)->orderBy('name')->get(['id', 'name']);
+        $faculty = User::query()->advisers()->orderBy('name')->get(['id', 'name']);
         $load = ProjectStaff::query()->where('type', 'adviser')->whereHas('project', fn ($q) => $q->where('term_id', $term?->id))
             ->selectRaw('user_id, count(*) as teams')->groupBy('user_id')->pluck('teams', 'user_id');
 
@@ -47,11 +47,11 @@ class AdviserController extends Controller
 
     public function update(Request $request, Team $team): RedirectResponse
     {
-        $term = Term::current();
+        $term = Term::viewing();
         abort_unless($term && $team->term_id === $term->id, 404);
 
         $data = $request->validate([
-            'adviser_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where('role', UserRole::Faculty->value)],
+            'adviser_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where(fn ($q) => $q->where('role', UserRole::Faculty->value)->orWhereJsonContains('extra_roles', 'faculty'))],
         ]);
 
         $project = $this->projects->forTeam($team);

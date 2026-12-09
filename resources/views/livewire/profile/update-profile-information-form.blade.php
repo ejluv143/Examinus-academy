@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use App\Support\RateLimits;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Validation\Rule;
@@ -34,7 +35,7 @@ new class extends Component
 
         $user->fill($validated);
 
-        if ($user->isDirty('email')) {
+        if ($user->isDirty('email') && config('academy.require_email_verification')) {
             $user->email_verified_at = null;
         }
 
@@ -55,6 +56,10 @@ new class extends Component
 
             return;
         }
+
+        // Same limits as the verify-email page (shared counters): one a minute, six an hour per person.
+        RateLimits::hit('verify-resend-min:'.$user->id, 1, 60, 'resend', 'requests');
+        RateLimits::hit('verify-resend-hour:'.$user->id, 6, 3600, 'resend', 'requests');
 
         $user->sendEmailVerificationNotification();
 
@@ -78,6 +83,7 @@ new class extends Component
             <p class="font-body-sm text-body-sm text-amber-700">Your email address is unverified.
                 <button wire:click.prevent="sendVerification" class="font-semibold underline">Send the verification email again</button>
             </p>
+            @error('resend')<p class="font-body-sm text-body-sm text-red-600">{{ $message }}</p>@enderror
             @if (session('status') === 'verification-link-sent')
                 <p class="font-body-sm text-body-sm text-emerald-700">A new verification link has been sent to your email address.</p>
             @endif

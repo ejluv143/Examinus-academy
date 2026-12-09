@@ -4,6 +4,7 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
+        <meta name="academy-auth" content="1">
         @include('partials.theme-init')
 
         <title>{{ isset($title) ? $title.' · ' : '' }}{{ config('app.name') }}</title>
@@ -44,9 +45,24 @@
                         {{ $header }}
                     </div>
                 @endif
+                @if (! auth()->user()->isStudent() && ($viewTerm = \App\Models\Term::viewing()) && ! $viewTerm->is_current)
+                    <div class="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-space-sm px-space-lg pt-space-md">
+                        <div class="flex w-full flex-wrap items-center justify-between gap-space-sm rounded-xl bg-tertiary-fixed px-space-md py-space-sm text-on-tertiary-fixed">
+                            <span class="flex items-start gap-space-xs font-body-md text-body-md"><span class="material-symbols-outlined mt-0.5 text-[20px]">history</span><span>You are looking at <strong>{{ $viewTerm->fullLabel() }}</strong>. Teams, defenses and scores from other terms are not shown here, so a term with no work yet looks empty.</span></span>
+                            @if ($currentTerm = \App\Models\Term::current())
+                                <form method="POST" action="{{ route('term.select') }}">@csrf<input type="hidden" name="term" value="{{ $currentTerm->id }}"><button class="rounded-full bg-primary px-space-md py-1 font-label-md text-label-md font-semibold text-on-primary">Back to {{ $currentTerm->fullLabel() }}</button></form>
+                            @endif
+                        </div>
+                    </div>
+                @endif
+                @if (request()->routeIs('dashboard', 'student.dashboard'))<x-announcements />@endif
                 {{ $slot }}
             </main>
         </div>
+        <x-impersonation-banner />
         @livewireScripts
+        @if (auth()->check() && app(\App\Services\ChatService::class)->canChat(auth()->user()))
+            <x-chat-window />
+        @endif
     </body>
 </html>

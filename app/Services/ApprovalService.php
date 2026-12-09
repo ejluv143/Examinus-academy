@@ -29,7 +29,20 @@ class ApprovalService
         $chair = $defense->panel->firstWhere('role', 'chair')?->user;
         $members = $defense->panel->where('role', 'member')->values();
 
-        return collect(config('approval.signatories'))->map(function (array $s) use ($defense, $adviser, $chair, $members) {
+        $signatories = collect(config('approval.signatories'))
+            // A team without an adviser has nobody to sign as one, so that line is left out and does not hold the sheet up.
+            ->reject(fn (array $s) => $s['source'] === 'adviser' && $adviser === null)
+            ->values();
+
+        // The sheet has two member lines; every further member the panel invited gets a line of their own after them.
+        $lastMember = $signatories->filter(fn (array $s) => str_starts_with($s['source'], 'member:'))->keys()->last();
+        if ($lastMember !== null) {
+            $template = $signatories[$lastMember];
+            $extra = $members->slice(2)->keys()->map(fn (int $i) => ['key' => 'panel_member_'.($i + 1), 'source' => 'member:'.$i] + $template);
+            $signatories = $signatories->take($lastMember + 1)->concat($extra)->concat($signatories->slice($lastMember + 1))->values();
+        }
+
+        return $signatories->map(function (array $s) use ($defense, $adviser, $chair, $members) {
             $name = match (true) {
                 $s['source'] === 'adviser' => $adviser?->name,
                 $s['source'] === 'chair' => $chair?->name,
@@ -48,7 +61,7 @@ class ApprovalService
         $defense->loadMissing(['grades', 'findings', 'approval']);
         $chain = $this->chain($defense);
         $verdicts = $defense->grades->pluck('verdict')->unique();
-        $passing = config('approval.passing.'.$defense->kind);
+        $passing = config('approval.passing.'.$defense->kind, []);
 
         $reason = null;
         if ($defense->grades->isEmpty()) {

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\Permission;
 use App\Exceptions\RuleViolation;
 use App\Models\Defense;
 use App\Models\Finding;
@@ -22,17 +23,42 @@ class EvaluationController extends Controller
 {
     public function __construct(private GradingService $grading) {}
 
+    /**
+     * Coordinators, admins and advisers review: they read every panelist's evaluation but never fill one in. Someone who is also on a
+     * panel scores in panel mode.
+     */
+    private function reviewing(Request $request): bool
+    {
+        $user = $request->user();
+
+        // An adviser reads what each panelist gave; the panelists score.
+        return FacultyMode::isAdviser($user) || ($user->hasPermission(Permission::TeamsViewAll) && ! FacultyMode::isPanel($user));
+    }
+
+    /** The panelist whose own evaluation is asked for with ?panelist=, for a reviewer only: 404 for anyone who is not on the panel. */
+    private function panelistOf(Request $request, Defense $defense)
+    {
+        if (! $this->reviewing($request) || ! $request->filled('panelist')) {
+            return null;
+        }
+
+        return $this->grading->scorers($defense)->firstWhere('user_id', (int) $request->query('panelist')) ?? abort(404);
+    }
+
     public function index(Request $request)
     {
         $user = $request->user();
-        $term = Term::current();
+        $term = Term::viewing();
 
         $defenses = $term
-            ? Defense::query()->whereHas('team', fn ($q) => $q->where('term_id', $term->id))
+            ? Defense::query()->forTerm($term)->assigned()
                 ->with(['team.project.staff', 'team.activeMembers', 'panel.user', 'grades'])->orderBy('scheduled_at')->get()
                 ->filter(fn (Defense $d) => $user->can('evaluate', $d))->values()
             : collect();
         $defenses = FacultyMode::filterDefenses($user, $defenses);
+
+        // Active defenses first (soonest first), then the ones whose date has passed (latest first).
+        $defenses = $defenses->sortBy(fn (Defense $d) => $d->hasPassed() ? [1, -$d->scheduled_at->timestamp] : [0, $d->scheduled_at->timestamp])->values();
 
         $rows = $defenses->map(function (Defense $d) use ($user) {
             $summary = $this->grading->summary($d);
@@ -53,6 +79,49 @@ class EvaluationController extends Controller
         ]);
     }
 
+    /** The official Evaluation for Capstone Final Defense form, filled with the defense's details, ready to print or save as PDF. */
+    public function form(Request $request, Defense $defense)
+    {
+        $this->authorize('evaluate', $defense);
+        abort_unless($defense->kind === 'final', 404);
+        $defense->load(['team.term', 'team.project', 'team.activeMembers.user']);
+        $panelist = $this->panelistOf($request, $defense);
+
+        return view('evaluations.form', [
+            'panelist' => $panelist,
+            'defense' => $defense,
+            'team' => $defense->team,
+            'project' => $defense->team->project,
+            'students' => $defense->team->activeMembers->values(),
+            'bands' => $this->grading->profile('final')['bands'],
+            // The page's scores, so the printed form shows what the page shows: the viewer's own item scores and the panel's totals.
+            'profile' => $this->grading->profile('final'),
+            'summary' => $panelist ? $this->grading->summaryFor($defense, $panelist->user) : $this->grading->summary($defense),
+            'values' => $this->grading->mine($defense, $panelist ? $panelist->user : $request->user()),
+        ]);
+    }
+
+    /** The blank official form for the students on the team. Panel scores stay private until the coordinator releases the grades. */
+    public function studentForm(Defense $defense)
+    {
+        abort_unless($defense->kind === 'final', 404);
+        $this->authorize('downloadForm', $defense);
+        $defense->load(['team.term', 'team.project', 'team.activeMembers.user']);
+        $profile = $this->grading->profile('final');
+
+        return view('evaluations.form', [
+            'defense' => $defense,
+            'team' => $defense->team,
+            'project' => $defense->team->project,
+            'students' => $defense->team->activeMembers->values(),
+            'bands' => $profile['bands'],
+            'profile' => $profile,
+            'summary' => ['students' => []],
+            'values' => [],
+            'back' => route('student.dashboard'),
+        ]);
+    }
+
     public function show(Request $request, Defense $defense, PeerEvaluationService $peers)
     {
         $this->authorize('evaluate', $defense);
@@ -60,24 +129,31 @@ class EvaluationController extends Controller
         $defense->load(['team.project.staff.user', 'team.activeMembers.user', 'panel.user']);
 
         $profile = $this->grading->profile($defense->kind);
-        $mine = $this->grading->partsFor($defense, $user);
+        $review = $this->reviewing($request);
+        $panelist = $this->panelistOf($request, $defense);
+        $mine = $review ? [] : $this->grading->partsFor($defense, $user);
         $peerPart = collect($profile['parts'])->firstWhere('key', 'peer');
 
-        return view('evaluations.show', [
+        // ?embed=1 is the sheet without the app's menus, shown inside the team page's score sheet panel.
+        return view($request->boolean('embed') ? 'evaluations.embed' : 'evaluations.show', [
             'defense' => $defense,
             'team' => $defense->team,
             'profile' => $profile,
-            'summary' => $this->grading->summary($defense),
+            'review' => $review,
+            'panelist' => $panelist,
+            'scorers' => $this->grading->scorers($defense)->sortBy(fn ($s) => $s->role === 'chair' ? 0 : 1)->values(),
+            'progress' => $review ? $this->grading->progress($defense) : [],
+            'summary' => $panelist ? $this->grading->summaryFor($defense, $panelist->user) : $this->grading->summary($defense),
             'myParts' => collect($profile['parts'])->filter(fn ($p) => in_array($p['key'], $mine, true))->values(),
             'rubric' => $this->grading->rubric($defense),
             'scale' => IsoQualityCriteria::SCALE,
             'questions' => IsoQualityCriteria::QUESTIONS,
             'findings' => $defense->findings()->with(['author', 'verifier'])->get(),
-            'values' => $this->grading->mine($defense, $user),
-            'isChair' => $defense->panel->firstWhere('role', 'chair')?->user_id === $user->id,
+            'values' => $this->grading->mine($defense, $panelist ? $panelist->user : $user),
+            'isChair' => ! $review && $defense->panel->firstWhere('role', 'chair')?->user_id === $user->id,
             'panelCount' => $this->grading->scorers($defense)->count(),
-            'canScore' => $user->can('score', $defense),
-            'isPanelist' => $this->grading->scorers($defense)->contains('user_id', $user->id),
+            'canScore' => ! $review && $user->can('score', $defense),
+            'isPanelist' => ! $review && $this->grading->scorers($defense)->contains('user_id', $user->id),
             // What the students gave each other, beside the peer part it feeds.
             'peer' => $peerPart && $user->can('viewPeerEvaluations', $defense->team) ? $peers->results($defense->team, $peerPart['max']) : null,
         ]);
@@ -86,6 +162,10 @@ class EvaluationController extends Controller
     public function save(Request $request, Defense $defense): RedirectResponse
     {
         $this->authorize('evaluate', $defense);
+
+        if ($this->reviewing($request)) {
+            return back()->withErrors(['evaluation' => 'This view is read-only. Switch to panel mode to fill in your own scores.']);
+        }
 
         try {
             $this->grading->save($defense, $request->user(), $request->input('scores', []));
@@ -99,6 +179,7 @@ class EvaluationController extends Controller
     public function addFinding(Request $request, Defense $defense, FindingService $findings): RedirectResponse
     {
         $this->authorize('score', $defense);
+        abort_if($this->reviewing($request), 403, 'This view is read-only.');
         $data = $request->validate([
             'characteristic' => ['nullable', 'string', 'max:160'], 'finding' => ['required', 'string', 'max:2000'],
             'severity' => ['required', 'in:minor,major,critical'], 'corrective_action' => ['required', 'string', 'max:2000'],
@@ -113,9 +194,28 @@ class EvaluationController extends Controller
         return back()->with('status', 'Finding recorded.');
     }
 
+    public function updateFinding(Request $request, Finding $finding, FindingService $findings): RedirectResponse
+    {
+        $this->authorize('score', $finding->defense);
+        abort_if($this->reviewing($request), 403, 'This view is read-only.');
+        $data = $request->validate([
+            'characteristic' => ['nullable', 'string', 'max:160'], 'finding' => ['required', 'string', 'max:2000'],
+            'severity' => ['required', 'in:minor,major,critical'], 'corrective_action' => ['required', 'string', 'max:2000'],
+        ]);
+
+        try {
+            $findings->update($finding, $request->user(), $data['characteristic'] ?? null, $data['finding'], $data['severity'], $data['corrective_action']);
+        } catch (RuleViolation $e) {
+            return back()->withInput()->withErrors(['finding_edit' => $e->getMessage()]);
+        }
+
+        return back()->with('status', 'Finding updated.');
+    }
+
     public function verifyFinding(Request $request, Finding $finding, FindingService $findings): RedirectResponse
     {
         $this->authorize('score', $finding->defense);
+        abort_if($this->reviewing($request), 403, 'This view is read-only.');
         $findings->verify($finding, $request->user());
 
         return back()->with('status', 'Finding marked as verified.');
@@ -124,6 +224,10 @@ class EvaluationController extends Controller
     public function issue(Request $request, Defense $defense): RedirectResponse
     {
         $this->authorize('evaluate', $defense);
+
+        if ($this->reviewing($request)) {
+            return back()->withErrors(['evaluation' => 'This view is read-only. Only the panel chair issues the verdict.']);
+        }
 
         try {
             $this->grading->issue($defense, $request->user());

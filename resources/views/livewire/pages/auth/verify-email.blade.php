@@ -24,7 +24,14 @@ new #[Layout('layouts.guest')] class extends Component
         RateLimits::hit('verify-resend-min:'.Auth::id(), 1, 60, 'resend', 'requests');
         RateLimits::hit('verify-resend-hour:'.Auth::id(), 6, 3600, 'resend', 'requests');
 
-        Auth::user()->sendEmailVerificationNotification();
+        try {
+            Auth::user()->sendEmailVerificationNotification();
+        } catch (\Throwable $e) {
+            report($e);
+            Session::flash('status', 'verification-link-failed');
+
+            return;
+        }
 
         Session::flash('status', 'verification-link-sent');
     }
@@ -50,6 +57,11 @@ new #[Layout('layouts.guest')] class extends Component
     @if (session('status') == 'verification-link-sent')
         <div class="mb-4 font-medium text-sm text-green-600">
             {{ __('A new verification link has been sent to the email address you provided during registration.') }}
+        </div>
+    @endif
+    @if (session('status') == 'verification-link-failed')
+        <div class="mb-4 font-medium text-sm text-red-600">
+            {{ __('We could not send the email right now. Please try again later, or ask your coordinator or a super admin for help.') }}
         </div>
     @endif
 

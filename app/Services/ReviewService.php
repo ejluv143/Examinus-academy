@@ -14,7 +14,8 @@ use Illuminate\Support\Facades\DB;
 /** Review comments on uploaded files: threads anchored to a page, with replies and open/resolved status. */
 class ReviewService
 {
-    public function comment(DocumentVersion $version, User $author, string $body, ?int $page = null): Comment
+    /** @param array{page: int, quote: string, rects: list<list<float>>}|null $anchor the selected text and where it sits on the page */
+    public function comment(DocumentVersion $version, User $author, string $body, ?int $page = null, ?array $anchor = null): Comment
     {
         $body = trim($body);
         if ($body === '') {
@@ -25,8 +26,12 @@ class ReviewService
             throw new RuleViolation('Page numbers only apply to PDF files.');
         }
 
-        return DB::transaction(function () use ($version, $author, $body, $page) {
-            $comment = Comment::create(['document_version_id' => $version->id, 'author_id' => $author->id, 'page' => $page, 'body' => $body, 'status' => 'open']);
+        if ($anchor !== null && ($page === null || ! $version->isPdf())) {
+            throw new RuleViolation('A selection needs a PDF page.');
+        }
+
+        return DB::transaction(function () use ($version, $author, $body, $page, $anchor) {
+            $comment = Comment::create(['document_version_id' => $version->id, 'author_id' => $author->id, 'page' => $page, 'anchor' => $anchor, 'body' => $body, 'status' => 'open']);
             Event::record('comment.added', $version->document, $author, null, ['deliverable' => $version->document->deliverable->value, 'version' => $version->number, 'page' => $page]);
 
             return $comment;

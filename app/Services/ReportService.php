@@ -33,7 +33,7 @@ class ReportService
     {
         $teams = $this->teams($term);
         $projects = $teams->pluck('project')->filter();
-        $defenses = Defense::query()->whereHas('team', fn ($q) => $q->where('term_id', $term->id))->with(['grades', 'findings', 'approval', 'team.project', 'panel'])->get();
+        $defenses = Defense::query()->forTerm($term)->assigned()->with(['grades', 'findings', 'approval', 'team.project', 'panel'])->get();
         $grades = $defenses->flatMap->grades;
 
         return [
@@ -126,7 +126,7 @@ class ReportService
             $advised = $teams->filter(fn (Team $t) => $t->project?->isAdvisedBy($u));
             $onTrack = $advised->filter(fn (Team $t) => $t->project && $this->consultations->countInMonth($t->project, now()) >= Consultation::PER_MONTH)->count();
 
-            return ['name' => $u->name, 'advised' => $advised->count(), 'panels' => $this->panels->load($u, $term->id), 'max' => config('academy.panel_max_load'), 'onTrack' => $onTrack];
+            return ['name' => $u->name, 'advised' => $advised->count(), 'panels' => $this->panels->load($u, $term->id), 'onTrack' => $onTrack];
         })->all();
     }
 

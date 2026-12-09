@@ -2,8 +2,10 @@
 
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\Adviser;
+use App\Http\Controllers\AnnouncementBoardController;
 use App\Http\Controllers\ChatController;
 use App\Http\Controllers\Coordinator\AdviserController;
+use App\Http\Controllers\Coordinator\AnnouncementController;
 use App\Http\Controllers\Coordinator\ApprovalController;
 use App\Http\Controllers\Coordinator\CriteriaController;
 use App\Http\Controllers\Coordinator\PanelController;
@@ -30,8 +32,10 @@ use App\Http\Controllers\Student\ProjectController;
 use App\Http\Controllers\Student\SubmissionController;
 use App\Http\Controllers\Student\TeamController;
 use App\Http\Controllers\SuperAdmin;
+use App\Http\Controllers\TermSelectionController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/login');
@@ -57,6 +61,8 @@ Route::middleware(['auth', 'verified', 'role:student'])->prefix('student')->name
     Route::get('/', StudentDashboardController::class)->name('dashboard');
 
     Route::get('team', [TeamController::class, 'show'])->name('team.show');
+
+    Route::get('defenses/{defense}/form', [EvaluationController::class, 'studentForm'])->name('defense.form');
 
     Route::get('proposal', [ProjectController::class, 'show'])->name('project.show');
 
@@ -91,6 +97,7 @@ Route::middleware(['auth', 'verified', 'role:student'])->prefix('student')->name
 
     Route::get('submissions', [SubmissionController::class, 'index'])->name('submissions.index');
     Route::get('submissions/files/{version}', [SubmissionController::class, 'download'])->name('submissions.download');
+    Route::get('submissions/files/{version}/comments', [SubmissionController::class, 'printComments'])->name('submissions.comments');
     Route::delete('submissions/files/{version}', [SubmissionController::class, 'destroy'])->name('submissions.destroy');
 });
 
@@ -125,10 +132,12 @@ Route::get('defense-schedules', DefenseScheduleController::class)
 
 Route::middleware(['auth', 'verified', 'permission:evaluations.view'])->prefix('evaluations')->name('evaluations.')->group(function () {
     Route::get('/', [EvaluationController::class, 'index'])->name('index');
+    Route::get('{defense}/form', [EvaluationController::class, 'form'])->name('form');
     Route::get('{defense}', [EvaluationController::class, 'show'])->name('show');
     Route::post('{defense}/scores', [EvaluationController::class, 'save'])->name('save');
     Route::post('{defense}/verdict', [EvaluationController::class, 'issue'])->name('issue');
     Route::post('{defense}/findings', [EvaluationController::class, 'addFinding'])->name('findings.add');
+    Route::put('findings/{finding}', [EvaluationController::class, 'updateFinding'])->name('findings.update');
     Route::post('findings/{finding}/verify', [EvaluationController::class, 'verifyFinding'])->name('findings.verify');
 });
 
@@ -137,6 +146,7 @@ Route::middleware(['auth', 'verified', 'permission:reviews.view'])->prefix('docu
     Route::post('comments/{comment}/reply', [DocumentReviewController::class, 'reply'])->name('reply');
     Route::post('comments/{comment}/resolve', [DocumentReviewController::class, 'resolve'])->name('resolve');
     Route::get('{version}/file', [DocumentReviewController::class, 'file'])->name('file');
+    Route::get('{version}/print', [DocumentReviewController::class, 'print'])->name('print');
     Route::post('{version}/comments', [DocumentReviewController::class, 'comment'])->name('comment');
     Route::post('{version}/return', [DocumentReviewController::class, 'returnForRevision'])->middleware('role:faculty')->name('return');
     Route::post('{version}/approve', [DocumentReviewController::class, 'approve'])->middleware('role:faculty')->name('approve');
@@ -168,6 +178,13 @@ Route::middleware(['auth', 'verified', 'permission:approvals.manage'])->group(fu
     Route::post('approvals/{defense}/complete', [ApprovalController::class, 'complete'])->name('approvals.complete');
 });
 
+Route::middleware(['auth', 'verified', 'permission:announcements.manage'])->group(function () {
+    Route::get('announcements', [AnnouncementController::class, 'index'])->name('announcements.index');
+    Route::post('announcements', [AnnouncementController::class, 'store'])->name('announcements.store');
+    Route::put('announcements/{announcement}', [AnnouncementController::class, 'update'])->name('announcements.update');
+    Route::delete('announcements/{announcement}', [AnnouncementController::class, 'destroy'])->name('announcements.destroy');
+});
+
 Route::middleware(['auth', 'verified', 'permission:criteria.manage'])->group(function () {
     Route::get('evaluation-criteria', [CriteriaController::class, 'index'])->name('criteria.index');
     Route::post('evaluation-criteria', [CriteriaController::class, 'store'])->name('criteria.store');
@@ -182,8 +199,10 @@ Route::middleware(['auth', 'verified', 'permission:panels.manage'])->group(funct
     Route::get('panel-assignments', [PanelController::class, 'index'])->name('panels.index');
     Route::post('panel-assignments', [PanelController::class, 'store'])->name('panels.store');
     Route::delete('panel-assignments/seats/{seat}', [PanelController::class, 'remove'])->name('panels.remove');
-    Route::get('panel-assignments/{defense}', [PanelController::class, 'show'])->name('panels.show');
     Route::put('panel-assignments/{defense}', [PanelController::class, 'update'])->name('panels.update');
+    Route::delete('panel-assignments/{defense}', [PanelController::class, 'archive'])->name('panels.archive');
+    Route::put('panel-assignments/{defense}/team', [PanelController::class, 'assignTeam'])->name('panels.team');
+    Route::put('panel-assignments/{defense}/panel', [PanelController::class, 'save'])->name('panels.save');
     Route::post('panel-assignments/{defense}/assign', [PanelController::class, 'assign'])->name('panels.assign');
 });
 
@@ -195,18 +214,27 @@ Route::middleware(['auth', 'verified', 'role:super_admin'])->prefix('super-admin
     Route::post('users', [SuperAdmin\UserController::class, 'store'])->name('users.store');
     Route::put('users/{user}', [SuperAdmin\UserController::class, 'update'])->name('users.update');
     Route::post('users/{user}/toggle', [SuperAdmin\UserController::class, 'toggle'])->name('users.toggle');
+    Route::post('users/{user}/verification', [SuperAdmin\UserController::class, 'verification'])->name('users.verification');
+    Route::post('users/{user}/impersonate', [SuperAdmin\ImpersonationController::class, 'start'])->middleware('throttle:20,1')->name('users.impersonate');
     Route::put('users/{user}/password', [SuperAdmin\UserController::class, 'password'])->name('users.password');
 
     Route::get('permissions', [SuperAdmin\PermissionController::class, 'index'])->name('permissions.index');
     Route::put('permissions', [SuperAdmin\PermissionController::class, 'update'])->name('permissions.update');
     Route::post('permissions/reset', [SuperAdmin\PermissionController::class, 'reset'])->name('permissions.reset');
 
+    Route::get('project-rubrics', [SuperAdmin\ProjectRubricController::class, 'index'])->name('rubrics.index');
+    Route::post('project-rubrics/{key}/toggle', [SuperAdmin\ProjectRubricController::class, 'toggle'])->name('rubrics.toggle');
+
     Route::get('audit-log', [SuperAdmin\AuditLogController::class, 'index'])->name('audit.index');
 
     Route::get('system', SuperAdmin\SystemController::class)->name('system');
+    Route::post('system/storage-check', [SuperAdmin\SystemController::class, 'storage'])->middleware('throttle:6,1')->name('system.storage');
 
     Route::get('logs', [SuperAdmin\LogController::class, 'index'])->name('logs.index');
     Route::get('logs/feed', [SuperAdmin\LogController::class, 'feed'])->name('logs.feed');
+
+    Route::get('missing-files', [SuperAdmin\MissingFilesController::class, 'index'])->name('missing-files.index');
+    Route::post('missing-files/{document}/notify', [SuperAdmin\MissingFilesController::class, 'notify'])->middleware('throttle:20,1')->name('missing-files.notify');
 
     Route::get('terms', [SuperAdmin\TermController::class, 'index'])->name('terms.index');
     Route::post('terms', [SuperAdmin\TermController::class, 'store'])->name('terms.store');
@@ -218,7 +246,12 @@ Route::middleware(['auth', 'verified', 'permission:reports.view'])->group(functi
     Route::get('reports/export/{type}', [ReportController::class, 'export'])->name('reports.export');
 });
 
+Route::get('announcements/board', AnnouncementBoardController::class)->middleware(['auth', 'verified'])->name('notices.index');
+
 Route::middleware(['auth'])->group(function () {
+    // Open to whoever is signed in during an impersonation, since that is the person being viewed.
+    Route::post('impersonation/stop', [SuperAdmin\ImpersonationController::class, 'stop'])->name('impersonation.stop');
+    Route::post('term/select', [TermSelectionController::class, 'store'])->name('term.select');
     Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
     Route::get('notifications/feed', [NotificationController::class, 'feed'])->name('notifications.feed');
     Route::post('notifications/read-all', [NotificationController::class, 'readAll'])->name('notifications.read-all');
@@ -233,6 +266,8 @@ Route::middleware(['auth'])->group(function () {
 require __DIR__.'/auth.php';
 
 Route::post('logout', function (Request $request) {
+    // Logging out ends the account's sessions in every browser and device, not only this one.
+    DB::table('sessions')->where('user_id', $request->user()->id)->delete();
     Auth::guard('web')->logout();
     $request->session()->invalidate();
     $request->session()->regenerateToken();

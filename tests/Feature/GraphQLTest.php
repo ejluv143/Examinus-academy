@@ -3,6 +3,7 @@
 use App\Models\DocumentVersion;
 use App\Models\ProjectStaff;
 use App\Models\Team;
+use App\Models\Term;
 use App\Models\User;
 use App\Services\ProjectService;
 use Illuminate\Http\UploadedFile;
@@ -85,7 +86,10 @@ test('the proposal is saved and only the Project Manager submits it', function (
     $other = $team->activeMembers()->where('role', '!=', 'pm')->first()->user;
     $adviser = User::factory()->faculty()->create();
 
-    $input = 'input: { title: "Crop Doctor", category: "web", scope: "s", limitations: "l", plan: "p", adviserId: '.$adviser->id.' }';
+    // Only a coordinator assigns the adviser; a student's save keeps whoever is assigned.
+    app(ProjectService::class)->assignAdviser($team, $adviser, User::factory()->coordinator()->create());
+
+    $input = 'input: { title: "Crop Doctor", category: "web", scope: "s", limitations: "l", plan: "p" }';
     $this->actingAs($other);
     gql("mutation { saveProposal($input) { title isComplete adviser { name } canSubmit } }")
         ->assertJsonPath('data.saveProposal.title', 'Crop Doctor')->assertJsonPath('data.saveProposal.adviser.name', $adviser->name)
@@ -110,7 +114,7 @@ test('a deliverable is uploaded with the multipart protocol and listed with its 
 
     $list = gql('{ deliverables { code isUpload versions { number note downloadUrl } } }')->json('data.deliverables');
     $d4 = collect($list)->firstWhere('code', 'D4');
-    expect($list)->toHaveCount(19)->and($d4['versions'])->toHaveCount(1)->and($d4['versions'][0]['note'])->toBe('first');
+    expect($list)->toHaveCount(13)->and($d4['versions'])->toHaveCount(1)->and($d4['versions'][0]['note'])->toBe('first');
 });
 
 test('a wrong file type is refused through the api', function () {
@@ -158,4 +162,17 @@ test('chat works through the api and keeps its access rules', function () {
     $this->actingAs($outsider);
     gql('query($c: ID!) { messages(conversationId: $c) { body } }', ['c' => $chat])->assertJsonPath('errors.0.message', 'You are not part of this chat.');
     gql('mutation($u: ID!) { startDirectChat(userId: $u) { id } }', ['u' => $a->id])->assertJsonPath('errors.0.message', 'You can only message your teammates and your adviser.');
+});
+
+test('a team created while the system defense term is picked belongs to that term, so staff there can see it', function () {
+    $sys = Term::create(['school_year' => '2026-2027', 'semester' => 1, 'track' => 'system', 'label' => 'AY 2026–2027 • Term 1', 'is_current' => true]);
+    $this->actingAs($this->student)->withSession(['viewing_term_id' => $sys->id]);
+
+    gql('mutation { createTeam(alias: "Water Refilling", role: "pm") { alias } }')->assertJsonPath('data.createTeam.alias', 'Water Refilling');
+    expect(Team::where('alias', 'Water Refilling')->first()->term_id)->toBe($sys->id);
+
+    gql('{ team { alias } }')->assertJsonPath('data.team.alias', 'Water Refilling');
+
+    $coordinator = User::factory()->coordinator()->create();
+    $this->actingAs($coordinator)->withSession(['viewing_term_id' => $sys->id])->get('/projects')->assertOk()->assertSee('Water Refilling');
 });

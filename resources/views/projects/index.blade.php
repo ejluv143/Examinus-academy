@@ -3,10 +3,10 @@
 
     $dots = ['draft' => 'bg-outline', 'proposed' => 'bg-blue-500', 'revision_requested' => 'bg-rose-500', 'approved_by_adviser' => 'bg-emerald-500'];
     $summary = [
-        ['Teams', $rows->count()],
-        ['Proposed', $statusCounts['proposed'] ?? 0],
-        ['Need revisions', $statusCounts['revision_requested'] ?? 0],
-        ['Approved', $statusCounts['approved_by_adviser'] ?? 0],
+        ['Teams', $rows->count(), 'groups'],
+        ['Proposed', $statusCounts['proposed'] ?? 0, 'send'],
+        ['Need revisions', $statusCounts['revision_requested'] ?? 0, 'rate_review'],
+        ['Approved', $statusCounts['approved_by_adviser'] ?? 0, 'task_alt'],
     ];
 @endphp
 
@@ -14,77 +14,99 @@
     <x-slot name="title">Projects</x-slot>
 
     <div class="mx-auto w-full max-w-6xl px-space-lg py-space-xl"
-        x-data="{ status: 'all', q: '', visible: {{ $rows->count() }},
+        x-data="{ status: 'all', q: '', showPast: false, visible: {{ $rows->count() }},
             count() { this.$nextTick(() => { this.visible = [...this.$root.querySelectorAll('li[data-row]')].filter(r => r.style.display !== 'none').length }) },
             reset() { this.status = 'all'; this.q = ''; this.count() } }"
-        x-effect="status; q; count()">
+        x-effect="status; q; showPast; count()">
 
-        <div class="flex flex-wrap items-center gap-x-space-sm gap-y-space-xs font-label-sm text-label-sm uppercase tracking-[0.14em] text-outline">
-            <span>Registry</span><span class="h-px w-6 bg-outline-variant"></span><span>{{ $term?->label ?? config('academy.term_label') }}</span>
-        </div>
-
-        <div class="mt-space-sm flex flex-col justify-between gap-space-md md:flex-row md:items-end">
-            <div>
-                <h1 class="font-heading text-[28px] font-semibold leading-[1.2] tracking-tight text-on-surface">Capstone <span class="text-primary">Projects</span></h1>
-                <p class="mt-space-xs font-body-md text-body-md text-secondary">Every team's project, adviser and where it stands.</p>
+        {{-- Banner: the registry's title and the four counts --}}
+        <header class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary via-primary to-primary-container p-space-lg text-on-primary shadow-sm">
+            <div class="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-white/10 blur-2xl"></div>
+            <div class="pointer-events-none absolute -bottom-28 left-1/3 h-60 w-60 rounded-full bg-white/10 blur-3xl"></div>
+            <div class="relative">
+                <div class="flex flex-wrap items-center gap-x-space-sm font-label-sm text-label-sm uppercase tracking-[0.16em] text-on-primary/80">
+                    <span>Registry</span><span class="h-px w-6 bg-on-primary/40"></span><span>{{ $term?->label ?? config('academy.term_label') }}</span>
+                </div>
+                <h1 class="mt-space-sm font-heading text-[32px] font-semibold leading-[1.15] tracking-tight">Capstone Projects</h1>
+                <p class="mt-space-xs font-body-md text-body-md text-on-primary/90">Every team's project, adviser and where it stands.</p>
             </div>
-            <dl class="flex gap-space-lg">
-                @foreach ($summary as [$label, $n])
-                    <div><dt class="font-label-sm text-label-sm text-outline">{{ $label }}</dt><dd class="font-heading text-[28px] font-light leading-none text-on-surface">{{ $n }}</dd></div>
+            <dl class="relative mt-space-lg grid grid-cols-2 gap-space-sm lg:grid-cols-4">
+                @foreach ($summary as [$label, $n, $icon])
+                    <div class="rounded-2xl bg-white/12 p-space-md ring-1 ring-white/20 backdrop-blur">
+                        <div class="flex items-center justify-between"><dd class="font-heading text-[34px] font-semibold leading-none tracking-tight">{{ $n }}</dd><span class="material-symbols-outlined text-[24px] text-on-primary/70">{{ $icon }}</span></div>
+                        <dt class="mt-space-sm font-label-md text-label-md font-semibold">{{ $label }}</dt>
+                    </div>
                 @endforeach
             </dl>
-        </div>
+        </header>
 
         @unless ($term)
             <div class="mt-space-xl rounded-xl bg-amber-50 p-space-md font-body-md text-body-md text-amber-900 ring-1 ring-amber-200">No term is open yet.</div>
         @elseif ($rows->isEmpty())
             <p class="mt-space-xl font-body-md text-body-md text-secondary">No teams to show yet. Teams appear here as students create them.</p>
         @else
-            <div class="mt-space-xl flex flex-col gap-space-md border-b border-outline-variant/40 pb-space-sm lg:flex-row lg:items-end lg:justify-between">
-                <nav class="flex flex-wrap gap-x-space-lg gap-y-space-xs" aria-label="Status">
-                    <button type="button" @click="status = 'all'" class="relative pb-2 font-label-md text-label-md transition-colors" :class="status === 'all' ? 'font-medium text-on-surface' : 'text-secondary hover:text-on-surface'">
-                        All <span class="ml-0.5 font-data-tabular text-data-tabular text-outline">{{ $rows->count() }}</span>
-                        <span class="absolute inset-x-0 -bottom-[13px] h-0.5 rounded-full bg-primary" x-show="status === 'all'" x-cloak></span>
+            <div class="mt-space-xl flex flex-col gap-space-md lg:flex-row lg:items-center lg:justify-between">
+                <nav class="flex flex-wrap gap-space-xs" aria-label="Status">
+                    <button type="button" @click="status = 'all'" class="inline-flex items-center gap-1.5 rounded-full px-space-md py-space-xs font-label-md text-label-md font-semibold transition-colors" :class="status === 'all' ? 'bg-primary text-on-primary shadow-sm' : 'bg-surface-container-lowest text-on-surface ring-1 ring-outline-variant/50 hover:bg-surface-container'">
+                        All <span class="font-data-tabular text-data-tabular opacity-70">{{ $rows->count() }}</span>
                     </button>
                     @foreach (ProjectStatus::cases() as $s)
-                        <button type="button" @click="status = '{{ $s->value }}'" class="relative pb-2 font-label-md text-label-md transition-colors" :class="status === '{{ $s->value }}' ? 'font-semibold text-on-surface' : 'text-secondary hover:text-on-surface'">
-                            {{ $s->label() }} <span class="ml-0.5 font-data-tabular text-data-tabular text-outline">{{ $statusCounts[$s->value] ?? 0 }}</span>
-                            <span class="absolute inset-x-0 -bottom-[13px] h-0.5 rounded-full bg-primary" x-show="status === '{{ $s->value }}'" x-cloak></span>
+                        <button type="button" @click="status = '{{ $s->value }}'" class="inline-flex items-center gap-1.5 rounded-full px-space-md py-space-xs font-label-md text-label-md font-semibold transition-colors" :class="status === '{{ $s->value }}' ? 'bg-primary text-on-primary shadow-sm' : 'bg-surface-container-lowest text-on-surface ring-1 ring-outline-variant/50 hover:bg-surface-container'">
+                            <span class="h-2 w-2 rounded-full {{ $dots[$s->value] }}"></span>{{ $s->label() }} <span class="font-data-tabular text-data-tabular opacity-70">{{ $statusCounts[$s->value] ?? 0 }}</span>
                         </button>
                     @endforeach
                 </nav>
-                <label class="flex items-center gap-1.5 text-outline focus-within:text-primary">
+                <label class="flex items-center gap-2 rounded-full bg-surface-container-lowest px-space-md py-space-xs text-outline ring-1 ring-outline-variant/50 focus-within:text-primary focus-within:ring-2 focus-within:ring-primary">
                     <span class="material-symbols-outlined text-[18px]">search</span>
-                    <input type="search" x-model="q" placeholder="Search code, title, team or adviser" aria-label="Search projects" class="w-64 border-0 border-b border-transparent bg-transparent px-0 py-1 font-body-sm text-body-sm text-on-surface placeholder:text-outline focus:border-primary focus:outline-none focus:ring-0">
+                    <input type="search" x-model="q" placeholder="Search code, title, team or adviser" aria-label="Search projects" class="w-64 border-0 bg-transparent p-0 font-body-sm text-body-sm text-on-surface placeholder:text-outline focus:outline-none focus:ring-0">
                 </label>
             </div>
 
-            <ul class="divide-y divide-outline-variant/40">
+            @php $pastCount = $rows->where('past', true)->count(); @endphp
+            @if ($pastCount)
+                <div class="mt-space-md flex items-center justify-between gap-space-sm rounded-xl bg-surface-container px-space-md py-space-xs">
+                    <span class="font-body-md text-body-md text-secondary"><span class="material-symbols-outlined align-middle text-[18px]">inventory_2</span> {{ $pastCount }} {{ str('team')->plural($pastCount) }} whose defense date has passed {{ $pastCount === 1 ? 'is' : 'are' }} archived.</span>
+                    <button type="button" @click="showPast = ! showPast" class="rounded-full px-space-sm py-1 font-label-md text-label-md font-semibold text-primary hover:bg-surface-container-high" x-text="showPast ? 'Hide past defenses' : 'Show past defenses'"></button>
+                </div>
+            @endif
+            <ul class="mt-space-lg grid grid-cols-1 gap-space-md md:grid-cols-2">
                 @foreach ($rows as $r)
                     @php
                         $team = $r['team']; $project = $r['project'];
                         $haystack = strtolower(($project?->code ?? '').' '.($project?->title ?? '').' '.$team->alias.' '.($r['adviser']?->name ?? '').' '.($r['lead']?->name ?? ''));
+                        $bar = ['draft' => 'bg-outline-variant', 'proposed' => 'bg-blue-500', 'revision_requested' => 'bg-rose-500', 'approved_by_adviser' => 'bg-emerald-500'][$r['status']->value];
                     @endphp
-                    <li data-row data-text="{{ $haystack }}" x-show="(status === 'all' || status === '{{ $r['status']->value }}') && ($el.dataset.text.includes(q.trim().toLowerCase()))">
-                        <a href="{{ route('projects.show', $team) }}" class="group grid grid-cols-1 items-center gap-x-space-lg gap-y-space-xs py-space-md transition-colors hover:bg-surface-container-low/60 md:grid-cols-12">
-                            <div class="md:col-span-5">
-                                <div class="font-data-tabular text-data-tabular text-outline">{{ $project?->code ?? 'Not submitted yet' }}</div>
-                                <div class="mt-0.5 font-title-md text-[15px] font-semibold leading-snug text-on-surface transition-colors group-hover:text-primary">{{ $project?->title ?: 'Untitled proposal' }}</div>
+                    <li data-row data-text="{{ $haystack }}" x-show="(status === 'all' || status === '{{ $r['status']->value }}') && ($el.dataset.text.includes(q.trim().toLowerCase())) && (showPast || {{ $r['past'] ? 'false' : 'true' }})">
+                        <a href="{{ route('projects.show', $team) }}" class="group relative block h-full overflow-hidden rounded-2xl bg-surface-container-lowest p-space-md pt-space-lg ring-1 ring-outline-variant/40 transition hover:-translate-y-0.5 hover:shadow-md hover:ring-primary/50">
+                            <span class="absolute inset-x-0 top-0 h-1.5 {{ $bar }}"></span>
+                            <div class="flex items-start justify-between gap-space-sm">
+                                <div class="min-w-0">
+                                    <div class="font-data-tabular text-data-tabular text-outline">{{ $project?->code ?? 'Not submitted yet' }}</div>
+                                    <div class="mt-0.5 font-title-md text-[17px] font-semibold leading-snug text-on-surface transition-colors group-hover:text-primary">{{ $project?->title ?: 'Untitled proposal' }}</div>
+                                </div>
+                                <span class="inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 font-label-sm text-label-sm font-semibold ring-1 ring-outline-variant/60"><span class="h-2 w-2 rounded-full {{ $dots[$r['status']->value] }}"></span>{{ $r['status']->label() }}</span>
                             </div>
-                            <div class="md:col-span-3">
-                                <div class="font-label-md text-label-md font-semibold text-on-surface">{{ $team->alias }}</div>
-                                <div class="font-body-sm text-body-sm text-secondary">{{ $r['lead']?->name ?? 'No lead' }} · {{ $team->activeMembers->count() }} {{ \Illuminate\Support\Str::plural('member', $team->activeMembers->count()) }}</div>
-                            </div>
-                            <div class="md:col-span-2">
-                                @if ($r['adviser'])
-                                    <div class="font-label-md text-label-md text-on-surface">{{ $r['adviser']->name }}</div><div class="font-body-sm text-body-sm text-secondary">Adviser</div>
-                                @else
-                                    <div class="font-label-md text-label-md text-amber-800">No adviser</div><div class="font-body-sm text-body-sm text-secondary">Adviser</div>
-                                @endif
-                            </div>
-                            <div class="flex items-center justify-between md:col-span-2 md:justify-end md:gap-space-sm">
-                                <span class="inline-flex items-center gap-1.5 font-label-md text-label-md text-on-surface"><span class="h-2 w-2 rounded-full {{ $dots[$r['status']->value] }}"></span>{{ $r['status']->label() }}</span>
-                                <span class="material-symbols-outlined text-[18px] text-outline opacity-0 transition-opacity group-hover:opacity-100">arrow_forward</span>
+                            @if ($project?->client)<p class="mt-1 flex items-center gap-1 font-body-sm text-body-sm text-secondary"><span class="material-symbols-outlined text-[16px]">apartment</span>{{ $project->client }}</p>@endif
+                            <div class="mt-space-md flex items-center justify-between gap-space-sm border-t border-outline-variant/40 pt-space-sm">
+                                <div class="flex min-w-0 items-center gap-space-sm">
+                                    <div class="flex -space-x-2">
+                                        @foreach ($team->activeMembers->take(4) as $m)
+                                            <span title="{{ $m->user->name }}" class="flex h-8 w-8 items-center justify-center rounded-full bg-primary-fixed font-label-sm text-label-sm font-bold text-primary ring-2 ring-surface-container-lowest">{{ mb_strtoupper(mb_substr($m->user->name, 0, 1)) }}</span>
+                                        @endforeach
+                                    </div>
+                                    <div class="min-w-0">
+                                        <div class="truncate font-label-md text-label-md font-semibold text-on-surface">{{ $team->alias }}</div>
+                                        <div class="truncate font-body-sm text-body-sm text-secondary">{{ $r['lead']?->name ?? 'No lead' }} · {{ $team->activeMembers->count() }} {{ \Illuminate\Support\Str::plural('member', $team->activeMembers->count()) }}</div>
+                                    </div>
+                                </div>
+                                <div class="shrink-0 text-right">
+                                    @if ($r['adviser'])
+                                        <div class="font-label-md text-label-md text-on-surface">{{ $r['adviser']->name }}</div>
+                                    @else
+                                        <div class="font-label-md text-label-md text-amber-800">No adviser</div>
+                                    @endif
+                                    <div class="font-body-sm text-body-sm text-secondary">Adviser</div>
+                                </div>
                             </div>
                         </a>
                     </li>

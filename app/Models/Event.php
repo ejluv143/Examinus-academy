@@ -35,6 +35,8 @@ class Event extends Model
             'subject_type' => $subject->getMorphClass(),
             'subject_id' => $subject->getKey(),
             'actor_id' => $actor?->id,
+            // Set when a super admin is viewing the app as someone else.
+            'impersonated_by' => app()->bound('session') ? session('impersonator_id') : null,
             'type' => $type,
             'before' => $before,
             'after' => $after,
@@ -49,5 +51,11 @@ class Event extends Model
     public function actor()
     {
         return $this->belongsTo(User::class, 'actor_id');
+    }
+
+    /** The super admin who was viewing as the actor, when there was one. */
+    public function impersonator()
+    {
+        return $this->belongsTo(User::class, 'impersonated_by');
     }
 }

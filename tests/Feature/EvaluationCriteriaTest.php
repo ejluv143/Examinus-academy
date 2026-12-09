@@ -15,6 +15,7 @@ use App\Services\ProjectService;
 use App\Support\IsoQualityCriteria;
 
 beforeEach(function () {
+    config(['grading.final_uses_criteria' => true]);
     $this->term = openTerm();
     $this->team = teamWith($this->term, 3);
     $this->coordinator = User::factory()->coordinator()->create();
@@ -118,12 +119,12 @@ test('a part whose weights do not add up to 100 stays a single score', function 
     $this->criteria->add('final', 'output', 'Half done', 50, null, null, null, $this->coordinator);
 
     expect($this->grading->rubric($this->final))->toBe([]);
-    $this->actingAs($this->panel[0])->get(route('evaluations.show', $this->final))->assertSee('out of 60')->assertDontSee('Half done');
+    $this->actingAs($this->panel[0])->get(route('evaluations.show', $this->final))->assertSee('Group Debugging')->assertDontSee('Half done');
 });
 
 test('panelists rate each criterion from 1 to 5 and the guides formula gives the points', function () {
     $this->criteria->loadDefaults('final', 'output', $this->coordinator);
-    $this->actingAs($this->panel[0])->get(route('evaluations.show', $this->final))->assertSee('worth 60 points')->assertSee('Functional suitability')->assertSee('All stated objectives and approved requirements are implemented.')->assertSee('Suggested evidence:');
+    $this->actingAs($this->panel[0])->get(route('evaluations.show', $this->final))->assertSee('EVALUATION FOR CAPSTONE FINAL DEFENSE')->assertSee('group grade (60%)')->assertSee('Functional suitability')->assertSee('All stated objectives and approved requirements are implemented.')->assertSee('Suggested evidence:');
 
     rateOutput($this, 5);
     $ids = RubricCriterion::pluck('id', 'label');
@@ -210,7 +211,6 @@ test('criteria apply to per-student parts too', function () {
     [$c1, $c2] = RubricCriterion::where('part', 'adviser')->pluck('id');
     $students = $this->team->activeMembers()->pluck('id');
 
-    $this->actingAs($this->adviser)->get(route('evaluations.show', $proposal))->assertSee('Initiative')->assertSee('Quality of work')->assertSee('worth 30 points');
     $this->grading->save($proposal, $this->adviser, ['adviser' => [(string) $c1 => [$students[0] => 5, $students[1] => 4, $students[2] => 3], (string) $c2 => [$students[0] => 5, $students[1] => 4, $students[2] => 1]]]);
 
     $by = collect($this->grading->summary($proposal->fresh())['students'])->pluck('values.adviser')->all();
@@ -225,6 +225,8 @@ test('with criteria the whole verdict still works end to end', function () {
     $summary = $this->grading->summary($this->final->fresh());
 
     expect($summary['students'][0]['total'])->toBe(68.0)->and($summary['students'][0]['verdict'])->toBe('Re-defense')->and($summary['ready'])->toBeTrue();
+    $this->actingAs($this->panel[0])->get(route('evaluations.show', $this->final))->assertOk()->assertSee('group grade (60%)')->assertSee('Issue verdict')->assertSee('The output should be consistent with the objectives')->assertDontSee('Suggested evidence:')->assertDontSee('5 · Excellent');
+    $this->actingAs($this->panel[1])->get(route('evaluations.show', $this->final))->assertOk()->assertDontSee('Issue verdict');
     $this->actingAs($this->panel[0])->post(route('evaluations.issue', $this->final))->assertSessionHasNoErrors();
     expect(Grade::count())->toBe(3)->and(Grade::first()->components['output'])->toBe(48);
 });
@@ -236,13 +238,13 @@ test('evaluators record findings and strangers cannot', function () {
     $data = ['characteristic' => 'Security', 'finding' => 'Role check missing on the grades page.', 'severity' => 'major', 'corrective_action' => 'Add a policy check and a test.'];
 
     $this->actingAs($this->panel[1])->post(route('evaluations.findings.add', $this->final), $data)->assertSessionHas('status');
-    $this->actingAs($this->adviser)->post(route('evaluations.findings.add', $this->final), $data)->assertSessionHas('status');
+    $this->actingAs($this->adviser)->post(route('evaluations.findings.add', $this->final), $data)->assertForbidden();   // an adviser reads the panel's results
     $this->actingAs($stranger)->post(route('evaluations.findings.add', $this->final), $data)->assertForbidden();
     $this->actingAs($this->team->activeMembers()->first()->user)->post(route('evaluations.findings.add', $this->final), $data)->assertForbidden();
 
-    expect(Finding::count())->toBe(2);
+    expect(Finding::count())->toBe(1);
     $this->actingAs($this->coordinator)->get(route('evaluations.show', $this->final))->assertSee('Role check missing on the grades page.')->assertSee('Add a policy check and a test.')->assertSee('Major');
-    expect(Event::where('type', 'finding.added')->count())->toBe(2);
+    expect(Event::where('type', 'finding.added')->count())->toBe(1);
 });
 
 test('findings are validated', function () {
@@ -250,6 +252,34 @@ test('findings are validated', function () {
     $this->actingAs($this->panel[0])->post(route('evaluations.findings.add', $this->final), ['finding' => 'x', 'severity' => 'huge', 'corrective_action' => 'x'])->assertSessionHasErrors('severity');
     $this->actingAs($this->panel[0])->post(route('evaluations.findings.add', $this->final), ['finding' => 'x', 'severity' => 'minor', 'corrective_action' => ''])->assertSessionHasErrors('corrective_action');
     expect(Finding::count())->toBe(0);
+});
+
+test('the person who raised an open finding can edit it, and the change is logged', function () {
+    $data = ['characteristic' => 'Security', 'finding' => 'Role check missing.', 'severity' => 'minor', 'corrective_action' => 'Add a check.'];
+    $this->actingAs($this->panel[1])->post(route('evaluations.findings.add', $this->final), $data);
+    $finding = Finding::sole();
+
+    $this->actingAs($this->panel[1])->put(route('evaluations.findings.update', $finding), ['characteristic' => '', 'finding' => 'Role check missing on grades.', 'severity' => 'major', 'corrective_action' => 'Add a policy and a test.'])
+        ->assertSessionHas('status')->assertSessionHasNoErrors();
+
+    expect($finding->fresh())->finding->toBe('Role check missing on grades.')->severity->toBe('major')->corrective_action->toBe('Add a policy and a test.')->characteristic->toBeNull()->status->toBe('open');
+    $event = Event::where('type', 'finding.updated')->sole();
+    expect($event->before['severity'])->toBe('minor')->and($event->after['severity'])->toBe('major');
+});
+
+test('findings cannot be edited by someone else, by a stranger, or once verified', function () {
+    $data = ['finding' => 'Role check missing.', 'severity' => 'minor', 'corrective_action' => 'Add a check.'];
+    $this->actingAs($this->panel[1])->post(route('evaluations.findings.add', $this->final), $data);
+    $finding = Finding::sole();
+    $edit = ['finding' => 'Changed.', 'severity' => 'major', 'corrective_action' => 'Changed.'];
+
+    $this->actingAs($this->panel[0])->put(route('evaluations.findings.update', $finding), $edit)->assertSessionHasErrors('finding_edit');
+    $this->actingAs(User::factory()->faculty()->create())->put(route('evaluations.findings.update', $finding), $edit)->assertForbidden();
+    $this->actingAs($this->panel[1])->put(route('evaluations.findings.update', $finding), ['finding' => '', 'severity' => 'major', 'corrective_action' => 'x'])->assertSessionHasErrors('finding');
+
+    $this->actingAs($this->panel[1])->post(route('evaluations.findings.verify', $finding));
+    $this->actingAs($this->panel[1])->put(route('evaluations.findings.update', $finding), $edit)->assertSessionHasErrors('finding_edit');
+    expect($finding->fresh()->finding)->toBe('Role check missing.')->and(Event::where('type', 'finding.updated')->count())->toBe(0);
 });
 
 test('an open critical finding blocks the verdict until it is verified', function () {
@@ -291,6 +321,98 @@ test('findings can be verified only by people on the evaluation', function () {
 test('the defense questions from the guide are shown to panelists', function () {
     $this->actingAs($this->panel[0])->get(route('evaluations.show', $this->final))->assertSee('Questions to ask at the defense')->assertSee('Who will maintain the system after the proponents graduate?');
     $this->actingAs($this->adviser)->get(route('evaluations.show', $this->final))->assertDontSee('Questions to ask at the defense');
+});
+
+// ---- paper form by default ---------------------------------------------------------------------------
+
+test('a final defense uses the official paper form by default, even when criteria exist', function () {
+    config(['grading.final_uses_criteria' => false]);
+    $this->criteria->loadDefaults('final', 'output', $this->coordinator);
+
+    expect($this->grading->rubric($this->final->fresh()))->toBe([]);
+    $this->actingAs($this->panel[0])->get(route('evaluations.show', $this->final))->assertOk()
+        ->assertSee('EVALUATION FOR CAPSTONE FINAL DEFENSE')->assertDontSee('Your scores')->assertDontSee('Functional suitability');
+});
+
+test('turning criteria on makes a final defense use them, and a defense keeps what it started with', function () {
+    $this->criteria->loadDefaults('final', 'output', $this->coordinator);
+    $this->actingAs($this->panel[0])->get(route('evaluations.show', $this->final))->assertOk()->assertSee('EVALUATION FOR CAPSTONE FINAL DEFENSE')->assertSee('Functional suitability')->assertSee('5 · Excellent')->assertDontSee('Your scores');
+
+    rateOutput($this, 5);
+    config(['grading.final_uses_criteria' => false]);
+
+    expect($this->grading->rubric($this->final->fresh()))->toHaveKey('output');
+    $this->actingAs($this->panel[0])->get(route('evaluations.show', $this->final))->assertOk()->assertSee('Functional suitability');
+});
+
+test('the downloadable form shows the scores the page shows', function () {
+    config(['grading.final_uses_criteria' => false]);
+    $member = $this->team->activeMembers()->first();
+
+    $this->actingAs($this->panel[0])->post(route('evaluations.save', $this->final), ['scores' => [
+        'output' => ['objectives' => 20, 'modules' => 21, 'debugging' => 7],
+        'oral' => ['comprehension' => [$member->id => 8], 'contribution' => [$member->id => 4], 'delivery' => [$member->id => 3]],
+        'skills' => ['demonstrated' => [$member->id => 17]],
+    ]])->assertSessionHasNoErrors();
+
+    $page = $this->actingAs($this->panel[0])->get(route('evaluations.form', $this->final))->assertOk();
+    $page->assertSee('>48<', false)->assertSee('>15<', false)->assertSee('>17<', false)->assertSee('>20<', false);
+});
+
+test('a student on the team can download the blank evaluation form, with no panel scores, and nobody else can', function () {
+    config(['grading.final_uses_criteria' => false]);
+    $member = $this->team->activeMembers()->first();
+    $this->actingAs($this->panel[0])->post(route('evaluations.save', $this->final), ['scores' => [
+        'output' => ['objectives' => 21, 'modules' => 22, 'debugging' => 8],
+        'oral' => ['comprehension' => [$member->id => 9], 'contribution' => [$member->id => 4], 'delivery' => [$member->id => 3]],
+        'skills' => ['demonstrated' => [$member->id => 17]],
+    ]])->assertSessionHasNoErrors();
+
+    $page = $this->actingAs($member->user)->get(route('student.defense.form', $this->final))->assertOk();
+    $page->assertSee('EVALUATION FOR CAPSTONE FINAL DEFENSE')->assertSee($member->user->name)->assertDontSee('>51<', false)->assertDontSee('>17<', false);
+
+    $this->actingAs($member->user)->get(route('student.dashboard'))->assertOk()->assertSee(route('student.defense.form', $this->final), false)->assertSee('Evaluation form (PDF)');
+    $this->actingAs(User::factory()->student()->create())->get(route('student.defense.form', $this->final))->assertForbidden();
+    $this->actingAs($this->panel[0])->get(route('student.defense.form', $this->final))->assertForbidden();
+    $proposal = Defense::create(['team_id' => $this->team->id, 'kind' => 'proposal', 'scheduled_at' => now()->addDay(), 'venue' => 'Hall B']);
+    $this->actingAs($member->user)->get(route('student.defense.form', $proposal))->assertNotFound();
+});
+
+test('once every score is in, the official output table can still be filled in and its points replace that panelist\'s ratings', function () {
+    $this->criteria->loadDefaults('final', 'output', $this->coordinator);
+    rateOutput($this, 5);
+    skillsAndOral($this);
+    expect($this->grading->summary($this->final->fresh())['ready'])->toBeTrue()
+        ->and($this->grading->summary($this->final->fresh())['students'][0]['values']['output'])->toBe(60.0);
+
+    $page = $this->actingAs($this->panel[0])->get(route('evaluations.show', $this->final))->assertOk();
+    $page->assertSee('The output should be consistent with the objectives')->assertSee('name="scores[output][objectives]"', false)->assertDontSee('5 · Excellent');
+
+    $this->actingAs($this->panel[0])->post(route('evaluations.save', $this->final), ['scores' => ['output' => ['objectives' => 20, 'modules' => 20, 'debugging' => 8]]])
+        ->assertSessionHasNoErrors();
+
+    // 48 from the chair's own items, 60 from each of the two other panelists' ratings.
+    expect($this->grading->summary($this->final->fresh())['students'][0]['values']['output'])->toBe(56.0)
+        ->and(EvaluationScore::where('scorer_id', $this->panel[0]->id)->where('part', 'output')->where('criterion', 'objectives')->value('score'))->toBe(20.0)
+        ->and(EvaluationScore::where('scorer_id', $this->panel[0]->id)->where('part', 'output')->whereIn('criterion', RubricCriterion::pluck('id')->map(fn ($id) => (string) $id))->count())->toBe(9);
+
+    $this->actingAs($this->panel[0])->post(route('evaluations.save', $this->final), ['scores' => ['output' => ['objectives' => 26]]])->assertSessionHasErrors('evaluation');
+});
+
+test('a coordinator reading a panelist\'s form sees the official output table, never the criteria rows, even while scoring is open', function () {
+    $this->criteria->loadDefaults('final', 'output', $this->coordinator);
+    rateOutput($this, 4, [$this->panel[0]]);
+    expect($this->grading->summary($this->final->fresh())['ready'])->toBeFalse();
+
+    $page = $this->actingAs($this->coordinator)->get(route('evaluations.show', ['defense' => $this->final, 'panelist' => $this->panel[0]->id]))->assertOk();
+    $page->assertSee('The output should be consistent with the objectives')->assertSee('Group Debugging')
+        ->assertDontSee('Functional suitability')->assertDontSee('Checklist and evidence')->assertDontSee('Very Good')->assertDontSee('name="scores[', false);
+    expect($this->grading->summaryFor($this->final->fresh(), $this->panel[0])['students'][0]['values']['output'])->toBe(48.0);
+});
+
+test('an adviser reads the panel results, read-only, with each panelist to pick', function () {
+    $this->actingAs($this->adviser)->get(route('evaluations.show', $this->final))->assertOk()->assertSee('Panel total')->assertSee('Read-only')->assertDontSee('Issue verdict');
+    $this->actingAs($this->adviser)->post(route('evaluations.issue', $this->final))->assertSessionHasErrors('evaluation');
 });
 
 // ---- names and weights of a whole part ----------------------------------------------------------------

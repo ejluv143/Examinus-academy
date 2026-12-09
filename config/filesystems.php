@@ -30,7 +30,20 @@ return [
 
     'disks' => [
 
-        'local' => [
+        // Uploads live here. Set UPLOADS_BUCKET (plus the UPLOADS_* keys) to keep them in S3-compatible storage
+        // (Supabase, R2, ...) instead of the server's disk, which hosts like Render wipe on every deploy.
+        'local' => env('UPLOADS_BUCKET') ? [
+            'driver' => 's3',
+            'key' => env('UPLOADS_KEY'),
+            'secret' => env('UPLOADS_SECRET'),
+            'region' => env('UPLOADS_REGION', 'auto'),
+            'bucket' => env('UPLOADS_BUCKET'),
+            'endpoint' => env('UPLOADS_ENDPOINT'),
+            'use_path_style_endpoint' => true,
+            'visibility' => 'private',
+            'throw' => false,
+            'report' => false,
+        ] : [
             'driver' => 'local',
             'root' => storage_path('app/private'),
             'serve' => true,

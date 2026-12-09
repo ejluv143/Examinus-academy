@@ -3,11 +3,18 @@
 use App\Enums\Permission;
 use App\Enums\UserRole;
 use App\Models\Event;
+use App\Models\ProjectRubric;
 use App\Models\Term;
 use App\Models\User;
 use App\Notifications\StaffInvitation;
+use App\Services\StorageProbe;
+use App\Services\SystemHealth;
+use Illuminate\Auth\Notifications\VerifyEmail;
+use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Livewire\Volt\Volt;
@@ -270,6 +277,36 @@ test('the add-staff form has no password field', function () {
     $this->actingAs($this->boss)->get('/super-admin/users')->assertOk()->assertSee('set their own password')->assertDontSee('name="password" required autocomplete="new-password" class="rounded-lg border-0 bg-surface');
 });
 
+test('connections fall back to the process list when SHOW STATUS has no count, and say so when nothing can be read', function () {
+    $fake = fn (array $answers) => new class($answers) extends SystemHealth
+    {
+        public function __construct(private array $answers) {}
+
+        protected function firstRow(string $sql): ?object
+        {
+            foreach ($this->answers as $needle => $answer) {
+                if (str_contains($sql, $needle)) {
+                    return $answer instanceof Throwable ? throw $answer : $answer;
+                }
+            }
+
+            return parent::firstRow($sql);
+        }
+    };
+
+    $mysql = $fake(['Threads_connected' => (object) ['Variable_name' => 'Threads_connected', 'Value' => '7']]);
+    expect($mysql->report()['database']['connections'])->toBe(7);
+
+    $tidb = $fake(['Threads_connected' => null, 'processlist' => (object) ['total' => 3]]);
+    expect($tidb->report()['database']['connections'])->toBe(3);
+
+    $none = $fake(['Threads_connected' => new RuntimeException('denied'), 'processlist' => new RuntimeException('denied')]);
+    expect($none->report()['database']['connections'])->toBeNull();
+
+    $this->app->instance(SystemHealth::class, $none);
+    $this->actingAs($this->boss)->get('/super-admin/system')->assertOk()->assertSee('Not readable on this database');
+});
+
 test('system health shows database usage', function () {
     $this->actingAs($this->boss)->get('/super-admin/system')->assertOk()
         ->assertSee('Database usage')->assertSee('Response time')->assertSee('Connections now')->assertSee('Storage used')->assertSee('Request Units');
@@ -283,4 +320,143 @@ test('the accounts list scrolls inside its own box', function () {
 test('the audit log scrolls inside its own box', function () {
     $this->actingAs($this->boss)->get('/super-admin/audit-log')->assertOk()
         ->assertSee('aria-label="Audit log entries"', false)->assertSee('overflow-y-auto', false)->assertSee('max-h-[62vh]', false);
+});
+
+// ---- The upload storage test ----
+
+test('the storage test writes, reads and deletes a file and says so', function () {
+    $disk = Storage::fake('probe');
+    app()->bind(StorageProbe::class, fn () => new StorageProbe(fn () => $disk));
+
+    $this->actingAs($this->boss)->post(route('super-admin.system.storage'))->assertRedirect(route('super-admin.system'));
+    $this->actingAs($this->boss)->get(route('super-admin.system'))->assertOk()->assertSee('Upload storage');
+
+    $result = null;
+    $this->actingAs($this->boss)->followingRedirects()->post(route('super-admin.system.storage'))
+        ->assertSee('Storage works')->assertSee('Write a test file')->assertSee('Delete it');
+    expect($disk->allFiles())->toBeEmpty()
+        ->and(Event::where('type', 'system.storage_checked')->count())->toBe(2);
+});
+
+test('the storage test shows the real reason when storage refuses, without the key or secret', function () {
+    config(['filesystems.disks.local.key' => 'AKIA-TOP-KEY', 'filesystems.disks.local.secret' => 'sup3r-s3cret-value']);
+    $broken = Mockery::mock(Filesystem::class);
+    $broken->shouldReceive('put')->andThrow(new RuntimeException('Forbidden: signature for AKIA-TOP-KEY with sup3r-s3cret-value does not match'));
+    app()->bind(StorageProbe::class, fn () => new StorageProbe(fn () => $broken));
+
+    $this->actingAs($this->boss)->followingRedirects()->post(route('super-admin.system.storage'))
+        ->assertSee('Storage has a problem')->assertSee('Forbidden: signature for')->assertSee('***')
+        ->assertDontSee('AKIA-TOP-KEY')->assertDontSee('sup3r-s3cret-value')->assertDontSee('Check its size');
+});
+
+test('the storage test says where uploads go and never prints credentials', function () {
+    config(['filesystems.disks.local' => ['driver' => 's3', 'key' => 'AKIA-TOP-KEY', 'secret' => 'sup3r-s3cret-value', 'region' => 'ap-southeast-1', 'bucket' => 'uploads', 'endpoint' => 'https://s3.example.test']]);
+
+    $this->actingAs($this->boss)->get(route('super-admin.system'))->assertOk()
+        ->assertSee('ap-southeast-1')->assertSee('uploads')->assertSee('https://s3.example.test')->assertSee('key and secret are set')
+        ->assertDontSee('AKIA-TOP-KEY')->assertDontSee('sup3r-s3cret-value');
+});
+
+test('only a super admin can run the storage test', function () {
+    foreach (['admin', 'coordinator', 'faculty', 'student'] as $role) {
+        $this->actingAs(User::factory()->{$role}()->create())->post(route('super-admin.system.storage'))->assertForbidden();
+    }
+});
+
+// ---- Resending the email confirmation ----
+
+test('an account that has not confirmed its email is tagged, and can be sent the link again', function () {
+    Notification::fake();
+    $student = User::factory()->unverified()->create(['name' => 'Adrian Stuck', 'email' => 'stuck@sic.edu.ph']);
+    $verified = User::factory()->create(['name' => 'Vera Fied']);
+
+    $page = $this->actingAs($this->boss)->get(route('super-admin.users.index'))->assertOk();
+    $page->assertSee('Email not confirmed')->assertSee(route('super-admin.users.verification', $student), false)
+        ->assertDontSee(route('super-admin.users.verification', $verified), false);
+
+    $this->actingAs($this->boss)->post(route('super-admin.users.verification', $student))->assertSessionHas('status');
+
+    Notification::assertSentTo($student, VerifyEmail::class);
+    expect(Event::where('type', 'user.verification_resent')->where('subject_id', $student->id)->where('actor_id', $this->boss->id)->count())->toBe(1);
+});
+
+test('the confirmation link is not sent twice within two minutes', function () {
+    Notification::fake();
+    $student = User::factory()->unverified()->create();
+
+    $this->actingAs($this->boss)->post(route('super-admin.users.verification', $student))->assertSessionHas('status');
+    $this->actingAs($this->boss)->post(route('super-admin.users.verification', $student))->assertSessionHasErrors('verification');
+
+    Notification::assertSentToTimes($student, VerifyEmail::class, 1);
+});
+
+test('nothing is sent to a confirmed or a deactivated account', function () {
+    Notification::fake();
+    $confirmed = User::factory()->create();
+    $off = User::factory()->unverified()->create(['deactivated_at' => now()]);
+
+    foreach ([$confirmed, $off] as $user) {
+        $this->actingAs($this->boss)->post(route('super-admin.users.verification', $user))->assertSessionHasErrors('verification');
+    }
+
+    Notification::assertNothingSent();
+    expect(Event::where('type', 'user.verification_resent')->count())->toBe(0);
+});
+
+test('a mail failure is reported and does not use up the wait', function () {
+    $student = User::factory()->unverified()->create();
+    Notification::shouldReceive('send')->andThrow(new RuntimeException('SMTP down'));
+    $this->actingAs($this->boss)->post(route('super-admin.users.verification', $student))->assertSessionHasErrors('verification');
+
+    expect(Event::where('type', 'user.verification_resent')->count())->toBe(0)
+        ->and(RateLimiter::tooManyAttempts('verification-resend:'.$student->id, 1))->toBeFalse();
+});
+
+test('the accounts list can show only the accounts that have not confirmed their email', function () {
+    User::factory()->unverified()->create(['name' => 'Waiting Wanda']);
+    User::factory()->create(['name' => 'Done Dana']);
+
+    $this->actingAs($this->boss)->get(route('super-admin.users.index', ['state' => 'unverified']))->assertOk()
+        ->assertSee('Waiting Wanda')->assertDontSee('Done Dana');
+});
+
+test('only a super admin can resend a confirmation email', function () {
+    $student = User::factory()->unverified()->create();
+    foreach (['admin', 'coordinator', 'faculty', 'student'] as $role) {
+        $this->actingAs(User::factory()->{$role}()->create())->post(route('super-admin.users.verification', $student))->assertForbidden();
+    }
+});
+
+test('a super admin switches a project rubric on and off, and it is audited', function () {
+    $this->actingAs($this->boss)->get('/super-admin/project-rubrics')->assertOk()->assertSee('Database Design and Development')->assertSee('Switch on');
+
+    $this->actingAs($this->boss)->post('/super-admin/project-rubrics/database/toggle')->assertRedirect();
+    expect(ProjectRubric::enabledKeys())->toBe(['database']);
+    expect(Event::where('type', 'rubric.toggled')->count())->toBe(1);
+
+    $this->actingAs($this->boss)->post('/super-admin/project-rubrics/database/toggle');
+    expect(ProjectRubric::enabledKeys())->toBe([]);
+
+    $this->actingAs($this->boss)->post('/super-admin/project-rubrics/nope/toggle')->assertNotFound();
+});
+
+test('every project rubric adds up to 100 and only a super admin can switch it', function () {
+    foreach (config('project_rubrics') as $rubric) {
+        expect(collect($rubric['criteria'])->sum('weight'))->toBe(100);
+    }
+    $this->actingAs(User::factory()->coordinator()->create())->post('/super-admin/project-rubrics/api/toggle')->assertForbidden();
+});
+
+test('staff pick which term the screens show, and a student cannot', function () {
+    $old = Term::factory()->create(['school_year' => '2025-2026', 'semester' => 2, 'label' => 'AY 2025–2026 • Term 2', 'is_current' => false]);
+
+    $this->actingAs($this->boss)->post('/term/select', ['term' => $old->id])->assertRedirect();
+    expect(session('viewing_term_id'))->toBe($old->id);
+    $this->get('/super-admin')->assertOk()->assertSee('AY 2025–2026 • Term 2');
+
+    $this->post('/term/select', ['term' => Term::current()->id]);
+    expect(session('viewing_term_id'))->toBeNull();
+
+    $this->actingAs(User::factory()->student()->create())->post('/term/select', ['term' => $old->id])->assertForbidden();
+    $this->actingAs($this->boss)->post('/term/select', ['term' => 9999])->assertSessionHasErrors('term');
 });

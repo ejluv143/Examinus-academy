@@ -11,23 +11,17 @@
     <x-slot name="title">Reports</x-slot>
 
     <div class="mx-auto w-full max-w-6xl px-space-lg py-space-xl" x-data="{ at: 'results' }">
-        <div class="flex flex-wrap items-center gap-x-space-sm gap-y-space-xs font-label-sm text-label-sm uppercase tracking-[0.14em] text-outline"><span>Reports</span><span class="h-px w-6 bg-outline-variant"></span><span>{{ $term?->label ?? config('academy.term_label') }}</span></div>
-
-        <div class="mt-space-sm flex flex-col justify-between gap-space-md md:flex-row md:items-end">
-            <div>
-                <h1 class="font-heading text-[28px] font-semibold leading-[1.2] tracking-tight text-on-surface">Term <span class="text-primary">reports</span></h1>
-                @if ($term && $report)
-                    @php $s = $report['summary']; @endphp
-                    <p class="mt-space-sm max-w-2xl font-body-md text-body-md leading-relaxed text-secondary"><span class="font-semibold text-on-surface">{{ $s['teams'] }} {{ str('team')->plural($s['teams']) }}</span> and {{ $s['students'] }} {{ str('student')->plural($s['students']) }}. <span class="font-semibold text-on-surface">{{ $s['verdicts'] }}</span> of {{ $s['defenses'] }} {{ str('defense')->plural($s['defenses']) }} {{ $s['defenses'] === 1 ? 'has' : 'have' }} a verdict, and <span class="font-semibold text-on-surface">{{ $s['approved'] }}</span> {{ $s['approved'] === 1 ? 'is' : 'are' }} fully approved.</p>
-                @endif
-            </div>
-            <div class="flex flex-wrap items-center gap-space-sm">
+        <x-page-banner :eyebrow="['Reports', $term?->label ?? config('academy.term_label')]" title="Term reports">
+            @if ($term && $report)
+                @php $s = $report['summary']; @endphp
+                <x-slot name="sub"><span class="font-semibold">{{ $s['teams'] }} {{ str('team')->plural($s['teams']) }}</span> and {{ $s['students'] }} {{ str('student')->plural($s['students']) }}. <span class="font-semibold">{{ $s['verdicts'] }}</span> of {{ $s['defenses'] }} {{ str('defense')->plural($s['defenses']) }} {{ $s['defenses'] === 1 ? 'has' : 'have' }} a verdict, and <span class="font-semibold">{{ $s['approved'] }}</span> {{ $s['approved'] === 1 ? 'is' : 'are' }} fully approved.</x-slot>
+            @endif
                 @if ($terms->count() > 1)
-                    <form method="GET"><label for="term" class="sr-only">Term</label><select id="term" name="term" onchange="this.form.submit()" class="cursor-pointer rounded-full border-0 bg-surface-container-low py-1.5 pl-4 pr-8 font-label-md text-label-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary">@foreach ($terms as $t)<option value="{{ $t->id }}" @selected($term?->id === $t->id)>{{ $t->label }}</option>@endforeach</select></form>
+                    <form method="GET"><label for="term" class="sr-only">Term</label><select id="term" name="term" onchange="this.form.submit()" class="cursor-pointer rounded-full border-0 bg-white py-1.5 pl-4 pr-8 font-label-md text-label-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary">@foreach ($terms as $t)<option value="{{ $t->id }}" @selected($term?->id === $t->id)>{{ $t->label }}</option>@endforeach</select></form>
                 @endif
                 @if ($term && $report)
                     <div class="relative" x-data="{ open: false }" @click.outside="open = false">
-                        <button type="button" @click="open = ! open" class="flex items-center gap-1.5 rounded-full bg-inverse-surface px-space-md py-2 font-label-md text-label-md text-inverse-on-surface transition-colors hover:bg-on-surface"><span class="material-symbols-outlined text-[18px]">download</span>Download<span class="material-symbols-outlined text-[18px]">expand_more</span></button>
+                        <button type="button" @click="open = ! open" class="flex items-center gap-1.5 rounded-full bg-white px-space-md py-2 font-label-md font-semibold text-label-md text-primary transition-opacity hover:opacity-90"><span class="material-symbols-outlined text-[18px]">download</span>Download<span class="material-symbols-outlined text-[18px]">expand_more</span></button>
                         <div x-show="open" x-cloak x-transition class="absolute right-0 z-20 mt-2 w-64 rounded-xl bg-surface-container-lowest py-space-xs shadow-lg ring-1 ring-outline-variant/40">
                             @foreach (['grades' => 'Grades per student', 'projects' => 'Teams and projects', 'workload' => 'Adviser and panel workload'] as $type => $label)
                                 <a href="{{ route('reports.export', ['type' => $type, 'term' => $term->id]) }}" class="flex items-center justify-between px-space-md py-space-sm font-body-md text-body-md text-on-surface hover:bg-surface-container-low"><span>{{ $label }} (.csv)</span><span class="material-symbols-outlined text-[18px] text-outline">table_view</span></a>
@@ -35,8 +29,7 @@
                         </div>
                     </div>
                 @endif
-            </div>
-        </div>
+        </x-page-banner>
 
         @unless ($term && $report)
             <div class="mt-space-xl rounded-xl bg-amber-50 p-space-md font-body-md text-body-md text-amber-900 ring-1 ring-amber-200">No term is open yet.</div>
@@ -151,7 +144,7 @@
                                     <li class="grid grid-cols-12 items-center gap-space-sm py-space-sm">
                                         <span class="col-span-12 font-label-md text-label-md font-semibold text-on-surface sm:col-span-4">{{ $f['name'] }}</span>
                                         <span class="col-span-4 font-body-md text-body-md text-secondary sm:col-span-2"><span class="font-data-tabular text-data-tabular font-semibold text-on-surface">{{ $f['advised'] }}</span> advised</span>
-                                        <span class="col-span-4 flex items-center gap-1.5 sm:col-span-3" title="Panels this term: {{ $f['panels'] }} of {{ $f['max'] }}"><span class="flex gap-0.5">@for ($i = 1; $i <= $f['max']; $i++)<span class="h-2 w-2 rounded-full {{ $i <= $f['panels'] ? ($f['panels'] >= $f['max'] ? 'bg-amber-500' : 'bg-primary') : 'bg-surface-container-high' }}"></span>@endfor</span><span class="font-data-tabular text-data-tabular text-secondary">{{ $f['panels'] }} panels</span></span>
+                                        <span class="col-span-4 flex items-center gap-1.5 sm:col-span-3" title="Panels this term: {{ $f['panels'] }}"><span class="font-data-tabular text-data-tabular text-secondary">{{ $f['panels'] }} panels</span></span>
                                         <span class="col-span-4 text-right font-body-sm text-body-sm text-secondary sm:col-span-3">{{ $f['onTrack'] }} of {{ $f['advised'] }} on track</span>
                                     </li>
                                 @endforeach

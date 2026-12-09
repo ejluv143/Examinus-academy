@@ -37,7 +37,7 @@ test('an adviser with no teams is told so', function () {
 
 test('the adviser menu has only adviser tools', function () {
     $this->actingAs($this->adviser)->get('/dashboard')
-        ->assertSee('My Teams')->assertSee('Journals')->assertSee('Consultations')->assertSee('Document Reviews')
+        ->assertSee('Projects')->assertDontSee('Form Reviews')->assertDontSee('Journals')->assertSee('Consultations')->assertDontSee('Document Reviews')
         ->assertSee('Evaluations')->assertDontSee('Assign Advisers')->assertDontSee('Panel Assignments')->assertDontSee('Approvals')->assertDontSee('Reports');
 });
 
@@ -54,10 +54,34 @@ test('the adviser approves a submitted proposal', function () {
     expect($event->actor_id)->toBe($this->adviser->id);
 });
 
+test('an adviser can send a proposal back for specific parts, with or without a comment', function () {
+    $this->project->update(['status' => ProjectStatus::Proposed]);
+
+    $this->actingAs($this->adviser)->post(route('projects.decide', $this->team), ['decision' => 'revise', 'sections' => ['title', 'client'], 'note' => 'Title is too broad.'])->assertRedirect();
+
+    $project = $this->project->fresh();
+    expect($project->status)->toBe(ProjectStatus::RevisionRequested)->and($project->revision_sections)->toBe(['title', 'client']);
+    $this->actingAs($this->adviser)->get(route('projects.show', $this->team))->assertOk()->assertSee('Revise: Title, Client');
+
+    $project->update(['status' => ProjectStatus::Proposed]);
+    $this->actingAs($this->adviser)->post(route('projects.decide', $this->team), ['decision' => 'revise', 'sections' => ['scope']])->assertRedirect();
+    expect($this->project->fresh()->revision_sections)->toBe(['scope']);
+
+    $this->project->fresh()->update(['status' => ProjectStatus::Proposed]);
+    $this->actingAs($this->adviser)->post(route('projects.decide', $this->team), ['decision' => 'revise', 'sections' => ['nonsense']])->assertSessionHasErrors('sections.0');
+});
+
+test('the adviser sees the whole proposal, the client and the team on the team page', function () {
+    $this->project->update(['client' => 'City Health Office']);
+
+    $this->actingAs($this->adviser)->get(route('projects.show', $this->team))->assertOk()
+        ->assertSee('City Health Office')->assertSee('Client');
+});
+
 test('requesting revision needs a reason and unlocks the proposal for the team', function () {
     $this->project->update(['status' => ProjectStatus::Proposed]);
 
-    $this->actingAs($this->adviser)->post(route('projects.decide', $this->team), ['decision' => 'revise'])->assertSessionHasErrors('note');
+    $this->actingAs($this->adviser)->post(route('projects.decide', $this->team), ['decision' => 'revise'])->assertSessionHasErrors('decision');
     $this->actingAs($this->adviser)->post(route('projects.decide', $this->team), ['decision' => 'revise', 'note' => 'Narrow the scope to one campus.'])->assertRedirect();
 
     $project = $this->project->fresh();
@@ -178,4 +202,21 @@ test('other advisers and others cannot read or acknowledge', function () {
     $this->actingAs($this->coordinator)->get(route('journals.index'))->assertForbidden();
     $this->actingAs($this->member->user)->post(route('journals.acknowledge', $entry))->assertForbidden();
     expect($entry->fresh()->isLocked())->toBeFalse();
+});
+
+test('an adviser can approve a proposal with a comment the team can read', function () {
+    $this->project->update(['status' => ProjectStatus::Proposed]);
+
+    $this->actingAs($this->adviser)->post(route('projects.decide', $this->team), ['decision' => 'approve', 'note' => 'Good title. Proceed.'])->assertRedirect();
+
+    $project = $this->project->fresh();
+    expect($project->status)->toBe(ProjectStatus::ApprovedByAdviser)->and($project->review_note)->toBe('Good title. Proceed.');
+    $this->actingAs($this->adviser)->get(route('projects.show', $this->team))->assertSee('Approved with a comment')->assertSee('Good title. Proceed.');
+});
+
+test('the adviser reads the journals inside the project page', function () {
+    $member = $this->team->activeMembers()->first();
+    Journal::create(['team_member_id' => $member->id, 'week_of' => now()->startOfWeek()->toDateString(), 'hours' => 4, 'body' => 'Built the queue screen.']);
+
+    $this->actingAs($this->adviser)->get(route('projects.show', $this->team))->assertOk()->assertSee('Built the queue screen.')->assertSee('Acknowledge');
 });

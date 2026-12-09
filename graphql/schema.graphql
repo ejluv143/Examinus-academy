@@ -157,6 +157,11 @@ type Member {
 input ProposalInput {
     title: String @rules(apply: ["max:255"])
     category: String @rules(apply: ["in:information_systems,web,mobile,multimedia,network,it_management"])
+    client: String @rules(apply: ["max:255"])
+    framework: String @rules(apply: ["max:255"])
+    database: String @rules(apply: ["max:255"])
+    controllers: String @rules(apply: ["max:500"])
+    sensors: String @rules(apply: ["max:500"])
     scope: String @rules(apply: ["max:5000"])
     limitations: String @rules(apply: ["max:5000"])
     plan: String @rules(apply: ["max:8000"])
@@ -168,6 +173,13 @@ type Project {
     code: String
     title: String
     category: String
+    "Who the system is for: the client the team types in."
+    client: String
+    "Technology to use: the framework or language, the database, and for IoT projects the controllers and sensors."
+    framework: String
+    database: String
+    controllers: String
+    sensors: String
     scope: String
     limitations: String
     plan: String
@@ -175,6 +187,8 @@ type Project {
     statusLabel: String!
     "Why the adviser sent the proposal back; empty once it is resubmitted."
     reviewNote: String
+    "Labels of the parts the adviser asked the team to revise."
+    revisionSections: [String!]!
     adviser: Person
     isComplete: Boolean!
     canEdit: Boolean!
@@ -190,6 +204,9 @@ type Deliverable {
     format: String!
     extensions: [String!]!
     isUpload: Boolean!
+    "True while earlier files are still missing, for example chapters 1 to 3 before the client letter and the needs assessment."
+    locked: Boolean!
+    lockedReason: String
     "submitted, revision_requested or approved; null until the first version."
     status: String
     statusLabel: String
@@ -227,6 +244,8 @@ type ReviewComment {
     mine: Boolean!
     "The PDF page it points to, when it points to one."
     page: Int
+    "The text the reviewer selected in the document, when the comment points at a spot."
+    quote: String
     body: String!
     resolved: Boolean!
     createdAt: DateTime!

@@ -37,7 +37,7 @@ test('guests are sent to login', function () {
 test('the coordinator sees the documents of every team, newest first', function () {
     $other = teamWith($this->term, 2);
     uploadFor($this->member, 'D4', 'first.pdf');
-    uploadFor($other->activeMembers()->first()->user, 'D6', 'second.pdf');
+    uploadFor($other->activeMembers()->first()->user, 'D21', 'second.pdf');
 
     $this->actingAs($this->coordinator)->get('/document-reviews')
         ->assertOk()->assertSeeText('Document Reviews')->assertSee('first.pdf')->assertSee('second.pdf')
@@ -82,7 +82,7 @@ test('the pdf is served inline only to people who may review it', function () {
 });
 
 test('a non-pdf file cannot be shown inline', function () {
-    $version = uploadFor($this->member, 'D10', 'proposal.docx');
+    $version = uploadFor($this->member, 'D18', 'proposal.zip');
 
     $this->actingAs($this->coordinator)->get(route('reviews.file', $version))->assertNotFound();
     $this->actingAs($this->coordinator)->get(route('reviews.show', $version))->assertOk()->assertSee("can't be read in the browser", false);
@@ -130,7 +130,7 @@ test('comments are validated and audited', function () {
 });
 
 test('page numbers are refused on files that are not pdfs', function () {
-    $version = uploadFor($this->member, 'D10', 'proposal.docx');
+    $version = uploadFor($this->member, 'D18', 'proposal.zip');
 
     $this->actingAs($this->adviser)->post(route('reviews.comment', $version), ['body' => 'Check the abstract.', 'page' => 2])->assertSessionHasErrors('review');
     $this->actingAs($this->adviser)->post(route('reviews.comment', $version), ['body' => 'Check the abstract.']);
@@ -149,17 +149,17 @@ test('an adviser cannot review another advisers team', function () {
     $this->actingAs($stranger)->post(route('reviews.resolve', Comment::sole()))->assertForbidden();
 });
 
-test('review activity shows on the project page and the sidebar has no fake badge', function () {
+test('the coordinator sidebar no longer lists Document Reviews or Diagrams (both are in the project)', function () {
     $version = uploadFor($this->member);
     $this->actingAs($this->adviser)->post(route('reviews.comment', $version), ['body' => 'Look here.', 'page' => 1]);
 
-    $this->actingAs($this->coordinator)->get(route('projects.show', $this->team))->assertSee('commented on a file');
-    $this->actingAs($this->coordinator)->get('/document-reviews')->assertSee('Document Reviews')->assertSee('aria-current="page"', false);
+    $this->actingAs($this->coordinator)->get('/document-reviews')->assertOk()
+        ->assertDontSee('href="'.route('reviews.index').'"', false)->assertDontSee('href="'.route('diagrams.index').'"', false);
 });
 
 test('a pdf can be opened in full view or in a new tab, a non-pdf has neither', function () {
     $pdf = uploadFor($this->member);
-    $docx = uploadFor($this->member, 'D10', 'proposal.docx');
+    $docx = uploadFor($this->member, 'D18', 'proposal.zip');
 
     $this->actingAs($this->coordinator)->get(route('reviews.show', $pdf))->assertSee('Full view')->assertSee('New tab')->assertSee('Exit')->assertSee('Hide comments');
     $this->actingAs($this->coordinator)->get(route('reviews.show', $docx))->assertDontSee('Full view')->assertDontSee('New tab');
@@ -256,7 +256,7 @@ test('the review workspace can be shown inside another page, without the app men
     $embedded->assertSee('Download')->assertSee(route('reviews.file', $version), false);
 
     $full = $this->get(route('reviews.show', $version))->assertOk();
-    $full->assertSee('All documents')->assertSee('Document Reviews')->assertDontSee('name="embed"', false);
+    $full->assertSee('All documents')->assertDontSee('name="embed"', false);
 });
 
 test('posting from inside the frame keeps the person in the frame, and posting from the full page does not', function () {
@@ -287,4 +287,139 @@ test('the frame shows only the final version, and strangers still cannot open it
     $stranger = User::factory()->faculty()->create();
     $this->actingAs($stranger)->get(route('reviews.show', ['version' => $v1, 'embed' => 1]))->assertForbidden();
     $this->actingAs($this->member)->get(route('reviews.show', ['version' => $v1, 'embed' => 1]))->assertForbidden();
+});
+
+// ---- Printing the comments, and Enter to post ----
+
+function panelistOn($team, $coordinator, string $name): User
+{
+    $panelist = User::factory()->faculty()->create(['name' => $name]);
+    $defense = Defense::firstOrCreate(['team_id' => $team->id, 'kind' => 'final'], ['scheduled_at' => now()->addDays(3)->setTime(9, 0), 'venue' => 'Room 1']);
+    app(PanelService::class)->assign($defense, $panelist, 'member', $coordinator);
+
+    return $panelist;
+}
+
+test('a panelist prints only their own comments, an adviser prints everyone\'s', function () {
+    $version = uploadFor($this->member);
+    $one = panelistOn($this->team, $this->coordinator, 'Prof Pia Panel');
+    $two = panelistOn($this->team, $this->coordinator, 'Prof Ben Board');
+    $this->actingAs($one)->post(route('reviews.comment', $version), ['body' => 'Pia says fix the abstract', 'page' => 3]);
+    $this->actingAs($two)->post(route('reviews.comment', $version), ['body' => 'Ben says cite more sources', 'page' => 7]);
+
+    $this->actingAs($one)->post('/mode', ['mode' => 'panel']);
+    $this->actingAs($one)->get(route('reviews.print', $version))->assertOk()
+        ->assertSee('Pia says fix the abstract')->assertDontSee('Ben says cite more sources')->assertSee('PDF page 3')->assertSee('1 comment');
+
+    $this->flushSession(); // the next person signs in with a fresh session, not the panelist's chosen mode
+    $this->actingAs($this->adviser)->get(route('reviews.print', $version))->assertOk()
+        ->assertSee('Pia says fix the abstract')->assertSee('Ben says cite more sources')->assertSee('Prof Ben Board')->assertSee('2 comments');
+});
+
+test('the team can print what the reviewers wrote, other teams cannot', function () {
+    $version = uploadFor($this->member);
+    $this->actingAs($this->adviser)->post(route('reviews.comment', $version), ['body' => 'Rewrite chapter two', 'page' => 12]);
+    $stranger = teamWith($this->term, 2)->activeMembers()->first()->user;
+
+    $this->actingAs($this->member)->get(route('student.submissions.comments', $version))->assertOk()
+        ->assertSee('Rewrite chapter two')->assertSee('Dr. Ada Adviser')->assertSee('PDF page 12');
+    $this->actingAs($stranger)->get(route('student.submissions.comments', $version))->assertForbidden();
+});
+
+test('the comment box posts on Enter and the workspace links to the printed report', function () {
+    $version = uploadFor($this->member);
+
+    $this->actingAs($this->adviser)->get(route('reviews.show', $version))->assertOk()
+        ->assertSee('Press Enter to post', false)->assertSee('requestSubmit', false)->assertSee(route('reviews.print', $version), false);
+});
+
+// ---- Comments on a selection inside the document ----
+
+function selectionJson(array $over = []): string
+{
+    return json_encode(array_merge(['page' => 5, 'quote' => 'The system shall record every violation.', 'rects' => [[0.1, 0.2, 0.5, 0.02], [0.1, 0.22, 0.3, 0.02]]], $over));
+}
+
+test('a comment on a selection keeps the quote and the boxes, and belongs to the selection\'s page', function () {
+    $version = uploadFor($this->member);
+
+    $this->actingAs($this->adviser)->post(route('reviews.comment', $version), ['body' => 'Say who records it', 'page' => 99, 'anchor' => selectionJson()])
+        ->assertSessionHasNoErrors();
+
+    $comment = Comment::latest('id')->first();
+    expect($comment->page)->toBe(5)
+        ->and($comment->anchor['quote'])->toBe('The system shall record every violation.')
+        ->and($comment->anchor['rects'])->toHaveCount(2);
+});
+
+test('a selection that is not valid is refused and nothing is posted', function (string $bad) {
+    $version = uploadFor($this->member);
+
+    $this->actingAs($this->adviser)->post(route('reviews.comment', $version), ['body' => 'x marks it', 'anchor' => $bad])
+        ->assertSessionHasErrors('review');
+
+    expect(Comment::count())->toBe(0);
+})->with([
+    'a box outside the page' => fn () => selectionJson(['rects' => [[0.9, 0.2, 0.5, 0.02]]]),
+    'no boxes' => fn () => selectionJson(['rects' => []]),
+    'an empty quote' => fn () => selectionJson(['quote' => '   ']),
+    'no page' => fn () => selectionJson(['page' => null]),
+    'a box that is not numbers' => fn () => selectionJson(['rects' => [['a', 'b', 'c', 'd']]]),
+]);
+
+test('the quote shows in the printed report, on the page and to the student', function () {
+    $version = uploadFor($this->member);
+    $this->actingAs($this->adviser)->post(route('reviews.comment', $version), ['body' => 'Say who records it', 'anchor' => selectionJson()]);
+
+    $this->actingAs($this->adviser)->get(route('reviews.print', $version))->assertSee('The system shall record every violation.');
+    $this->actingAs($this->adviser)->get(route('reviews.show', $version))->assertSee('The system shall record every violation.')->assertSee('data-comments', false);
+
+    $this->actingAs($this->member);
+    $versions = collect(test()->postJson('/graphql', ['query' => '{ deliverables { code versions { comments { quote page body } } } }'])->json('data.deliverables'))->firstWhere('code', 'D4')['versions'];
+    expect($versions[0]['comments'][0])->toMatchArray(['quote' => 'The system shall record every violation.', 'page' => 5, 'body' => 'Say who records it']);
+});
+
+test('the comment panel offers All, Open, Mine and Resolved with counts', function () {
+    $version = uploadFor($this->member);
+    $this->actingAs($this->adviser)->post(route('reviews.comment', $version), ['body' => 'First note.', 'page' => 1]);
+    $this->actingAs($this->coordinator)->post(route('reviews.comment', $version), ['body' => 'Second note.', 'page' => 2]);
+    $this->actingAs($this->adviser)->post(route('reviews.resolve', Comment::where('body', 'First note.')->sole()));
+
+    $page = $this->actingAs($this->adviser)->get(route('reviews.show', $version))->assertOk();
+    $page->assertSee('Filter comments')->assertSee('Mine')->assertSee('Resolved')
+        ->assertSee('{\u0022all\u0022:2,\u0022open\u0022:1,\u0022mine\u0022:1,\u0022resolved\u0022:1}', false);
+});
+
+test('the filter is not shown when there is a single comment', function () {
+    $version = uploadFor($this->member);
+    $this->actingAs($this->adviser)->post(route('reviews.comment', $version), ['body' => 'Only note.', 'page' => 1]);
+
+    $this->actingAs($this->adviser)->get(route('reviews.show', $version))->assertOk()->assertDontSee('Filter comments');
+});
+
+test('open comments on a page can be shown in the margin; resolved ones and those on no page stay in the panel', function () {
+    $version = uploadFor($this->member);
+    $this->actingAs($this->adviser)->post(route('reviews.comment', $version), ['body' => 'Open on page two.', 'page' => 2]);
+    $this->actingAs($this->adviser)->post(route('reviews.comment', $version), ['body' => 'Resolved on page one.', 'page' => 1]);
+    $this->actingAs($this->adviser)->post(route('reviews.comment', $version), ['body' => 'About the whole file.']);
+    $this->actingAs($this->adviser)->post(route('reviews.resolve', Comment::where('body', 'Resolved on page one.')->sole()));
+    [$open, $resolved, $general] = [Comment::where('body', 'Open on page two.')->sole(), Comment::where('body', 'Resolved on page one.')->sole(), Comment::where('body', 'About the whole file.')->sole()];
+
+    $this->actingAs($this->adviser)->get(route('reviews.show', $version))->assertOk()
+        ->assertSee('data-pdf-margin', false)->assertSee('Show the comments in the margin')
+        ->assertSee('data-card="'.$open->id.'" data-page="2"', false)
+        ->assertDontSee('data-card="'.$resolved->id.'"', false)
+        ->assertDontSee('data-card="'.$general->id.'"', false);
+});
+
+test('approving the final manuscript makes the team ready for a defense schedule and tells the coordinator', function () {
+    $project = $this->team->fresh()->project;
+    $version = uploadFor($this->member, 'D15', 'final.pdf');
+    expect($project->fresh()->readyForFinalDefense())->toBeFalse();
+
+    $this->actingAs($this->adviser)->get(route('reviews.show', $version))->assertSee('Approve for final defense');
+    $this->actingAs($this->adviser)->post(route('reviews.approve', $version))->assertSessionHasNoErrors();
+
+    expect($project->fresh()->readyForFinalDefense())->toBeTrue();
+    $this->actingAs($this->coordinator)->get(route('projects.show', $this->team))->assertSee('Ready for defense schedule');
 });

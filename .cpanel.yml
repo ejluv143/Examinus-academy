@@ -1,0 +1,9 @@
+# cPanel Git Version Control: Pull or Deploy → "Deploy HEAD Commit" runs these tasks in the repository clone.
+# scripts/cpanel-deploy.sh builds the app (Composer packages, and CSS and JS, which needs Node.js on the server),
+# copies it to ~/sites/examinus-academy (keeping .env and storage/), migrates and caches. The domain's document
+# root must be ~/sites/examinus-academy/public; the script checks this.
+# Paths and binaries: ~/.examinus-academy-deploy. Steps: docs/deploy-cpanel.md.
+---
+deployment:
+  tasks:
+    - /bin/bash scripts/cpanel-deploy.sh

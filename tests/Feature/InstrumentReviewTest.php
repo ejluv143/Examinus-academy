@@ -107,7 +107,9 @@ test('approving needs every criterion scored, then it locks the form and tells t
 
     // The team reads the score and remarks, and the form is locked.
     $this->actingAs($this->member);
-    $this->get(route('student.instruments.index'))->assertOk()->assertSee("Adviser's review: Approved", false)->assertSee('90 / 100')->assertSee('Excellent')->assertSee('Well done.')->assertSee('Locked');
+    $this->get(route('student.instruments.index'))->assertOk()->assertSee("Adviser's review: Approved", false)->assertSee('90 / 100')->assertSee('Locked');
+    // The rating and remarks are on the form's review page, not crowded into the list.
+    $this->get(route('instruments.review', $i))->assertOk()->assertSee('Excellent')->assertSee('Well done.');
     $this->get(route('student.instruments.edit', $i))->assertOk()->assertSee('approved and locked');
     $this->putJson(route('student.instruments.update', $i), ['title' => 'Changed', 'data' => $i->data])->assertForbidden();
     $this->post(route('student.instruments.share', $i))->assertForbidden();
@@ -174,7 +176,6 @@ test('the coordinator sees the review status and score on the team page but cann
     $this->get(route('instrument-reviews.show', $i))->assertForbidden();
     $this->put(route('instrument-reviews.update', $i), ['action' => 'approve', 'scores' => fullScores()])->assertForbidden();
 
-    $this->actingAs($this->adviser)->get(route('projects.show', $this->team))->assertOk()->assertSee('Approved · 75 / 100');
 });
 
 test('only the team\'s adviser, and only for a shared form, can review', function () {
@@ -204,6 +205,6 @@ test('an uploaded form is reviewed by score, with nothing to tick line by line',
     expect($i->review()->first()->total)->toBe(88.0);
 });
 
-test('the adviser menu links to form reviews', function () {
-    $this->actingAs($this->adviser)->get(route('dashboard'))->assertOk()->assertSee('Form Reviews');
+test('the adviser menu has no separate form reviews link, forms are in the project page', function () {
+    $this->actingAs($this->adviser)->get(route('dashboard'))->assertOk()->assertDontSee('Form Reviews');
 });

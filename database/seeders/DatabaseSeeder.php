@@ -40,6 +40,7 @@ class DatabaseSeeder extends Seeder
 
         $accounts = [
             ['dev@example.test', 'Dev Coordinator', UserRole::Coordinator, null],
+            ['super@example.test', 'Dev Super Admin', UserRole::SuperAdmin, null],
             ['student@example.test', 'Demo Student', UserRole::Student, '2026-00001'],
             ['student2@example.test', 'Maria Santos', UserRole::Student, '2026-00002'],
             ['student3@example.test', 'Paolo Reyes', UserRole::Student, '2026-00003'],

@@ -10,11 +10,15 @@ return [
     // Students must register with an address on this domain.
     'school_email_domain' => env('ACADEMY_SCHOOL_EMAIL_DOMAIN', 'sic.edu.ph'),
 
-    // The most defense panels one faculty member may sit on in a term (a coordinator setting).
-    'panel_max_load' => (int) env('ACADEMY_PANEL_MAX_LOAD', 5),
+    // Email confirmation after sign-up. Temporarily OFF while the Gmail sender is being fixed: nobody has to open a confirmation
+    // link and every account counts as confirmed. Turn it back on with ACADEMY_REQUIRE_EMAIL_VERIFICATION=true (mail must work).
+    'require_email_verification' => (bool) env('ACADEMY_REQUIRE_EMAIL_VERIFICATION', false),
 
     // Largest file a team may upload as one deliverable version, in kilobytes (PHP's upload_max_filesize must allow it).
     'upload_max_kb' => (int) env('ACADEMY_UPLOAD_MAX_KB', 20480),
+
+    // Chapters 1 to 3 stay closed until the signed client letter and the needs assessment are uploaded. Turn off with ACADEMY_REQUIRE_PREREQUISITES=false.
+    'require_prerequisites' => (bool) env('ACADEMY_REQUIRE_PREREQUISITES', true),
 
     // The Claude / Gemini CLI / Codex connector is a local program that runs next to the app (php artisan mcp:start).
     // It is for development machines; on a hosted site teachers cannot start it, so hide it there with ACADEMY_MCP_ENABLED=false.

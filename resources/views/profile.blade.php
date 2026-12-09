@@ -47,7 +47,7 @@
         <section class="mt-space-xl border-t border-outline-variant/40 pt-space-lg">
             <h2 class="font-heading text-[18px] font-semibold text-on-surface">Details</h2>
             <p class="mt-1 font-body-sm text-body-sm text-secondary">Your name and email. Changing the email means verifying it again.</p>
-            <div class="mt-space-md max-w-xl"><livewire:profile.update-profile-information-form /></div>
+            <div class="mt-space-md max-w-xl">@if (session('impersonator_id'))<x-impersonation-locked /> @else <livewire:profile.update-profile-information-form /> @endif</div>
         </section>
 
         @if ($context)

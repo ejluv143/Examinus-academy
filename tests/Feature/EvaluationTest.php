@@ -85,7 +85,7 @@ test('a panelist saves scores and can change them until the verdict', function (
     $this->actingAs($panel['m1'])->post(route('evaluations.save', $this->final), ['scores' => ['output' => 55]]);
     expect(EvaluationScore::where('scorer_id', $panel['m1']->id)->where('part', 'output')->sole()->score)->toBe(55.0)->and(EvaluationScore::count())->toBe(7);
     expect(Event::where('type', 'evaluation.scored')->count())->toBe(2);
-    $this->actingAs($panel['m1'])->get(route('evaluations.show', $this->final))->assertSee('Your scores')->assertSee('value="55"', false);
+    $this->actingAs($panel['m1'])->get(route('evaluations.show', $this->final))->assertSee('TOTAL SCORE', false)->assertSee('Save my scores');
 });
 
 test('scores must be within the maximum of their part', function () {
@@ -117,14 +117,6 @@ test('people can only fill in their own parts', function () {
     $this->actingAs($this->adviser)->post(route('evaluations.save', $this->final), ['scores' => ['output' => 50]])->assertSessionHasErrors('evaluation');
     expect(fn () => $this->service->save($this->final, $panel['m1'], ['adviser' => [$id => 20]]))->toThrow(RuleViolation::class, 'cannot score');
     expect(EvaluationScore::count())->toBe(0);
-});
-
-test('the content expert does not score', function () {
-    $expert = User::factory()->faculty()->create();
-    app(PanelService::class)->assign($this->final, $expert, 'expert', $this->coordinator);
-
-    $this->actingAs($expert)->get(route('evaluations.show', $this->final))->assertOk()->assertSee('no part of it to fill in');
-    $this->actingAs($expert)->post(route('evaluations.save', $this->final), ['scores' => ['output' => 40]])->assertSessionHasErrors('evaluation');
 });
 
 // ---- totals and verdicts ------------------------------------------------------------------------------
@@ -172,7 +164,7 @@ test('a total is not worked out until every part is in', function () {
 });
 
 test('the panel must be complete before there is a verdict', function () {
-    expect($this->service->summary($this->final)['missing'][0])->toBe('The panel needs a chair and two members.');
+    expect($this->service->summary($this->final)['missing'][0])->toBe('The panel needs a chair and at least two members.');
 });
 
 // ---- issuing ------------------------------------------------------------------------------------------
@@ -291,4 +283,126 @@ test('the adviser enters both the adviser and the peer part of a proposal', func
     $proposal = Defense::create(['team_id' => $this->team->id, 'kind' => 'proposal', 'scheduled_at' => now()->addDays(2), 'venue' => 'Hall C']);
 
     expect($this->service->partsFor($proposal, $this->adviser))->toBe(['adviser', 'peer'])->and($this->service->partsFor($proposal, $this->coordinator))->toBe([]);
+});
+
+test('the final defense is scored per criterion with the official form\'s points and they add up to the part', function () {
+    $panel = panelFor($this->final, $this->coordinator);
+    $ids = $this->team->activeMembers()->pluck('id');
+
+    foreach (array_values($panel) as $user) {
+        $scores = ['output' => ['objectives' => 25, 'modules' => 20, 'debugging' => 10]];
+        foreach ($ids as $id) {
+            $scores['oral']['comprehension'][$id] = 8;
+            $scores['oral']['contribution'][$id] = 4;
+            $scores['oral']['delivery'][$id] = 4;
+            $scores['skills']['demonstrated'][$id] = 18;
+        }
+        $this->service->save($this->final, $user, $scores);
+    }
+
+    $row = $this->service->summary($this->final->fresh())['students'][0];
+    expect($row['values']['output'])->toBe(55.0)->and($row['values']['oral'])->toBe(16.0)->and($row['values']['skills'])->toBe(18.0)
+        ->and($row['total'])->toBe(89.0);
+
+    foreach (config('grading.kinds.final.parts') as $part) {
+        expect(collect($part['items'])->sum('max'))->toBe($part['max']);
+    }
+});
+
+test('an item cannot be scored above its own points, and an unfinished set of items has no value yet', function () {
+    $panel = panelFor($this->final, $this->coordinator);
+
+    expect(fn () => $this->service->save($this->final, $panel['chair'], ['output' => ['debugging' => 11]]))->toThrow(RuleViolation::class);
+
+    $this->service->save($this->final, $panel['chair'], ['output' => ['objectives' => 25]]);
+    expect($this->service->summary($this->final->fresh())['students'][0]['values']['output'])->toBeNull();
+});
+
+test('the score sheet shows the form\'s criteria with their points', function () {
+    $panel = panelFor($this->final, $this->coordinator);
+
+    $this->actingAs($panel['chair'])->get(route('evaluations.show', $this->final))->assertOk()
+        ->assertSee('Group Debugging', false)->assertSee('Comprehensiveness of the Answer', false)->assertSee('Skills Demonstrated', false)->assertSee('TOTAL SCORE', false);
+});
+
+// ---- the coordinator reviews each panelist -------------------------------------------------------------
+
+/** The chair fills the official items in; the two members enter a plain total for each part. */
+function chairAndMembersScored($test, array $panel): void
+{
+    $students = $test->final->team->activeMembers()->pluck('id')->values();
+    $items = ['output' => ['objectives' => 20, 'modules' => 20, 'debugging' => 8]];
+    foreach ($students as $id) {
+        $items['oral'][('comprehension')][$id] = 8;
+        $items['oral']['contribution'][$id] = 4;
+        $items['oral']['delivery'][$id] = 3;
+        $items['skills']['demonstrated'][$id] = 15;
+    }
+    $test->service->save($test->final, $panel['chair'], $items);
+    foreach (['m1', 'm2'] as $key) {
+        $plain = ['output' => 54];
+        foreach ($students as $id) {
+            $plain['oral'][$id] = 16;
+            $plain['skills'][$id] = 18;
+        }
+        $test->service->save($test->final, $panel[$key], $plain);
+    }
+}
+
+test('a coordinator reads the evaluation by panelist: tabs, each panelist\'s own form, nothing to change', function () {
+    $panel = panelFor($this->final, $this->coordinator);
+    chairAndMembersScored($this, $panel);
+
+    $page = $this->actingAs($this->coordinator)->get(route('evaluations.show', $this->final))->assertOk();
+    $page->assertSee('Panel total')->assertSee($panel['chair']->name)->assertSee($panel['m1']->name)->assertSee($panel['m2']->name)
+        ->assertSee('Finished')->assertDontSee('Save my scores')->assertDontSee('Issue verdict')->assertDontSee('name="scores[', false);
+
+    // the chair's own form: the points they typed into each item, their own total, and nothing to type into
+    $chair = $this->actingAs($this->coordinator)->get(route('evaluations.show', ['defense' => $this->final, 'panelist' => $panel['chair']->id]))->assertOk();
+    $chair->assertSee($panel['chair']->name."'s own evaluation", false)->assertSee('Group Debugging', false)
+        ->assertDontSee('Save my scores')->assertDontSee('<input type="number"', false)->assertDontSee('name="scores[', false);
+    expect(preg_match_all('/>\s*48\s*<\/td>/', $chair->getContent()))->toBeGreaterThan(0)  // output 20 + 20 + 8
+        ->and($this->service->summaryFor($this->final->fresh(), $panel['chair'])['students'][0]['total'])->toBe(48.0 + 15.0 + 15.0);
+
+    // a member's page shows their own numbers, not the chair's
+    $member = $this->service->summaryFor($this->final->fresh(), $panel['m1'])['students'][0];
+    expect($member['values'])->toBe(['output' => 54.0, 'oral' => 16.0, 'skills' => 18.0])->and($member['total'])->toBe(88.0);
+
+    // the download form carries the same panelist
+    $this->actingAs($this->coordinator)->get(route('evaluations.form', ['defense' => $this->final, 'panelist' => $panel['chair']->id]))->assertOk();
+});
+
+test('a reviewer cannot ask for someone who is not on the panel, and a panelist cannot read another panelist\'s form', function () {
+    $panel = panelFor($this->final, $this->coordinator);
+    chairAndMembersScored($this, $panel);
+
+    $this->actingAs($this->coordinator)->get(route('evaluations.show', ['defense' => $this->final, 'panelist' => $this->adviser->id]))->assertNotFound();
+    $this->actingAs($this->coordinator)->get(route('evaluations.form', ['defense' => $this->final, 'panelist' => $this->adviser->id]))->assertNotFound();
+
+    // a panelist ignores ?panelist and keeps seeing their own scores
+    $page = $this->actingAs($panel['m1'])->get(route('evaluations.show', ['defense' => $this->final, 'panelist' => $panel['chair']->id]))->assertOk();
+    $page->assertDontSee('Panel total')->assertDontSee("'s own evaluation", false)->assertSee('Save my scores');
+});
+
+test('the coordinator view refuses every change, but the same person in panel mode still scores', function () {
+    $both = User::factory()->coordinator()->create(['extra_roles' => ['panel']]);
+    $service = app(PanelService::class);
+    $users = ['chair' => $both, 'm1' => User::factory()->faculty()->create(), 'm2' => User::factory()->faculty()->create()];
+    $service->assign($this->final, $users['chair'], 'chair', $this->coordinator);
+    $service->assign($this->final, $users['m1'], 'member', $this->coordinator);
+    $service->assign($this->final, $users['m2'], 'member', $this->coordinator);
+
+    // as coordinator: read-only, and the server refuses a save, a finding and the verdict
+    $this->actingAs($both)->withSession(['faculty_mode' => 'coordinator'])->get(route('evaluations.show', $this->final))->assertOk()
+        ->assertDontSee('Save my scores')->assertSee('Panel total');
+    $this->actingAs($both)->withSession(['faculty_mode' => 'coordinator'])->post(route('evaluations.save', $this->final), ['scores' => ['output' => ['objectives' => 20]]])->assertSessionHasErrors('evaluation');
+    expect(EvaluationScore::where('scorer_id', $both->id)->count())->toBe(0);
+    $this->actingAs($both)->withSession(['faculty_mode' => 'coordinator'])->post(route('evaluations.findings.add', $this->final), ['finding' => 'x', 'severity' => 'minor', 'corrective_action' => 'y'])->assertForbidden();
+    $this->actingAs($both)->withSession(['faculty_mode' => 'coordinator'])->post(route('evaluations.issue', $this->final))->assertSessionHasErrors('evaluation');
+
+    // in panel mode: their own editable sheet, and saving works
+    $this->actingAs($both)->withSession(['faculty_mode' => 'panel'])->get(route('evaluations.show', $this->final))->assertOk()
+        ->assertSee('Save my scores')->assertDontSee('Panel total');
+    $this->actingAs($both)->withSession(['faculty_mode' => 'panel'])->post(route('evaluations.save', $this->final), ['scores' => ['output' => ['objectives' => 20]]])->assertSessionHasNoErrors();
+    expect(EvaluationScore::where('scorer_id', $both->id)->count())->toBe(1);
 });

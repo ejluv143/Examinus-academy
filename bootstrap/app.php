@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\BlockWhileImpersonating;
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\EnsureUserHasPermission;
 use App\Http\Middleware\EnsureUserHasRole;
@@ -22,6 +23,9 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         $middleware->appendToGroup('web', EnsureAccountIsActive::class);
+
+        // While a super admin is viewing as someone else, sign-in and key settings are locked.
+        $middleware->appendToGroup('web', BlockWhileImpersonating::class);
 
         // A per-person (or per-address) baseline on every page and Livewire call; see App\Support\RateLimits.
         $middleware->appendToGroup('web', 'throttle:web');

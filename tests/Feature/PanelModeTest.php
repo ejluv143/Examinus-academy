@@ -11,7 +11,6 @@ use App\Services\ProjectService;
 use App\Support\FacultyMode;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 
 function defenseFor($team, $when = null, string $venue = 'Room 1')
 {
@@ -52,7 +51,7 @@ test('switching to panel mode changes the dashboard and the menu, and back again
         ->assertDontSee('Journals')->assertDontSee('Log consultation');
 
     $this->actingAs($this->teacher)->post('/mode', ['mode' => 'adviser']);
-    $this->actingAs($this->teacher)->get('/dashboard')->assertSee('Adviser Dashboard')->assertSee('Journals');
+    $this->actingAs($this->teacher)->get('/dashboard')->assertSee('Adviser Dashboard')->assertDontSee('Journals');
 });
 
 test('a teacher who advises nobody but sits on a panel starts in panel mode', function () {
@@ -106,10 +105,11 @@ test('both kinds of team stay reachable by address whatever the mode', function 
     $this->actingAs($this->teacher)->get("/projects/{$this->other->id}")->assertForbidden();
 });
 
-test('only faculty can switch, and only between the two modes', function () {
+test('only faculty can switch, and only between the views their account holds', function () {
     $this->actingAs($this->coordinator)->post('/mode', ['mode' => 'panel'])->assertForbidden();
     $this->actingAs(User::factory()->student()->create())->post('/mode', ['mode' => 'panel'])->assertForbidden();
-    $this->actingAs($this->teacher)->post('/mode', ['mode' => 'coordinator'])->assertSessionHasErrors('mode');
+    $this->actingAs($this->teacher)->post('/mode', ['mode' => 'coordinator'])->assertForbidden();
+    $this->actingAs($this->teacher)->post('/mode', ['mode' => 'boss'])->assertSessionHasErrors('mode');
 
     $this->actingAs($this->coordinator)->get('/projects')->assertOk()->assertDontSee('Working as', false);
     expect(FacultyMode::isPanel($this->coordinator))->toBeFalse();
@@ -127,7 +127,7 @@ test('an empty panel mode says so', function () {
     $this->actingAs($nobody)->withSession(['faculty_mode' => 'panel'])->get('/dashboard')->assertSee('You are not on any panel yet');
 });
 
-test('a panel member does not see consultations and attendance, but the adviser and the coordinator still do', function () {
+test('the team page has no consultations log or activity list for anyone', function () {
     foreach ([$this->paneled, $this->advised] as $team) {
         $project = app(ProjectService::class)->forTeam($team);
         $student = $team->activeMembers()->first()->user;
@@ -135,17 +135,15 @@ test('a panel member does not see consultations and attendance, but the adviser 
         Event::record('project.saved', $project, $student, null, []);
     }
 
-    $activity = fn ($response) => strip_tags(Str::between($response->getContent(), 'Activity</h2>', '</section>'));
-
     // The teacher sits on the panel of one team and advises the other.
     $page = $this->actingAs($this->teacher)->get(route('projects.show', $this->paneled))->assertOk();
     $page->assertDontSee('Consultations and attendance')->assertDontSee('>Activity</h2>', false)->assertDontSee('saved the proposal draft');
 
-    $page = $this->get(route('projects.show', $this->advised))->assertOk()->assertSee('Consultations and attendance');
-    expect($activity($page))->toContain('started a consultation');
+    // The adviser's team page has no activity list or consultations log; those live in their own pages.
+    $this->get(route('projects.show', $this->advised))->assertOk()->assertDontSee('>Activity</h2>', false);
 
-    $page = $this->actingAs($this->coordinator)->get(route('projects.show', $this->paneled))->assertOk()->assertSee('Consultations and attendance');
-    expect($activity($page))->toContain('started a consultation');
+    // Nobody gets the consultations log or the activity list on the team page any more.
+    $this->actingAs($this->coordinator)->get(route('projects.show', $this->paneled))->assertOk()->assertDontSee('Consultations and attendance')->assertDontSee('>Activity</h2>', false);
 
     // The panel has no consultation export either.
     $this->actingAs($this->teacher)->get(route('consultations.export', [$this->paneled, 'csv']))->assertForbidden();
@@ -178,7 +176,7 @@ test('a panel member gets three buttons that open the work on the same page, in 
         ->assertDontSee('>Deliverables</h2>', false)->assertDontSee('>Proposal</h2>', false)->assertDontSee('>Adviser</h2>', false);
 
     // The adviser (of the other team) and the coordinator keep the milestones.
-    $this->get(route('projects.show', $this->advised))->assertOk()->assertSee('Capstone milestones')->assertSee('files started')->assertSee('>Activity</h2>', false)->assertDontSee('The submitted document');
+    $this->get(route('projects.show', $this->advised))->assertOk()->assertSee('Capstone milestones')->assertDontSee('>Activity</h2>', false)->assertDontSee('>Deliverables</h2>', false)->assertDontSee('Latest upload')->assertDontSee('The submitted document');
     $this->actingAs($this->coordinator)->get(route('projects.show', $this->paneled))->assertOk()->assertSee('Capstone milestones')->assertDontSee("The team's work for the defense", false);
 });
 
@@ -234,4 +232,28 @@ test('the panel reads the manuscript for the defense that is coming', function (
 
     $page = $this->actingAs($this->teacher)->get(route('projects.show', $this->paneled))->assertOk();
     $page->assertSee('<iframe src="'.route('reviews.show', ['version' => $d16, 'embed' => 1]).'"', false)->assertDontSee('<iframe src="'.route('reviews.show', ['version' => $d4, 'embed' => 1]).'"', false)->assertSee('D16');
+});
+
+test('a coordinator who is also faculty sees every defense and team while working as coordinator', function () {
+    $both = User::factory()->coordinator()->create(['extra_roles' => ['faculty']]);
+    $this->actingAs($both);
+
+    expect(FacultyMode::current($both))->toBe('coordinator');
+    $this->get('/defense-schedules')->assertOk()->assertSee('Panel Hall');
+    expect($this->get('/projects')->viewData('rows'))->toHaveCount(3);
+
+    // switching to the panel view narrows it again
+    $this->post('/mode', ['mode' => 'panel'])->assertRedirect();
+    expect(FacultyMode::current($both))->toBe('panel');
+    $this->get('/defense-schedules')->assertOk()->assertDontSee('Panel Hall');
+});
+
+test('a panel member sees a score sheet button on the team page that opens the defense they sit on', function () {
+    $this->actingAs($this->teacher)->withSession(['faculty_mode' => 'panel']);
+    $page = $this->get(route('projects.show', $this->paneled))->assertOk();
+
+    $page->assertSee('Score sheet')->assertSee(route('evaluations.show', $this->defense), false);
+
+    // a team they have no seat on shows no score sheet
+    $this->actingAs($this->coordinator)->get(route('projects.show', $this->paneled))->assertOk();
 });

@@ -29,7 +29,7 @@ class DocumentController extends Controller
     {
         abort_unless($document->user_id === $request->user()->id, 404);
 
-        $term = Term::current();
+        $term = Term::viewing();
         $team = $term ? $request->user()->currentTeam($term) : null;
 
         if ($document->isWord()) {

@@ -26,7 +26,7 @@
         <ul tabindex="0" role="region" aria-label="Audit log entries" class="mt-space-lg max-h-[62vh] divide-y divide-outline-variant/40 overflow-y-auto overscroll-contain border-y border-outline-variant/40 pr-2 [scrollbar-width:thin] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
             @forelse ($events as $e)
                 <li class="py-space-sm">
-                    <div class="font-body-md text-body-md text-on-surface"><strong>{{ $e->actor?->name ?? 'System' }}</strong> {{ \App\Support\EventLabels::for($e) }}</div>
+                    <div class="font-body-md text-body-md text-on-surface"><strong>{{ $e->actor?->name ?? 'System' }}</strong> {{ \App\Support\EventLabels::for($e) }}@if ($e->impersonator) <span class="rounded-full bg-amber-100 px-2 py-0.5 font-label-sm text-label-sm font-semibold text-amber-900">seen by {{ $e->impersonator->name }}, who was viewing as them</span>@endif</div>
                     <div class="font-body-sm text-body-sm text-secondary">{{ $e->created_at->format('M j, Y g:i A') }} · <span class="font-data-tabular text-data-tabular">{{ $e->type }}</span> · {{ class_basename($e->subject_type) }} #{{ $e->subject_id }}</div>
                     @if ($e->before || $e->after)
                         <div class="mt-1 font-data-tabular text-data-tabular text-secondary">{{ $e->before ? json_encode($e->before) : '' }}{{ $e->before && $e->after ? ' → ' : '' }}{{ $e->after ? json_encode($e->after) : '' }}</div>

@@ -105,12 +105,12 @@ class AiService
         if (! class_exists(Parser::class)) {
             throw new RuleViolation('Reading PDF text is not installed on this server.');
         }
-        if (! Storage::disk('local')->exists($version->path)) {
+        if (! $version->fileExists()) {
             throw new RuleViolation('The file is missing.');
         }
 
         try {
-            $pdf = (new Parser)->parseFile(Storage::disk('local')->path($version->path));
+            $pdf = (new Parser)->parseContent((string) Storage::disk('local')->get($version->path));
             $out = '';
             foreach ($pdf->getPages() as $i => $page) {
                 $out .= "\n[Page ".($i + 1)."]\n".trim($page->getText());

@@ -4,7 +4,11 @@ namespace Tests\Feature\Auth;
 
 use App\Enums\UserRole;
 use App\Models\User;
+use Illuminate\Auth\Events\Registered;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Notification;
 use Livewire\Volt\Volt;
+use RuntimeException;
 
 test('registration screen can be rendered', function () {
     $this->get('/register?role=student')
@@ -22,6 +26,7 @@ function register(array $overrides = [])
         'email' => 'test.student@sic.edu.ph',
         'password' => 'a-strong-passphrase-42',
         'password_confirmation' => 'a-strong-passphrase-42',
+        'agreed' => true,
     ], $overrides);
 
     $component = Volt::test('pages.auth.register');
@@ -115,4 +120,34 @@ test('the password field shows a strength meter and the rules', function () {
 
 test('the confirm field shows whether the passwords match', function () {
     $this->get('/register?role=student')->assertSee('Passwords match')->assertSee('Passwords do not match');
+});
+
+test('registration requires agreeing to the terms and privacy policy', function () {
+    register(['agreed' => false])->assertHasErrors(['agreed' => 'accepted']);
+
+    $this->assertGuest();
+    expect(User::where('email', 'test.student@sic.edu.ph')->exists())->toBeFalse();
+});
+
+test('with email confirmation off, sign-up needs no email and the account is confirmed', function () {
+    Notification::fake();
+    config(['academy.require_email_verification' => false]);
+
+    Volt::test('pages.auth.register')->set('type', 'student')->set('name', 'Una Confirm')->set('student_no', 'S-2026-777')->set('email', 'una@sic.edu.ph')
+        ->set('password', 'Correct-Horse-9')->set('password_confirmation', 'Correct-Horse-9')->set('agreed', true)->call('register')->assertHasNoErrors()->assertRedirect(route('dashboard', absolute: false));
+
+    $una = User::where('email', 'una@sic.edu.ph')->first();
+    expect($una->email_verified_at)->not->toBeNull()->and($una->hasVerifiedEmail())->toBeTrue();
+    Notification::assertNothingSent();
+});
+
+test('a broken mail sender does not fail the sign-up', function () {
+    config(['academy.require_email_verification' => true]);
+    Event::listen(Registered::class, fn () => throw new RuntimeException('Gmail sign-in failed: Token has been expired or revoked.'));
+
+    Volt::test('pages.auth.register')->set('type', 'student')->set('name', 'Una Confirm')->set('student_no', 'S-2026-778')->set('email', 'una2@sic.edu.ph')
+        ->set('password', 'Correct-Horse-9')->set('password_confirmation', 'Correct-Horse-9')->set('agreed', true)->call('register')->assertHasNoErrors();
+
+    expect(User::where('email', 'una2@sic.edu.ph')->exists())->toBeTrue();
+    $this->assertAuthenticated();
 });

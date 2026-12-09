@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\Permission;
 use App\Models\Consultation;
 use App\Models\Defense;
 use App\Models\Document;
@@ -16,6 +17,7 @@ use App\Models\User;
 use App\Notifications\AppNotification;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Throwable;
 
 /**
@@ -45,7 +47,7 @@ class Notifier
             'instrument.approved' => $this->instrument($subject, fn (Instrument $i, Project $p, Team $t) => $this->tell($this->members($t), $actor, 'Form approved', $who.' approved your '.$i->typeLabel().' with a score of '.($after['total'] ?? '').'.', route('student.instruments.index'), 'verified', 'document')),
             'instrument.returned' => $this->instrument($subject, fn (Instrument $i, Project $p, Team $t) => $this->tell($this->members($t), $actor, 'Form returned for revision', $who.' returned your '.$i->typeLabel().'. Read the remarks, fix it and share it again.', route('student.instruments.index'), 'rate_review', 'document')),
             'project.submitted' => $this->project($subject, fn (Project $p, Team $t) => $this->tell($this->advisers($p), $actor, 'Proposal submitted', 'Team '.$t->alias.' is waiting for your decision.', route('projects.show', $t), 'rule', 'proposal')),
-            'project.approved' => $this->project($subject, fn (Project $p, Team $t) => $this->tell($this->members($t), $actor, 'Your proposal was approved', $who.' approved your proposal.', route('student.project.show'), 'task_alt', 'proposal')),
+            'project.approved' => $this->project($subject, fn (Project $p, Team $t) => $this->tell($this->members($t), $actor, 'Your proposal was approved', $who.' approved your proposal'.(! empty($after['note']) ? ': '.str($after['note'])->limit(80) : '.'), route('student.project.show'), 'task_alt', 'proposal')),
             'project.revision_requested' => $this->project($subject, fn (Project $p, Team $t) => $this->tell($this->members($t), $actor, 'Your adviser asked for changes', $who.' sent your proposal back'.(! empty($after['note']) ? ': '.str($after['note'])->limit(80) : '.'), route('student.project.show'), 'rate_review', 'proposal')),
             'project.adviser_chosen' => $this->project($subject, function (Project $p, Team $t) use ($actor, $after) {
                 $chosen = ! empty($after['adviser_id']) ? User::find($after['adviser_id']) : null;
@@ -55,7 +57,16 @@ class Notifier
                 }
             }),
             'document.uploaded', 'document.written' => $this->document($subject, fn (Project $p, Team $t) => $this->tell($this->advisers($p), $actor, 'New file from Team '.$t->alias, ($after['deliverable'] ?? 'A deliverable').(isset($after['version']) ? ', version '.$after['version'] : '').' was sent in.', route('reviews.index'), 'upload_file', 'file')),
-            'document.approved' => $this->document($subject, fn (Project $p, Team $t) => $this->tell($this->members($t), $actor, 'Deliverable approved', $who.' approved '.($after['deliverable'] ?? 'your deliverable').'.', route('student.submissions.index'), 'task_alt', 'file')),
+            'announcement.posted' => $this->tell($subject->recipients(), $actor, $subject->title, Str::limit(preg_replace('/\s+/', ' ', $subject->body), 140), route('notices.index'), 'campaign', 'general'),
+            'document.file_missing' => $this->document($subject, fn (Project $p, Team $t) => $this->tell($this->members($t), $actor, 'Please upload a file again', ($after['deliverable'] ?? 'A deliverable').' ('.($after['file'] ?? 'your file').') is no longer on the server. Open Submissions and upload it again.', route('student.submissions.index'), 'upload_file', 'team')),
+            'document.approved' => $this->document($subject, function (Project $p, Team $t) use ($actor, $after, $who) {
+                $final = in_array($after['deliverable'] ?? '', ['D15', 'D16'], true);
+                $this->tell($this->members($t), $actor, $final ? 'Ready for your final defense' : 'Deliverable approved', $final ? $who.' approved your final manuscript. The coordinator can now schedule your final defense.' : $who.' approved '.($after['deliverable'] ?? 'your deliverable').'.', route('student.submissions.index'), 'task_alt', 'file');
+                if ($final) {
+                    $coordinators = User::query()->get()->filter(fn (User $u) => $u->hasPermission(Permission::PanelsManage));
+                    $this->tell($coordinators, $actor, 'Ready for a defense schedule', 'Team '.$t->alias.' has an approved final manuscript. Set a date and a panel.', route('panels.index'), 'event_available', 'team');
+                }
+            }),
             'document.revision_requested' => $this->document($subject, fn (Project $p, Team $t) => $this->tell($this->members($t), $actor, 'Changes requested', $who.' asked for changes to '.($after['deliverable'] ?? 'a deliverable').'.', route('student.submissions.index'), 'rate_review', 'file')),
             'comment.added', 'comment.replied' => $this->document($subject, function (Project $p, Team $t) use ($actor, $after, $who, $e) {
                 $fromTeam = $actor && $t->hasMember($actor);

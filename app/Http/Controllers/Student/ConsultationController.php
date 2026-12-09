@@ -125,7 +125,7 @@ class ConsultationController extends Controller
 
     private function team(Request $request): ?Team
     {
-        $term = Term::current();
+        $term = Term::viewing();
 
         return $term ? $request->user()->currentTeam($term)?->load('project') : null;
     }

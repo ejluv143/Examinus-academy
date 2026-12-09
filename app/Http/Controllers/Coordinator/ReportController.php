@@ -62,7 +62,7 @@ class ReportController extends Controller
     private function grades(Term $term): array
     {
         $rows = [['Team', 'Project code', 'Project title', 'Student', 'Student no.', 'Defense', 'Defense date', 'Parts', 'Total', 'Verdict', 'Issued']];
-        $grades = Grade::query()->whereHas('defense.team', fn ($q) => $q->where('term_id', $term->id))->with(['defense.team.project', 'member.user'])->orderBy('defense_id')->orderBy('id')->get();
+        $grades = Grade::query()->whereHas('defense', fn ($q) => $q->forTerm($term))->with(['defense.team.project', 'member.user'])->orderBy('defense_id')->orderBy('id')->get();
 
         foreach ($grades as $g) {
             // In the order of the evaluation form, not alphabetical.
