@@ -10,7 +10,7 @@
         <div class="flex flex-wrap items-center gap-x-space-sm gap-y-space-xs font-label-sm text-label-sm uppercase tracking-[0.14em] text-outline"><span>Team {{ $team->alias }}</span><span class="h-px w-6 bg-outline-variant"></span><span>Peer evaluation</span></div>
 
         <h1 class="mt-space-sm font-heading text-[28px] font-semibold leading-[1.2] tracking-tight text-on-surface">Peer Evaluation</h1>
-        <p class="mt-space-xs max-w-2xl font-body-md text-body-md text-secondary">{{ $criteria ? 'Rate each of your teammates on every criterion.' : "Rate how much each of your teammates contributed to the team's work." }} You do not rate yourself: your teammates rate you. Your ratings are private: your teammates never see what you gave them, and you do not see what they gave you. Only your adviser and the coordinator read them.</p>
+        <p class="mt-space-xs max-w-2xl font-body-md text-body-md text-secondary">{{ $criteria ? 'Rate each of your teammates on every criterion.' : "Rate how much each of your teammates contributed to the team's work." }} You do not rate yourself: your teammates rate you. Your ratings and notes are private: your teammates never see what you gave them, and you do not see what they gave you. Only your adviser and the coordinator read them.</p>
 
         @if (session('status'))<div class="mt-space-lg rounded-lg bg-secondary-container px-space-md py-space-sm font-body-md text-body-md text-on-secondary-container">{{ session('status') }}</div>@endif
         @if ($errors->any())<div role="alert" class="mt-space-lg rounded-lg bg-error-container px-space-md py-space-sm font-body-md text-body-md text-on-error-container">@foreach ($errors->all() as $e)<p>{{ $e }}</p>@endforeach</div>@endif
@@ -31,7 +31,8 @@
             <ul class="mt-space-sm divide-y divide-outline-variant/40 border-y border-outline-variant/40">
                 @foreach ($members as $m)
                     @php $who = $m->user->name; @endphp
-                    <li @class(['py-space-md', 'flex flex-col justify-between gap-space-sm sm:flex-row sm:items-center' => ! $criteria])>
+                    <li class="py-space-md">
+                        <div @class(['flex flex-col justify-between gap-space-sm sm:flex-row sm:items-center' => ! $criteria])>
                         <div>
                             <div class="font-label-md text-label-md font-semibold text-on-surface">{{ $m->user->name }}</div>
                             <div class="font-body-sm text-body-sm text-secondary">{{ $m->role->label() }}</div>
@@ -55,6 +56,11 @@
                                 </div>
                             @endforeach
                         </div>
+                        </div>
+                        <div class="mt-space-sm">
+                            <label for="note-{{ $m->id }}" class="font-body-sm text-body-sm text-secondary">Note about {{ $who }} <span class="text-outline">(optional)</span></label>
+                            <textarea id="note-{{ $m->id }}" name="notes[{{ $m->id }}]" rows="2" maxlength="{{ $noteMax }}" @disabled($locked) placeholder="What went well, or what could improve" class="mt-1 w-full rounded-lg border-0 bg-surface-container-low px-space-sm py-space-xs font-body-md text-body-md text-on-surface placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-70">{{ old('notes.'.$m->id, $notes[$m->id] ?? '') }}</textarea>
+                        </div>
                     </li>
                 @endforeach
             </ul>
@@ -62,7 +68,7 @@
             @unless ($locked)
                 <div class="mt-space-lg flex flex-wrap items-center gap-space-md">
                     <button class="rounded-full bg-primary px-space-lg py-2 font-label-md text-label-md font-semibold text-on-primary hover:opacity-90">{{ $given ? 'Save changes' : 'Submit ratings' }}</button>
-                    <span class="font-body-sm text-body-sm text-outline">You can change your ratings until the verdict is issued.</span>
+                    <span class="font-body-sm text-body-sm text-outline">You can change your ratings and notes until the verdict is issued.</span>
                 </div>
             @endunless
         </form>
