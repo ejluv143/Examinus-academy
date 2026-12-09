@@ -82,14 +82,26 @@ class PanelService
     }
 
     /** Move a defense to another date and venue. */
-    public function reschedule(Defense $defense, CarbonInterface $at, string $venue, User $actor): Defense
+    public function reschedule(Defense $defense, CarbonInterface $at, string $venue, User $actor, ?string $kind = null): Defense
     {
-        return DB::transaction(function () use ($defense, $at, $venue, $actor) {
+        return DB::transaction(function () use ($defense, $at, $venue, $actor, $kind) {
             $defense = Defense::query()->lockForUpdate()->findOrFail($defense->id);
 
-            $before = ['at' => $defense->scheduled_at->toDateTimeString(), 'venue' => $defense->venue];
-            $defense->update(['scheduled_at' => $at, 'venue' => trim($venue)]);
-            Event::record('defense.updated', $defense, $actor, $before, ['at' => $at->toDateTimeString(), 'venue' => $defense->venue]);
+            $changes = ['scheduled_at' => $at, 'venue' => trim($venue)];
+            // The kind (capstone proposal, final, or a system defense) can change only before any score is entered.
+            if ($kind !== null && $kind !== $defense->kind) {
+                if (! array_key_exists($kind, Defense::schedulableKinds(Term::find($defense->term_id)))) {
+                    throw new RuleViolation('That kind of defense cannot be scheduled in this term.');
+                }
+                if ($defense->scores()->exists() || $defense->rubric !== null) {
+                    throw new RuleViolation('Scoring has started, so the kind of defense can no longer change.');
+                }
+                $changes['kind'] = $kind;
+            }
+
+            $before = ['at' => $defense->scheduled_at->toDateTimeString(), 'venue' => $defense->venue, 'kind' => $defense->kind];
+            $defense->update($changes);
+            Event::record('defense.updated', $defense, $actor, $before, ['at' => $at->toDateTimeString(), 'venue' => $defense->venue, 'kind' => $defense->kind]);
 
             return $defense;
         });

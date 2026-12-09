@@ -7,6 +7,7 @@ use App\Models\Defense;
 use App\Models\EvaluationScore;
 use App\Models\Event;
 use App\Models\Grade;
+use App\Models\ProjectRubric;
 use App\Models\TeamMember;
 use App\Models\User;
 use Illuminate\Support\Collection;
@@ -23,6 +24,10 @@ class GradingService
     /** The grading profile of a defense kind. */
     public function profile(string $kind): array
     {
+        if ($kind === Defense::COMBINED) {
+            return $this->combinedProfile();
+        }
+
         if (str_starts_with($kind, Defense::SYSTEM) && $rubric = config('project_rubrics.'.substr($kind, strlen(Defense::SYSTEM)))) {
             return $this->systemProfile($rubric);
         }
@@ -212,10 +217,10 @@ class GradingService
             }
 
             // With the form's items the part's score is their sum, once every item has a score.
-            $fromItems = $mine->where('criterion', '!=', '')->groupBy('scorer_id')->map(function (Collection $own) use ($items) {
+            $fromItems = $mine->where('criterion', '!=', '')->groupBy('scorer_id')->map(function (Collection $own) use ($items, $part) {
                 $byKey = $own->keyBy('criterion');
 
-                return collect($items)->contains(fn ($i) => ! $byKey->has($i['key'])) ? null : (float) collect($items)->sum(fn ($i) => $byKey[$i['key']]->score);
+                return collect($items)->contains(fn ($i) => ! $byKey->has($i['key'])) ? null : (float) collect($items)->sum(fn ($i) => $byKey[$i['key']]->score) * ($part['scale'] ?? 1);
             })->filter(fn ($v) => $v !== null);
 
             return $fromItems->union($single);
@@ -409,6 +414,30 @@ class GradingService
             'label' => 'System defense · '.$rubric['name'],
             'form' => 'Software Development Subjects – Evaluation Rubric: '.$rubric['name'],
             'parts' => [['key' => 'rubric', 'label' => $rubric['name'], 'max' => 100, 'shared' => true, 'by' => 'panel', 'items' => $items]],
+            'bands' => config('grading.system.bands'),
+            'rule' => config('grading.system.rule'),
+        ];
+    }
+
+    /**
+     * The combined system defense: every switched-on rubric is one part of the same sheet, scored on its own criteria
+     * out of 100. Each part counts for an equal share of the team's 100 points (scale), so the team score is the average.
+     */
+    private function combinedProfile(): array
+    {
+        $keys = ProjectRubric::enabledKeys() ?: array_keys(config('project_rubrics'));
+        $share = 100 / count($keys);
+        $parts = [];
+        foreach ($keys as $key) {
+            $rubric = config('project_rubrics.'.$key);
+            $items = collect($rubric['criteria'])->values()->map(fn ($c, $i) => ['key' => 'c'.($i + 1), 'label' => $c['label'], 'max' => $c['weight']])->all();
+            $parts[] = ['key' => $key, 'label' => $rubric['name'], 'max' => $share, 'scale' => 1 / count($keys), 'shared' => true, 'by' => 'panel', 'items' => $items];
+        }
+
+        return [
+            'label' => 'System defense · All rubrics (combined)',
+            'form' => 'Software Development Subjects – Evaluation Rubric: all rubrics',
+            'parts' => $parts,
             'bands' => config('grading.system.bands'),
             'rule' => config('grading.system.rule'),
         ];

@@ -109,10 +109,11 @@ test('a system defense term is its own term with its own teams and current marke
     expect($sys->fullLabel())->toContain('System Defense');
 
     $boss = User::factory()->superAdmin()->create();
-    $this->actingAs($boss)->post('/super-admin/terms', ['school_year' => '2031-2032', 'semester' => 1, 'track' => 'system'])->assertSessionDoesntHaveErrors();
-    expect(Term::where('school_year', '2031-2032')->first()->track)->toBe('system');
-    $this->post('/super-admin/terms', ['school_year' => '2031-2032', 'semester' => 1, 'track' => 'system'])->assertSessionHasErrors('semester');
-    $this->post('/super-admin/terms', ['school_year' => '2031-2032', 'semester' => 1, 'track' => 'capstone'])->assertSessionDoesntHaveErrors();
+    // 2029-2030 is a year the term factory (2030 and later) never picks, so it cannot collide with $this->term.
+    $this->actingAs($boss)->post('/super-admin/terms', ['school_year' => '2029-2030', 'semester' => 1, 'track' => 'system'])->assertSessionDoesntHaveErrors();
+    expect(Term::where('school_year', '2029-2030')->first()->track)->toBe('system');
+    $this->post('/super-admin/terms', ['school_year' => '2029-2030', 'semester' => 1, 'track' => 'system'])->assertSessionHasErrors('semester');
+    $this->post('/super-admin/terms', ['school_year' => '2029-2030', 'semester' => 1, 'track' => 'capstone'])->assertSessionDoesntHaveErrors();
 });
 
 test('a system term schedules system defenses only and a capstone term takes the capstone ones plus system', function () {
@@ -146,4 +147,48 @@ test('a panelist types a score for every criterion right on the form, and the te
     $scores = ['c1' => 15, 'c2' => 10, 'c3' => 15, 'c4' => 15, 'c5' => 10, 'c6' => 10, 'c7' => 10, 'c8' => 15];
     $this->actingAs($panel[0])->post(route('evaluations.save', $defense), ['scores' => ['rubric' => $scores]])->assertSessionHasNoErrors();
     $this->actingAs($panel[0])->get(route('evaluations.show', $defense))->assertOk()->assertSee('value="15"', false);
+});
+
+test('a coordinator can turn a scheduled capstone proposal into a system defense until scoring starts', function () {
+    ProjectRubric::create(['key' => 'database', 'enabled' => true]);
+    $defense = Defense::create(['team_id' => $this->team->id, 'kind' => 'proposal', 'scheduled_at' => now()->addDays(2), 'venue' => 'Lab']);
+    $when = now()->addDays(3)->format('Y-m-d\TH:i');
+
+    $this->actingAs($this->coordinator)->put(route('panels.update', $defense), ['scheduled_at' => $when, 'venue' => 'Lab', 'kind' => 'system_database'])->assertSessionDoesntHaveErrors();
+    expect($defense->fresh()->kind)->toBe('system_database');
+
+    $this->put(route('panels.update', $defense), ['scheduled_at' => $when, 'venue' => 'Lab', 'kind' => 'system_nonsense'])->assertSessionHasErrors('panel');
+    expect($defense->fresh()->kind)->toBe('system_database');
+
+    $panel = systemPanel($defense, $this->coordinator);
+    app(GradingService::class)->save($defense, $panel[0], ['rubric' => ['c1' => 10]]);
+    $this->put(route('panels.update', $defense), ['scheduled_at' => $when, 'venue' => 'Lab', 'kind' => 'proposal'])->assertSessionHasErrors('panel');
+    expect($defense->fresh()->kind)->toBe('system_database');
+});
+
+test('one combined system defense holds every rubric on one sheet and gives the team a single average score', function () {
+    foreach (['database', 'api', 'architecture', 'application'] as $key) {
+        ProjectRubric::create(['key' => $key, 'enabled' => true]);
+    }
+    $defense = Defense::create(['team_id' => $this->team->id, 'kind' => 'system_combined', 'scheduled_at' => now()->addDays(2), 'venue' => 'Lab']);
+    $panel = systemPanel($defense, $this->coordinator);
+    $grading = app(GradingService::class);
+
+    $parts = $grading->profile('system_combined')['parts'];
+    expect($parts)->toHaveCount(4)->and((float) collect($parts)->sum('max'))->toBe(100.0);
+
+    $html = $this->actingAs($panel[0])->get(route('evaluations.show', $defense))->assertOk()
+        ->assertSee('ERD accuracy and completeness')->assertSee('API Endpoint and consistency')
+        ->assertSee('System Architecture Diagram and Completeness')->assertSee('Application Planning And Requirements Analysis')->getContent();
+    expect(substr_count($html, 'data-pts'))->toBeGreaterThanOrEqual(33);
+
+    $full = fn ($part) => collect($part['items'])->mapWithKeys(fn ($i) => [$i['key'] => $i['max']])->all();
+    $half = fn ($part) => collect($part['items'])->mapWithKeys(fn ($i) => [$i['key'] => $i['max'] / 2])->all();
+    foreach ($panel as $user) {
+        $grading->save($defense, $user, collect($parts)->mapWithKeys(fn ($p, $i) => [$p['key'] => $i < 2 ? $full($p) : $half($p)])->all());
+    }
+
+    // Two rubrics at 100 and two at 50 make an average of 75 for the whole team.
+    $row = $grading->summary($defense->fresh())['students'][0];
+    expect((float) $row['total'])->toBe(75.0);
 });

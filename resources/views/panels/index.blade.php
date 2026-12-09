@@ -121,11 +121,19 @@
                                 <div class="grid grid-cols-1 gap-space-md md:grid-cols-12">
                             <form method="POST" action="{{ route('panels.update', $d) }}" class="grid grid-cols-1 gap-space-sm md:col-span-12 md:grid-cols-12">
                                 @csrf @method('PUT')
-                                <div class="md:col-span-5"><label for="at-{{ $d->id }}" class="font-label-md text-[13px] font-medium text-on-surface">Date and time</label>
+                                <div class="md:col-span-4"><label for="at-{{ $d->id }}" class="font-label-md text-[13px] font-medium text-on-surface">Date and time</label>
                                     <input id="at-{{ $d->id }}" x-init="academyDate($el)" type="datetime-local" name="scheduled_at" required min="{{ now()->format('Y-m-d\TH:i') }}" value="{{ $d->scheduled_at->format('Y-m-d\TH:i') }}" class="mt-1 w-full rounded-lg border-0 bg-surface-container-lowest px-space-sm py-space-sm font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"></div>
-                                <div class="md:col-span-5"><label for="venue-{{ $d->id }}" class="font-label-md text-[13px] font-medium text-on-surface">Venue</label>
+                                <div class="md:col-span-3"><label for="venue-{{ $d->id }}" class="font-label-md text-[13px] font-medium text-on-surface">Venue</label>
                                     <input id="venue-{{ $d->id }}" name="venue" required maxlength="120" value="{{ $d->venue }}" class="mt-1 w-full rounded-lg border-0 bg-surface-container-lowest px-space-sm py-space-sm font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"></div>
-                                <div class="flex items-end md:col-span-2"><button class="rounded-lg bg-primary-container px-space-lg py-space-sm font-label-md text-label-md font-medium text-on-primary transition-colors hover:bg-primary">Save date and venue</button></div>
+                                @php $kinds = \App\Models\Defense::schedulableKinds($term); $kinds[$d->kind] ??= $d->kindLabel(); @endphp
+                                <div class="md:col-span-3"><label for="kind-{{ $d->id }}" class="font-label-md text-[13px] font-medium text-on-surface">Kind</label>
+                                    @if ($d->scores()->exists() || $d->rubric !== null)
+                                        <p class="mt-1 rounded-lg bg-surface-container px-space-sm py-space-sm font-body-md text-body-md text-secondary" title="Scoring has started, so the kind can no longer change.">{{ $d->kindLabel() }}</p>
+                                    @else
+                                        <select id="kind-{{ $d->id }}" name="kind" class="mt-1 w-full rounded-lg border-0 bg-surface-container-lowest px-space-sm py-space-sm font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary">@foreach ($kinds as $k => $label)<option value="{{ $k }}" @selected($d->kind === $k)>{{ $label }}</option>@endforeach</select>
+                                    @endif
+                                </div>
+                                <div class="flex items-end md:col-span-2"><button class="rounded-lg bg-primary-container px-space-lg py-space-sm font-label-md text-label-md font-medium text-on-primary transition-colors hover:bg-primary">Save</button></div>
                             </form>
                             <form method="POST" action="{{ route('panels.save', $d) }}" class="md:col-span-12" x-data="{ members: @js(array_pad($members->pluck('user_id')->map(fn ($id) => (string) $id)->values()->all(), 2, '')) }">
                                 @csrf @method('PUT')
