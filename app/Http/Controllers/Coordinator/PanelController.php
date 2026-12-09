@@ -22,7 +22,7 @@ class PanelController extends Controller
 
     public function index(Request $request)
     {
-        $term = Term::current();
+        $term = Term::viewing();
         $teams = $term ? Team::query()->where('term_id', $term->id)->with('project.staff')->orderBy('alias')->get() : collect();
 
         $defenses = $term
@@ -41,9 +41,9 @@ class PanelController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $term = Term::current() ?? abort(409, 'No term is open yet.');
+        $term = Term::viewing() ?? abort(409, 'No term is open yet.');
         $data = $request->validate([
-            'kind' => ['required', Rule::in(array_keys(Defense::KINDS))],
+            'kind' => ['required', Rule::in(array_keys(Defense::schedulableKinds($term)))],
             'scheduled_at' => ['required', 'date_format:Y-m-d\TH:i', 'after:now'],
             'venue' => ['required', 'string', 'max:120'],
             'chair' => ['nullable', 'integer', 'exists:users,id'],

@@ -17,7 +17,7 @@ class DefenseScheduleController extends Controller
     public function __invoke(Request $request)
     {
         $user = $request->user();
-        $term = Term::current();
+        $term = Term::viewing();
         // Panels and scheduling belong to the coordinator: an adviser only reads the schedule of their own teams.
         $manage = $user->hasPermission(Permission::TeamsViewAll) && ! FacultyMode::isAdviser($user);
 
@@ -41,7 +41,7 @@ class DefenseScheduleController extends Controller
 
             return [
                 'id' => (string) $d->id,
-                'title' => ($d->team?->alias ?? 'No team yet').' · '.($d->kind === 'final' ? 'Final' : 'Proposal'),
+                'title' => ($d->team?->alias ?? 'No team yet').' · '.($d->isSystem() ? 'System' : ($d->kind === 'final' ? 'Final' : 'Proposal')),
                 'start' => $d->scheduled_at->format('Y-m-d\TH:i:s'),
                 'end' => $d->scheduled_at->copy()->addMinutes(Defense::MINUTES)->format('Y-m-d\TH:i:s'),
                 'color' => $past ? '#737686' : ($complete ? '#2563eb' : '#b45309'),

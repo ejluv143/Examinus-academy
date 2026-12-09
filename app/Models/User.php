@@ -35,6 +35,12 @@ class User extends Authenticatable implements MustVerifyEmail
         ];
     }
 
+    /** With email confirmation switched off (config/academy.php) every account counts as confirmed. */
+    public function hasVerifiedEmail(): bool
+    {
+        return ! config('academy.require_email_verification') || $this->email_verified_at !== null;
+    }
+
     /** The extra roles a super admin can give on top of the main one. "panel" lets a person sit on defense panels. */
     public const EXTRA_ROLES = ['coordinator' => 'Coordinator', 'faculty' => 'Faculty (adviser)', 'panel' => 'Panel'];
 

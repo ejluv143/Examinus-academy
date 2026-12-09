@@ -21,7 +21,7 @@ class EventLabels
         'approval.signed' => 'recorded a signature', 'approval.unsigned' => 'removed a recorded signature', 'approval.completed' => 'completed the approval sheet',
         'comment.added' => 'commented on a file', 'comment.replied' => 'replied to a comment',
         'comment.resolved' => 'resolved a comment', 'comment.reopened' => 'reopened a comment',
-        'term.created' => 'added a term', 'term.made_current' => 'made a term the current one',
+        'rubric.toggled' => 'switched a project rubric on or off', 'term.created' => 'added a term', 'term.made_current' => 'made a term the current one',
         'permissions.updated' => 'changed role permissions', 'permissions.reset' => 'reset role permissions to the defaults',
         'announcement.posted' => 'posted an announcement', 'announcement.updated' => 'edited an announcement', 'announcement.deleted' => 'deleted an announcement', 'user.verification_resent' => 'sent the email confirmation link again', 'user.impersonation_started' => 'started viewing the app as this person', 'user.impersonation_stopped' => 'stopped viewing the app as this person',
         'document.revision_requested' => 'asked for a revision', 'document.approved' => 'approved a file', 'document.version_deleted' => 'removed an uploaded version', 'document.written' => 'wrote a document',

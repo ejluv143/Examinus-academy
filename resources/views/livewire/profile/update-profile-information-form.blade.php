@@ -35,7 +35,7 @@ new class extends Component
 
         $user->fill($validated);
 
-        if ($user->isDirty('email')) {
+        if ($user->isDirty('email') && config('academy.require_email_verification')) {
             $user->email_verified_at = null;
         }
 

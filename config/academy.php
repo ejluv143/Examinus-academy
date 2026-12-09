@@ -10,6 +10,10 @@ return [
     // Students must register with an address on this domain.
     'school_email_domain' => env('ACADEMY_SCHOOL_EMAIL_DOMAIN', 'sic.edu.ph'),
 
+    // Email confirmation after sign-up. Temporarily OFF while the Gmail sender is being fixed: nobody has to open a confirmation
+    // link and every account counts as confirmed. Turn it back on with ACADEMY_REQUIRE_EMAIL_VERIFICATION=true (mail must work).
+    'require_email_verification' => (bool) env('ACADEMY_REQUIRE_EMAIL_VERIFICATION', false),
+
     // The most defense panels one faculty member may sit on in a term (a coordinator setting).
     'panel_max_load' => (int) env('ACADEMY_PANEL_MAX_LOAD', 5),
 

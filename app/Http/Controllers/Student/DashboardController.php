@@ -19,7 +19,7 @@ class DashboardController extends Controller
     public function __invoke(Request $request)
     {
         $user = $request->user();
-        $term = Term::current();
+        $term = Term::viewing();
         $team = $term ? $user->currentTeam($term) : null;
         $team?->load(['activeMembers.user', 'project']);
         $project = $team?->project;

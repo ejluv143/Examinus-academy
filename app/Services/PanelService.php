@@ -36,15 +36,15 @@ class PanelService
      */
     public function schedule(Team|Term $for, string $kind, CarbonInterface $at, string $venue, User $actor, int|string|null $chairId = null, array $memberIds = []): Defense
     {
-        if (! array_key_exists($kind, Defense::KINDS)) {
-            throw new RuleViolation('Choose a proposal hearing or a final defense.');
-        }
-
         $team = $for instanceof Team ? $for : null;
         $term = $for instanceof Team ? $for->term_id : $for->id;
 
+        if (! array_key_exists($kind, Defense::schedulableKinds($for instanceof Team ? $for->term : $for))) {
+            throw new RuleViolation('Choose a defense that this term can hold.');
+        }
+
         if ($team && Defense::query()->where('team_id', $team->id)->where('kind', $kind)->exists()) {
-            throw new RuleViolation('This team already has a '.strtolower(Defense::KINDS[$kind]).' scheduled.');
+            throw new RuleViolation('This team already has a '.strtolower(Defense::allKinds()[$kind]).' scheduled.');
         }
 
         if ($this->venueClash($venue, $at)) {
@@ -75,7 +75,7 @@ class PanelService
             }
 
             if (Defense::query()->where('team_id', $team->id)->where('kind', $defense->kind)->exists()) {
-                throw new RuleViolation('This team already has a '.strtolower(Defense::KINDS[$defense->kind]).' scheduled.');
+                throw new RuleViolation('This team already has a '.strtolower($defense->kindLabel()).' scheduled.');
             }
 
             $defense->update(['team_id' => $team->id]);

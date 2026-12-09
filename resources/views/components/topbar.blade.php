@@ -9,10 +9,38 @@
     </div>
 
     <div class="flex items-center gap-space-md">
-        <div class="hidden items-center gap-space-xs rounded-lg bg-surface-container px-space-sm py-space-xs text-on-surface-variant xl:flex">
-            <span class="material-symbols-outlined text-[18px] text-primary">event</span>
-            <span class="font-data-tabular text-data-tabular">{{ \App\Models\Term::current()?->label ?? config('academy.term_label') }}</span>
-        </div>
+        @php
+            $viewingTerm = \App\Models\Term::viewing();
+            $isStudent = auth()->user()->role->value === 'student';
+            $termChoices = \App\Models\Term::query()->when($isStudent, fn ($q) => $q->where('is_current', true))->orderByDesc('school_year')->orderByDesc('semester')->orderBy('track')->get();
+        @endphp
+        @if ($termChoices->count() < 2 && $isStudent || $termChoices->isEmpty())
+            <div class="hidden items-center gap-space-xs rounded-lg bg-surface-container px-space-sm py-space-xs text-on-surface-variant xl:flex">
+                <span class="material-symbols-outlined text-[18px] text-primary">event</span>
+                <span class="font-data-tabular text-data-tabular">{{ $viewingTerm?->label ?? config('academy.term_label') }}</span>
+            </div>
+        @else
+            <div class="relative hidden sm:block" x-data="{ open: false }" @click.outside="open = false" @keydown.escape.window="open = false">
+                <button type="button" class="flex items-center gap-space-xs rounded-full bg-primary-container/30 px-space-sm py-space-xs font-label-md text-label-md font-semibold text-primary hover:bg-primary-container/50" @click="open = ! open" :aria-expanded="open" aria-haspopup="listbox" title="Choose which term to look at">
+                    <span class="material-symbols-outlined text-[18px]">calendar_month</span>
+                    <span>{{ $viewingTerm?->fullLabel() ?? config('academy.term_label') }}</span>
+                    <span class="material-symbols-outlined text-[18px]">expand_more</span>
+                </button>
+                <ul x-show="open" x-cloak x-transition.opacity class="absolute right-0 z-50 mt-1 max-h-80 w-64 overflow-auto rounded-xl bg-surface-container-lowest p-1 shadow-lg ring-1 ring-outline-variant/40" role="listbox">
+                    @foreach ($termChoices as $t)
+                        <li>
+                            <form method="POST" action="{{ route('term.select') }}">@csrf
+                                <input type="hidden" name="term" value="{{ $t->id }}">
+                                <button class="flex w-full items-center justify-between gap-space-sm rounded-lg px-space-sm py-space-xs text-left font-body-md text-body-md hover:bg-surface-container {{ $t->id === $viewingTerm?->id ? 'font-semibold text-primary' : 'text-on-surface' }}" role="option" aria-selected="{{ $t->id === $viewingTerm?->id ? 'true' : 'false' }}">
+                                    <span>{{ $t->fullLabel() }}</span>
+                                    @if ($t->is_current)<span class="rounded-full bg-emerald-100 px-2 py-0.5 font-label-sm text-label-sm font-semibold text-emerald-800">Current</span>@endif
+                                </button>
+                            </form>
+                        </li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
 
         @if (app(\App\Services\ChatService::class)->canChat(auth()->user()))
             <x-message-tray />

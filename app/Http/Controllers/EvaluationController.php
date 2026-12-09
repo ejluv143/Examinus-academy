@@ -48,7 +48,7 @@ class EvaluationController extends Controller
     public function index(Request $request)
     {
         $user = $request->user();
-        $term = Term::current();
+        $term = Term::viewing();
 
         $defenses = $term
             ? Defense::query()->forTerm($term)->assigned()

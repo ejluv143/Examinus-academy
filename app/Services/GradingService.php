@@ -23,6 +23,10 @@ class GradingService
     /** The grading profile of a defense kind. */
     public function profile(string $kind): array
     {
+        if (str_starts_with($kind, Defense::SYSTEM) && $rubric = config('project_rubrics.'.substr($kind, strlen(Defense::SYSTEM)))) {
+            return $this->systemProfile($rubric);
+        }
+
         return config('grading.kinds.'.$kind) ?? throw new RuleViolation('Unknown defense kind.');
     }
 
@@ -391,6 +395,23 @@ class GradingService
 
             Event::record('evaluation.issued', $defense, $chair, null, ['students' => count($summary['students']), 'kind' => $defense->kind]);
         });
+    }
+
+    /**
+     * A system defense: one score sheet for the whole team, made of the rubric's criteria. Each criterion is scored in points up
+     * to its weight, so the sheet adds up to 100. The pass marks are in config/grading.php ("system").
+     */
+    private function systemProfile(array $rubric): array
+    {
+        $items = collect($rubric['criteria'])->values()->map(fn ($c, $i) => ['key' => 'c'.($i + 1), 'label' => $c['label'], 'max' => $c['weight']])->all();
+
+        return [
+            'label' => 'System defense · '.$rubric['name'],
+            'form' => 'Software Development Subjects – Evaluation Rubric: '.$rubric['name'],
+            'parts' => [['key' => 'rubric', 'label' => $rubric['name'], 'max' => 100, 'shared' => true, 'by' => 'panel', 'items' => $items]],
+            'bands' => config('grading.system.bands'),
+            'rule' => config('grading.system.rule'),
+        ];
     }
 
     /** The verdict a total earns. */

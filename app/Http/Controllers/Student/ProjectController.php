@@ -12,7 +12,7 @@ class ProjectController extends Controller
 {
     public function show(Request $request, ProjectService $projects)
     {
-        $term = Term::current();
+        $term = Term::viewing();
         $team = $term ? $request->user()->currentTeam($term) : null;
 
         if (! $team) {

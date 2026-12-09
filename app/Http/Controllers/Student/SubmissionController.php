@@ -19,7 +19,7 @@ class SubmissionController extends Controller
 {
     public function index(Request $request, ProjectService $projects)
     {
-        $term = Term::current();
+        $term = Term::viewing();
         $team = $term ? $request->user()->currentTeam($term) : null;
 
         if (! $team) {

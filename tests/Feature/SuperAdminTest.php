@@ -3,6 +3,7 @@
 use App\Enums\Permission;
 use App\Enums\UserRole;
 use App\Models\Event;
+use App\Models\ProjectRubric;
 use App\Models\Term;
 use App\Models\User;
 use App\Notifications\StaffInvitation;
@@ -424,4 +425,38 @@ test('only a super admin can resend a confirmation email', function () {
     foreach (['admin', 'coordinator', 'faculty', 'student'] as $role) {
         $this->actingAs(User::factory()->{$role}()->create())->post(route('super-admin.users.verification', $student))->assertForbidden();
     }
+});
+
+test('a super admin switches a project rubric on and off, and it is audited', function () {
+    $this->actingAs($this->boss)->get('/super-admin/project-rubrics')->assertOk()->assertSee('Database Design and Development')->assertSee('Switch on');
+
+    $this->actingAs($this->boss)->post('/super-admin/project-rubrics/database/toggle')->assertRedirect();
+    expect(ProjectRubric::enabledKeys())->toBe(['database']);
+    expect(Event::where('type', 'rubric.toggled')->count())->toBe(1);
+
+    $this->actingAs($this->boss)->post('/super-admin/project-rubrics/database/toggle');
+    expect(ProjectRubric::enabledKeys())->toBe([]);
+
+    $this->actingAs($this->boss)->post('/super-admin/project-rubrics/nope/toggle')->assertNotFound();
+});
+
+test('every project rubric adds up to 100 and only a super admin can switch it', function () {
+    foreach (config('project_rubrics') as $rubric) {
+        expect(collect($rubric['criteria'])->sum('weight'))->toBe(100);
+    }
+    $this->actingAs(User::factory()->coordinator()->create())->post('/super-admin/project-rubrics/api/toggle')->assertForbidden();
+});
+
+test('staff pick which term the screens show, and a student cannot', function () {
+    $old = Term::factory()->create(['school_year' => '2025-2026', 'semester' => 2, 'label' => 'AY 2025–2026 • Term 2', 'is_current' => false]);
+
+    $this->actingAs($this->boss)->post('/term/select', ['term' => $old->id])->assertRedirect();
+    expect(session('viewing_term_id'))->toBe($old->id);
+    $this->get('/super-admin')->assertOk()->assertSee('AY 2025–2026 • Term 2');
+
+    $this->post('/term/select', ['term' => Term::current()->id]);
+    expect(session('viewing_term_id'))->toBeNull();
+
+    $this->actingAs(User::factory()->student()->create())->post('/term/select', ['term' => $old->id])->assertForbidden();
+    $this->actingAs($this->boss)->post('/term/select', ['term' => 9999])->assertSessionHasErrors('term');
 });
