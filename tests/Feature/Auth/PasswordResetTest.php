@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Volt\Volt;
+use RuntimeException;
 
 test('reset password link screen can be rendered', function () {
     $response = $this->get('/forgot-password');
@@ -70,4 +71,12 @@ test('password can be reset with valid token', function () {
 
         return true;
     });
+});
+
+test('a broken mail sender shows a message on the forgot password page, not an error', function () {
+    $user = User::factory()->create();
+    Notification::shouldReceive('send')->andThrow(new RuntimeException('Gmail sign-in failed: Token has been expired or revoked.'));
+
+    Volt::test('pages.auth.forgot-password')->set('email', $user->email)->call('sendPasswordResetLink')
+        ->assertHasErrors('email')->assertSee('We could not send email right now');
 });

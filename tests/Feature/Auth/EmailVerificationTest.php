@@ -3,7 +3,10 @@
 use App\Models\User;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\URL;
+use Livewire\Volt\Volt;
+use RuntimeException;
 
 test('email verification screen can be rendered', function () {
     $user = User::factory()->unverified()->create();
@@ -56,4 +59,13 @@ test('the confirmation page after verifying offers to sign in, and signs the per
 
 test('the confirmation page is only for signed-in people', function () {
     $this->get('/email-verified')->assertRedirect('/login');
+});
+
+test('a broken mail sender does not fail the resend button', function () {
+    config(['academy.require_email_verification' => true]);
+    $user = User::factory()->unverified()->create();
+    Notification::shouldReceive('send')->andThrow(new RuntimeException('Gmail sign-in failed'));
+
+    $this->actingAs($user);
+    Volt::test('pages.auth.verify-email')->call('sendVerification')->assertSee('We could not send the email right now');
 });
