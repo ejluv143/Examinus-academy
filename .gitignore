@@ -29,3 +29,5 @@ Thumbs.db
 
 # WordCraft web build, fetched by scripts/fetch-wordcraft.sh (about 70 MB)
 /public/wordcraft
+/result
+.neon

@@ -16,7 +16,7 @@ class DiagramBrowserController extends Controller
     public function index(Request $request)
     {
         $user = $request->user();
-        $term = Term::current();
+        $term = Term::viewing();
 
         $teams = $term
             ? Team::query()->where('term_id', $term->id)->with(['diagrams.editor', 'project'])->orderBy('alias')->get()

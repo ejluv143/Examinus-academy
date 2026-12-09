@@ -17,7 +17,7 @@ class DashboardController extends Controller
     public function __invoke(Request $request)
     {
         $user = $request->user();
-        $term = Term::current();
+        $term = Term::viewing();
         $grading = app(GradingService::class);
 
         $defenses = FacultyMode::panelDefenses($user, $term)->with(['team.project', 'team.activeMembers', 'panel.user'])->orderBy('scheduled_at')->get();

@@ -20,7 +20,7 @@ class DashboardController extends Controller
     public function __invoke(Request $request, ConsultationService $consultations)
     {
         $user = $request->user();
-        $term = Term::current();
+        $term = Term::viewing();
 
         $teams = $term
             ? Team::query()->where('term_id', $term->id)->whereHas('project.staff', fn ($q) => $q->where('user_id', $user->id)->where('type', 'adviser'))

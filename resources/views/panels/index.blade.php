@@ -2,7 +2,7 @@
     <x-slot name="title">Panel Assignments</x-slot>
 
     <div class="mx-auto w-full max-w-6xl px-space-lg py-space-xl" x-data="{ adding: {{ $errors->has('panel') && old('venue') ? 'true' : 'false' }} }">
-        <x-page-banner :eyebrow="['Defense panels', $term?->label ?? config('academy.term_label')]" title="Panel assignments" subtitle="Schedule a proposal hearing or final defense and choose its panel in the same form: a chair and at least two members, up to ten people in all.">
+        <x-page-banner :eyebrow="['Defense panels', $term?->label ?? config('academy.term_label')]" title="Panel assignments" subtitle="Schedule {{ $term?->isSystem() ? 'a system defense' : 'a proposal hearing or final defense' }} and choose its panel in the same form: a chair and at least two members, up to ten people in all.">
             <div class="flex gap-space-sm text-center">
                 <div class="min-w-24 rounded-2xl bg-white/12 px-space-md py-space-sm ring-1 ring-white/20 backdrop-blur"><div class="font-heading text-[28px] font-semibold leading-none">{{ $defenses->count() }}</div><div class="mt-1 font-label-sm text-label-sm text-on-primary/80">Defenses</div></div>
                 <div class="min-w-24 rounded-2xl bg-white/12 px-space-md py-space-sm ring-1 ring-white/20 backdrop-blur"><div class="font-heading text-[28px] font-semibold leading-none">{{ $needPanel }}</div><div class="mt-1 font-label-sm text-label-sm text-on-primary/80">Need a panel</div></div>
@@ -16,7 +16,10 @@
         <form x-show="adding" x-cloak method="POST" action="{{ route('panels.store') }}" class="mt-space-lg grid grid-cols-1 gap-space-md rounded-xl bg-surface-container-low p-space-md md:grid-cols-12">
             @csrf
             <div class="md:col-span-4"><label for="kind" class="font-label-md text-[13px] font-medium text-on-surface">Kind</label>
-                <select id="kind" name="kind" required class="mt-1 w-full rounded-lg border-0 bg-surface-container-lowest px-space-sm py-space-sm font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary">@foreach (\App\Models\Defense::KINDS as $k => $label)<option value="{{ $k }}" @selected(old('kind') === $k)>{{ $label }}</option>@endforeach</select></div>
+                <select id="kind" name="kind" required class="mt-1 w-full rounded-lg border-0 bg-surface-container-lowest px-space-sm py-space-sm font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary">@php $can = \App\Models\Defense::schedulableKinds($term); @endphp
+                    @if (! $term?->isSystem())<optgroup label="Capstone">@foreach (\App\Models\Defense::KINDS as $k => $label)<option value="{{ $k }}" @selected(old('kind') === $k)>{{ $label }}</option>@endforeach</optgroup>@endif
+                    @if ($term?->isSystem())<optgroup label="System defense">@foreach (\App\Models\Defense::allKinds() as $k => $label)@continue(! str_starts_with($k, \App\Models\Defense::SYSTEM))<option value="{{ $k }}" @selected(old('kind') === $k) @disabled(! isset($can[$k]))>{{ str_replace('System defense · ', '', $label) }}{{ isset($can[$k]) ? '' : ' (switched off)' }}</option>@endforeach</optgroup>@endif
+                    </select></div>
             <div class="md:col-span-4"><label for="scheduled_at" class="font-label-md text-[13px] font-medium text-on-surface">Date and time</label>
                 <input id="scheduled_at" x-init="academyDate($el)" type="datetime-local" name="scheduled_at" required min="{{ now()->format('Y-m-d\TH:i') }}" value="{{ old('scheduled_at') }}" class="mt-1 w-full rounded-lg border-0 bg-surface-container-lowest px-space-sm py-space-sm font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"></div>
             <div class="md:col-span-4"><label for="venue" class="font-label-md text-[13px] font-medium text-on-surface">Venue</label>

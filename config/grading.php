@@ -18,6 +18,13 @@ return [
     // coordinator's own criteria (Evaluation Criteria) instead. A defense that already has scores keeps what it started with.
     'final_uses_criteria' => (bool) env('GRADING_FINAL_CRITERIA', false),
 
+    // System defenses (the project rubrics in config/project_rubrics.php) have no verdict bands of their own in the school's rubric,
+    // so they use the same pass marks as the final defense until the school says otherwise.
+    'system' => [
+        'bands' => [[70, 'Accepted'], [65, 'Re-defense'], [0, 'Not Accepted']],
+        'rule' => 'Accepted 70–100 · Re-defense 65–69 · Not Accepted below 65',
+    ],
+
     'kinds' => [
         'proposal' => [
             'label' => 'Proposal hearing',

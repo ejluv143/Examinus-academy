@@ -20,7 +20,7 @@ class DashboardController extends Controller
         $report = $systemHealth->report();
         $healthy = $report['database']['ok'] && ($report['database']['pending_migrations'] ?? 0) === 0 && ($report['queue']['failed'] ?? 0) === 0 && $report['storage']['writable'] && ! $report['environment']['warnings'];
 
-        $term = Term::current();
+        $term = Term::viewing();
         $byRole = User::query()->selectRaw('role, count(*) as n')->groupBy('role')->pluck('n', 'role');
 
         return view('super-admin.dashboard', [
@@ -29,7 +29,7 @@ class DashboardController extends Controller
             'roles' => collect(UserRole::cases())->map(fn (UserRole $r) => ['role' => $r, 'count' => (int) ($byRole[$r->value] ?? 0)]),
             'totalUsers' => User::count(),
             'deactivated' => User::whereNotNull('deactivated_at')->count(),
-            'unverified' => User::whereNull('email_verified_at')->count(),
+            'unverified' => config('academy.require_email_verification') ? User::whereNull('email_verified_at')->count() : 0,
             'teams' => $term ? Team::where('term_id', $term->id)->count() : 0,
             'projects' => $term ? Project::where('term_id', $term->id)->count() : 0,
             'newUsers' => User::where('created_at', '>=', now()->subWeek())->count(),

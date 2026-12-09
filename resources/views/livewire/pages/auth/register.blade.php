@@ -54,9 +54,18 @@ new #[Layout('layouts.guest')] class extends Component
         // Public registration creates students and teachers/advisers only. Coordinator and admin accounts are made by a super admin.
         $user = new User($validated);
         $user->role = $adviser ? UserRole::Faculty : UserRole::Student;
+        // Without email confirmation the account is confirmed at once, so no email is sent (Registered only mails unconfirmed accounts).
+        if (! config('academy.require_email_verification')) {
+            $user->email_verified_at = now();
+        }
         $user->save();
 
-        event(new Registered($user));
+        // A broken mail sender must never fail a sign-up: the account exists, the error is logged, and the person can ask for the link again.
+        try {
+            event(new Registered($user));
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         Auth::login($user);
 

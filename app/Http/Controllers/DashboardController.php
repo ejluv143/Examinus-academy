@@ -41,7 +41,7 @@ class DashboardController extends Controller
             return app(Adviser\DashboardController::class)($request, app(ConsultationService::class));
         }
 
-        $term = Term::current();
+        $term = Term::viewing();
         $teams = $term
             ? Team::query()->where('term_id', $term->id)->with(['activeMembers', 'project.staff.user', 'project.documents'])->orderBy('alias')->get()
                 ->filter(fn (Team $t) => $user->can('view', $t))->values()

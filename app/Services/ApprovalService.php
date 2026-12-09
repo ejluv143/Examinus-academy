@@ -61,7 +61,7 @@ class ApprovalService
         $defense->loadMissing(['grades', 'findings', 'approval']);
         $chain = $this->chain($defense);
         $verdicts = $defense->grades->pluck('verdict')->unique();
-        $passing = config('approval.passing.'.$defense->kind);
+        $passing = config('approval.passing.'.$defense->kind, []);
 
         $reason = null;
         if ($defense->grades->isEmpty()) {

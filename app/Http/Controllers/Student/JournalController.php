@@ -11,7 +11,7 @@ class JournalController extends Controller
 {
     public function index(Request $request)
     {
-        $term = Term::current();
+        $term = Term::viewing();
         $team = $term ? $request->user()->currentTeam($term) : null;
 
         if (! $team) {

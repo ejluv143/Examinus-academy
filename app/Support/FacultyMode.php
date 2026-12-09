@@ -71,7 +71,7 @@ class FacultyMode
             return $available[0];
         }
 
-        $term = Term::current();
+        $term = Term::viewing();
 
         return self::advisedTeamIds($user, $term)->isEmpty() && self::panelTeamIds($user, $term)->isNotEmpty() ? self::PANEL : self::ADVISER;
     }
@@ -123,7 +123,7 @@ class FacultyMode
             return $teams;
         }
 
-        $term = Term::current();
+        $term = Term::viewing();
         $ids = self::isPanel($user) ? self::panelTeamIds($user, $term) : self::advisedTeamIds($user, $term);
 
         return $teams->filter(fn (Team $t) => $ids->contains($t->id))->values();
@@ -136,7 +136,7 @@ class FacultyMode
             return $defenses;
         }
 
-        $term = Term::current();
+        $term = Term::viewing();
         $ids = self::isPanel($user) ? self::panelTeamIds($user, $term) : self::advisedTeamIds($user, $term);
 
         return $defenses->filter(fn (Defense $d) => $ids->contains($d->team_id))->values();
@@ -145,7 +145,7 @@ class FacultyMode
     /** What each side of the switch shows, for the badges. @return array{adviser: int, panel: int} */
     public static function counts(User $user): array
     {
-        $term = Term::current();
+        $term = Term::viewing();
 
         return ['adviser' => self::advisedTeamIds($user, $term)->count(), 'panel' => self::panelDefenses($user, $term)->count()];
     }

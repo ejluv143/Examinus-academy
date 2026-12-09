@@ -187,7 +187,7 @@ class InstrumentController extends Controller
 
     private function team(Request $request)
     {
-        $term = Term::current();
+        $term = Term::viewing();
 
         return $term ? $request->user()->currentTeam($term) : null;
     }

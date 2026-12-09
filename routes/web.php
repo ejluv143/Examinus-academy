@@ -32,6 +32,7 @@ use App\Http\Controllers\Student\ProjectController;
 use App\Http\Controllers\Student\SubmissionController;
 use App\Http\Controllers\Student\TeamController;
 use App\Http\Controllers\SuperAdmin;
+use App\Http\Controllers\TermSelectionController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -220,6 +221,9 @@ Route::middleware(['auth', 'verified', 'role:super_admin'])->prefix('super-admin
     Route::put('permissions', [SuperAdmin\PermissionController::class, 'update'])->name('permissions.update');
     Route::post('permissions/reset', [SuperAdmin\PermissionController::class, 'reset'])->name('permissions.reset');
 
+    Route::get('project-rubrics', [SuperAdmin\ProjectRubricController::class, 'index'])->name('rubrics.index');
+    Route::post('project-rubrics/{key}/toggle', [SuperAdmin\ProjectRubricController::class, 'toggle'])->name('rubrics.toggle');
+
     Route::get('audit-log', [SuperAdmin\AuditLogController::class, 'index'])->name('audit.index');
 
     Route::get('system', SuperAdmin\SystemController::class)->name('system');
@@ -246,6 +250,7 @@ Route::get('announcements/board', AnnouncementBoardController::class)->middlewar
 Route::middleware(['auth'])->group(function () {
     // Open to whoever is signed in during an impersonation, since that is the person being viewed.
     Route::post('impersonation/stop', [SuperAdmin\ImpersonationController::class, 'stop'])->name('impersonation.stop');
+    Route::post('term/select', [TermSelectionController::class, 'store'])->name('term.select');
     Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
     Route::get('notifications/feed', [NotificationController::class, 'feed'])->name('notifications.feed');
     Route::post('notifications/read-all', [NotificationController::class, 'readAll'])->name('notifications.read-all');

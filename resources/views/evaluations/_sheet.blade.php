@@ -7,7 +7,7 @@
     };
     $fmt = fn ($n) => $n === null ? '—' : rtrim(rtrim(number_format($n, 2), '0'), '.');
     // A final defense is laid out like the official form whether its parts use the form's items or the coordinator's criteria.
-    $usePaper = $defense->kind === 'final';
+    $usePaper = $defense->kind === 'final' || $defense->isSystem();
 @endphp
     <div class="mx-auto w-full max-w-5xl px-space-lg py-space-xl">
         @unless ($embed ?? false)
@@ -16,7 +16,9 @@
 
         @if ($usePaper)
         <div class="mt-space-md flex flex-wrap items-center justify-between gap-space-sm">
+        @unless ($defense->isSystem())
             <a href="{{ route('evaluations.form', array_filter(['defense' => $defense, 'panelist' => $panelist->user_id ?? null])) }}" target="_blank" class="inline-flex items-center gap-1 rounded-lg bg-surface-container-lowest px-space-md py-space-xs font-label-md text-label-md font-medium text-primary ring-1 ring-outline-variant/60 hover:bg-surface-container"><span class="material-symbols-outlined text-[18px]">download</span>Download form (PDF)</a>
+        @endunless
             <span class="inline-flex items-center gap-2 rounded-full px-3 py-1 font-label-md text-label-md font-semibold ring-1 ring-outline-variant/60"><span class="h-2 w-2 rounded-full {{ $issued ? 'bg-emerald-500' : ($summary['ready'] ? 'bg-blue-500' : 'bg-amber-500') }}"></span>{{ $issued ? 'Verdict issued' : ($summary['ready'] ? 'Ready to issue' : 'In progress') }}</span>
         </div>
 

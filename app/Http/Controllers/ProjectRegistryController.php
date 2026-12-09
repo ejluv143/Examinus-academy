@@ -35,7 +35,7 @@ class ProjectRegistryController extends Controller
 
     public function index(Request $request)
     {
-        $term = Term::current();
+        $term = Term::viewing();
         $user = $request->user();
 
         $teams = $term

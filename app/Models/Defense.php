@@ -18,6 +18,9 @@ class Defense extends Model
 
     public const KINDS = ['proposal' => 'Proposal hearing', 'final' => 'Final defense'];
 
+    /** Prefix of the defense kinds made from a project rubric: system_database, system_api, system_architecture, system_application. */
+    public const SYSTEM = 'system_';
+
     protected $fillable = ['term_id', 'team_id', 'archived_team_id', 'kind', 'scheduled_at', 'venue', 'rubric'];
 
     protected function casts(): array
@@ -94,7 +97,37 @@ class Defense extends Model
 
     public function kindLabel(): string
     {
-        return self::KINDS[$this->kind] ?? $this->kind;
+        return self::allKinds()[$this->kind] ?? $this->kind;
+    }
+
+    /** A system defense, scored with one of the project rubrics instead of a capstone form. */
+    public function isSystem(): bool
+    {
+        return str_starts_with($this->kind, self::SYSTEM);
+    }
+
+    /** Every kind a defense can have, switched on or not, so older defenses keep their label. */
+    public static function allKinds(): array
+    {
+        $system = [];
+        foreach (config('project_rubrics') as $key => $rubric) {
+            $system[self::SYSTEM.$key] = 'System defense · '.$rubric['name'];
+        }
+
+        return self::KINDS + $system;
+    }
+
+    /** The kinds that can be scheduled now: the two capstone defenses and the project rubrics a super admin switched on. */
+    public static function schedulableKinds(?Term $term = null): array
+    {
+        $on = array_map(fn ($key) => self::SYSTEM.$key, ProjectRubric::enabledKeys());
+
+        // A system defense term holds system defenses only, a capstone term the proposal and final.
+        return array_filter(self::allKinds(), fn ($label, $kind) => match ($term?->track) {
+            'system' => in_array($kind, $on, true),
+            'capstone' => isset(self::KINDS[$kind]),
+            default => isset(self::KINDS[$kind]) || in_array($kind, $on, true),
+        }, ARRAY_FILTER_USE_BOTH);
     }
 
     /** A chair and at least two members are what the guidelines require; more can be invited, up to ten. */

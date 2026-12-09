@@ -21,7 +21,7 @@ class AdviserController extends Controller
 
     public function index(Request $request)
     {
-        $term = Term::current();
+        $term = Term::viewing();
         $teams = $term
             ? Team::query()->where('term_id', $term->id)->with(['activeMembers.user', 'project.staff.user'])->orderBy('alias')->get()
             : collect();
@@ -47,7 +47,7 @@ class AdviserController extends Controller
 
     public function update(Request $request, Team $team): RedirectResponse
     {
-        $term = Term::current();
+        $term = Term::viewing();
         abort_unless($term && $team->term_id === $term->id, 404);
 
         $data = $request->validate([

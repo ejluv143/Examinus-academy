@@ -18,10 +18,10 @@ class ApprovalController extends Controller
 
     public function index(Request $request)
     {
-        $term = Term::current();
+        $term = Term::viewing();
         // An adviser sees the approvals of the teams assigned to them only.
         $rows = $term
-            ? FacultyMode::filterDefenses($request->user(), Defense::query()->forTerm($term)->assigned()->whereHas('grades')
+            ? FacultyMode::filterDefenses($request->user(), Defense::query()->forTerm($term)->assigned()->where('kind', 'not like', Defense::SYSTEM.'%')->whereHas('grades')
                 ->with(['team.project.staff.user', 'team.project.documents', 'panel.user', 'grades', 'findings', 'signatures', 'approval'])->orderByDesc('scheduled_at')->get())
                 ->map(fn (Defense $d) => ['defense' => $d, 'state' => $this->approvals->state($d)])
             : collect();

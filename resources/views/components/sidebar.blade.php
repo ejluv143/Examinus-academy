@@ -22,6 +22,7 @@
             ['label' => 'Accounts',    'icon' => 'manage_accounts', 'route' => 'super-admin.users.index', 'match' => 'super-admin.users.*'],
             ['label' => 'Roles & Permissions', 'icon' => 'admin_panel_settings', 'route' => 'super-admin.permissions.index'],
             ['label' => 'Terms',       'icon' => 'event_note',      'route' => 'super-admin.terms.index'],
+            ['label' => 'Project Rubrics', 'icon' => 'rule',        'route' => 'super-admin.rubrics.index'],
             ['label' => 'Audit Log',   'icon' => 'history',         'route' => 'super-admin.audit.index'],
             ['label' => 'System Health', 'icon' => 'monitor_heart', 'route' => 'super-admin.system'],
             ['label' => 'Missing Files', 'icon' => 'folder_off', 'route' => 'super-admin.missing-files.index'],
