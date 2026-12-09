@@ -3,6 +3,7 @@
 use App\Models\DocumentVersion;
 use App\Models\ProjectStaff;
 use App\Models\Team;
+use App\Models\Term;
 use App\Models\User;
 use App\Services\ProjectService;
 use Illuminate\Http\UploadedFile;
@@ -161,4 +162,17 @@ test('chat works through the api and keeps its access rules', function () {
     $this->actingAs($outsider);
     gql('query($c: ID!) { messages(conversationId: $c) { body } }', ['c' => $chat])->assertJsonPath('errors.0.message', 'You are not part of this chat.');
     gql('mutation($u: ID!) { startDirectChat(userId: $u) { id } }', ['u' => $a->id])->assertJsonPath('errors.0.message', 'You can only message your teammates and your adviser.');
+});
+
+test('a team created while the system defense term is picked belongs to that term, so staff there can see it', function () {
+    $sys = Term::create(['school_year' => '2026-2027', 'semester' => 1, 'track' => 'system', 'label' => 'AY 2026–2027 • Term 1', 'is_current' => true]);
+    $this->actingAs($this->student)->withSession(['viewing_term_id' => $sys->id]);
+
+    gql('mutation { createTeam(alias: "Water Refilling", role: "pm") { alias } }')->assertJsonPath('data.createTeam.alias', 'Water Refilling');
+    expect(Team::where('alias', 'Water Refilling')->first()->term_id)->toBe($sys->id);
+
+    gql('{ team { alias } }')->assertJsonPath('data.team.alias', 'Water Refilling');
+
+    $coordinator = User::factory()->coordinator()->create();
+    $this->actingAs($coordinator)->withSession(['viewing_term_id' => $sys->id])->get('/projects')->assertOk()->assertSee('Water Refilling');
 });

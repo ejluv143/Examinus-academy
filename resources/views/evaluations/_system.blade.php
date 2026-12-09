@@ -71,7 +71,13 @@
                             <td class="{{ $td }} text-center">{{ rtrim(rtrim(number_format($item['max'], 2), '0'), '.') }}</td>
                             <td class="{{ $b }} p-0">
                                 @if ($canEdit)
-                                    <input type="number" data-pts @input="calc()" name="scores[{{ $part['key'] }}][{{ $item['key'] }}]" min="0" max="{{ $item['max'] }}" step="0.25" aria-label="Rating for {{ $item['label'] }}, out of {{ $item['max'] }}" value="{{ old('scores.'.$part['key'].'.'.$item['key'], $shown ?? '') }}" class="{{ $input }}">
+                                    <div class="flex items-center gap-1 px-1" x-data>
+                                        <select aria-label="Pick a rating for {{ $item['label'] }}" @change="if ($event.target.value) { const i = $event.target.closest('td').querySelector('input[data-pts]'); i.value = Math.round({{ $item['max'] }} * $event.target.value / 5 * 100) / 100; i.dispatchEvent(new Event('input', { bubbles: true })); $event.target.value = ''; }" class="w-28 shrink-0 rounded border-0 bg-transparent py-1 pl-1 pr-5 text-[12px] text-slate-600 focus:ring-1 focus:ring-primary">
+                                            <option value="">Pick…</option>
+                                            @foreach ([5, 4, 3, 2, 1] as $n)<option value="{{ $n }}">{{ $n }} · {{ $scale[$n][0] ?? $n }}</option>@endforeach
+                                        </select>
+                                        <input type="number" data-pts @input="calc()" name="scores[{{ $part['key'] }}][{{ $item['key'] }}]" min="0" max="{{ $item['max'] }}" step="0.25" aria-label="Rating for {{ $item['label'] }}, out of {{ $item['max'] }}" value="{{ old('scores.'.$part['key'].'.'.$item['key'], $shown ?? '') }}" class="{{ $input }}">
+                                    </div>
                                 @else
                                     <span class="block min-h-8 px-1 py-1.5 text-center text-[13px]">{{ $viewing && $shown !== null ? $fmt($shown) : '' }}</span>
                                 @endif
