@@ -35,7 +35,6 @@ class PanelController extends Controller
             'teams' => $teams,
             'roster' => $term ? $this->panels->roster($term->id) : collect(),
             'needPanel' => $defenses->reject->isPanelComplete()->count(),
-            'max' => config('academy.panel_max_load'),
         ]);
     }
 

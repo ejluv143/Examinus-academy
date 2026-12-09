@@ -133,7 +133,7 @@ test('workload counts teams advised, panels and consultations on track', functio
 
     $row = collect($this->actingAs($this->coordinator)->get('/reports')->viewData('report')['faculty'])->firstWhere('name', 'Dr. Ada Adviser');
 
-    expect($row)->toBe(['name' => 'Dr. Ada Adviser', 'advised' => 1, 'panels' => 1, 'max' => 5, 'onTrack' => 1]);
+    expect($row)->toBe(['name' => 'Dr. Ada Adviser', 'advised' => 1, 'panels' => 1, 'onTrack' => 1]);
 });
 
 test('compliance counts advisers, consultations, journals, open comments and critical findings', function () {

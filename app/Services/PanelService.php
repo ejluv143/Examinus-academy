@@ -47,10 +47,6 @@ class PanelService
             throw new RuleViolation('This team already has a '.strtolower(Defense::allKinds()[$kind]).' scheduled.');
         }
 
-        if ($this->venueClash($venue, $at)) {
-            throw new RuleViolation($venue.' is already booked around that time. Pick another venue or time.');
-        }
-
         return DB::transaction(function () use ($team, $term, $kind, $at, $venue, $actor, $chairId, $memberIds) {
             $defense = Defense::create(['term_id' => $term, 'team_id' => $team?->id, 'kind' => $kind, 'scheduled_at' => $at, 'venue' => trim($venue)]);
             Event::record('defense.scheduled', $defense, $actor, null, ['team' => $team?->alias, 'kind' => $kind, 'at' => $at->toDateTimeString()]);
@@ -90,10 +86,6 @@ class PanelService
     {
         return DB::transaction(function () use ($defense, $at, $venue, $actor) {
             $defense = Defense::query()->lockForUpdate()->findOrFail($defense->id);
-
-            if ($this->venueClash($venue, $at, $defense)) {
-                throw new RuleViolation($venue.' is already booked around that time. Pick another venue or time.');
-            }
 
             foreach ($defense->panel()->with('user')->get() as $seat) {
                 if ($this->clash($seat->user, $at, $defense)) {
@@ -232,10 +224,6 @@ class PanelService
             return 'Already on another panel at that time.';
         }
 
-        if ($this->load($user, $defense->term_id) >= config('academy.panel_max_load')) {
-            return 'Already on the maximum of '.config('academy.panel_max_load').' panels this term.';
-        }
-
         return null;
     }
 
@@ -256,14 +244,6 @@ class PanelService
     }
 
     /** Is another defense already held in this venue at an overlapping time? */
-    public function venueClash(string $venue, CarbonInterface $at, ?Defense $ignore = null): bool
-    {
-        $window = Defense::MINUTES;
-
-        return Defense::query()->whereRaw('lower(venue) = ?', [mb_strtolower(trim($venue))])->when($ignore, fn ($q) => $q->where('id', '!=', $ignore->id))
-            ->where('scheduled_at', '>', $at->copy()->subMinutes($window))->where('scheduled_at', '<', $at->copy()->addMinutes($window))->exists();
-    }
-
     /** Is this person already on another defense that overlaps the given time? */
     public function clash(User $user, CarbonInterface $at, Defense $ignore): bool
     {

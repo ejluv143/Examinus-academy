@@ -144,7 +144,7 @@
                                     <li class="grid grid-cols-12 items-center gap-space-sm py-space-sm">
                                         <span class="col-span-12 font-label-md text-label-md font-semibold text-on-surface sm:col-span-4">{{ $f['name'] }}</span>
                                         <span class="col-span-4 font-body-md text-body-md text-secondary sm:col-span-2"><span class="font-data-tabular text-data-tabular font-semibold text-on-surface">{{ $f['advised'] }}</span> advised</span>
-                                        <span class="col-span-4 flex items-center gap-1.5 sm:col-span-3" title="Panels this term: {{ $f['panels'] }} of {{ $f['max'] }}"><span class="flex gap-0.5">@for ($i = 1; $i <= $f['max']; $i++)<span class="h-2 w-2 rounded-full {{ $i <= $f['panels'] ? ($f['panels'] >= $f['max'] ? 'bg-amber-500' : 'bg-primary') : 'bg-surface-container-high' }}"></span>@endfor</span><span class="font-data-tabular text-data-tabular text-secondary">{{ $f['panels'] }} panels</span></span>
+                                        <span class="col-span-4 flex items-center gap-1.5 sm:col-span-3" title="Panels this term: {{ $f['panels'] }}"><span class="font-data-tabular text-data-tabular text-secondary">{{ $f['panels'] }} panels</span></span>
                                         <span class="col-span-4 text-right font-body-sm text-body-sm text-secondary sm:col-span-3">{{ $f['onTrack'] }} of {{ $f['advised'] }} on track</span>
                                     </li>
                                 @endforeach

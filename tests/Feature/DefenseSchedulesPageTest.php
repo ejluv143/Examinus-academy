@@ -1,6 +1,5 @@
 <?php
 
-use App\Exceptions\RuleViolation;
 use App\Models\Defense;
 use App\Models\ProjectStaff;
 use App\Models\User;
@@ -92,24 +91,16 @@ test('the adviser menu has a Defense Schedule entry', function () {
     $this->actingAs($this->adviser)->get('/dashboard')->assertSee('Defense Schedule');
 });
 
-test('a venue cannot be booked twice at overlapping times', function () {
+test('a venue can be used by more than one defense at the same time', function () {
     scheduleDefense($this->team, now()->addDays(10)->setTime(14, 0), 'Hall A');
     $other = teamWith($this->term, 3);
     $service = app(PanelService::class);
 
-    expect(fn () => $service->schedule($other, 'proposal', now()->addDays(10)->setTime(15, 0), 'hall a ', $this->coordinator))->toThrow(RuleViolation::class, 'already booked');
-    $service->schedule($other, 'proposal', now()->addDays(10)->setTime(15, 30), 'Hall A', $this->coordinator);
-    $service->schedule(teamWith($this->term, 3), 'proposal', now()->addDays(10)->setTime(14, 0), 'Hall B', $this->coordinator);
-
-    expect(Defense::count())->toBe(3);
-});
-
-test('moving a defense into a booked venue slot is refused', function () {
-    $a = scheduleDefense($this->team, now()->addDays(10)->setTime(14, 0), 'Hall A');
+    $service->schedule($other, 'proposal', now()->addDays(10)->setTime(14, 0), 'Hall A', $this->coordinator);
     $b = scheduleDefense(teamWith($this->term, 3), now()->addDays(10)->setTime(9, 0), 'Hall A');
+    $this->actingAs($this->coordinator)->put(route('panels.update', $b), ['scheduled_at' => now()->addDays(10)->setTime(14, 30)->format('Y-m-d\TH:i'), 'venue' => 'Hall A'])->assertSessionDoesntHaveErrors('panel');
 
-    $this->actingAs($this->coordinator)->put(route('panels.update', $b), ['scheduled_at' => now()->addDays(10)->setTime(14, 30)->format('Y-m-d\TH:i'), 'venue' => 'Hall A'])->assertSessionHasErrors('panel');
-    expect($b->fresh()->scheduled_at->format('H:i'))->toBe('09:00');
+    expect(Defense::count())->toBe(3)->and($b->fresh()->scheduled_at->format('H:i'))->toBe('14:30');
 });
 
 test('a student sees their own defense and panel on the dashboard', function () {
