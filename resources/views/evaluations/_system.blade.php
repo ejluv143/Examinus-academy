@@ -96,28 +96,18 @@
 
     <h2 class="mt-8 text-[13px] font-bold uppercase">Total</h2>
     <div class="mt-1 overflow-x-auto">
-        <table class="w-full min-w-[36rem] border-collapse">
-            <thead>
-                <tr>
-                    <th class="{{ $th }}">Criteria</th><th class="{{ $th }} w-24">Points</th>
-                    @foreach ($students as $m)<th class="{{ $th }} min-w-[6rem] font-normal"><span class="block border-b-2 border-slate-900 pb-0.5 text-[11px] font-semibold leading-tight">{{ $m->user->name }}</span><span class="text-[12px]">Name</span></th>@endforeach
-                </tr>
-            </thead>
+        <table class="w-full min-w-[30rem] border-collapse">
+            <thead><tr><th class="{{ $th }}">Criteria</th><th class="{{ $th }} w-24">Points</th><th class="{{ $th }} w-40">Team score</th></tr></thead>
             <tbody>
+                <tr><td class="{{ $td }}">{{ $part['label'] }} ({{ $max }}%)</td><td class="{{ $td }} text-center">{{ $max }}</td><td class="{{ $td }} text-center">{{ $fmt($teamScore) }}</td></tr>
                 <tr>
-                    <td class="{{ $td }}">{{ $part['label'] }} ({{ $max }}%)</td><td class="{{ $td }} text-center">{{ $max }}</td>
-                    @foreach ($students as $m)<td class="{{ $td }} text-center">{{ $fmt($rows[$m->id]['values'][$part['key']] ?? null) }}</td>@endforeach
-                </tr>
-                <tr>
-                    <td class="{{ $td }} text-right font-bold text-red-600" colspan="2">TOTAL SCORE (FOR INDIVIDUAL GRADE)</td>
-                    @foreach ($students as $m)<td class="{{ $td }} text-center font-semibold">{{ $fmt($rows[$m->id]['total'] ?? ($rows[$m->id]['values'][$part['key']] ?? null)) }}</td>@endforeach
+                    <td class="{{ $td }} text-right font-bold text-red-600" colspan="2">TOTAL SCORE (FOR THE SYSTEM)</td>
+                    <td class="{{ $td }} text-center font-semibold">{{ $fmt($teamScore) }}</td>
                 </tr>
                 <tr>
                     <td class="{{ $td }} text-right font-bold" colspan="2">VERDICT</td>
-                    @foreach ($students as $m)
-                        @php $v = $rows[$m->id]['verdict'] ?? null; @endphp
-                        <td class="{{ $td }} text-center">@if ($v)<span class="rounded-full px-2 py-0.5 text-[12px] font-semibold {{ $verdictTone($v) }}">{{ $v }}</span>@else <span class="text-[12px] text-slate-500">Waiting for scores</span>@endif</td>
-                    @endforeach
+                    @php $v = $firstRow['verdict'] ?? null; @endphp
+                    <td class="{{ $td }} text-center">@if ($v)<span class="rounded-full px-2 py-0.5 text-[12px] font-semibold {{ $verdictTone($v) }}">{{ $v }}</span>@else <span class="text-[12px] text-slate-500">Waiting for scores</span>@endif</td>
                 </tr>
             </tbody>
         </table>

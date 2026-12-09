@@ -44,7 +44,13 @@ class ProjectRegistryController extends Controller
             : collect();
         $teams = FacultyMode::filterTeams($user, $teams);
 
+        // A panelist's list drops a team once every defense they sit on for it has passed. The team stays reachable under "Past defenses".
+        $past = FacultyMode::isPanel($user)
+            ? FacultyMode::panelDefenses($user, $term)->get()->groupBy('team_id')->map(fn ($defenses) => $defenses->every(fn (Defense $d) => $d->hasPassed()))
+            : collect();
+
         $rows = $teams->map(fn (Team $t) => [
+            'past' => (bool) ($past[$t->id] ?? false),
             'team' => $t,
             'project' => $t->project,
             'status' => $t->project?->status ?? ProjectStatus::Draft,

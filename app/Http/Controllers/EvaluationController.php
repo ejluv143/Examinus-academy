@@ -57,6 +57,9 @@ class EvaluationController extends Controller
             : collect();
         $defenses = FacultyMode::filterDefenses($user, $defenses);
 
+        // Active defenses first (soonest first), then the ones whose date has passed (latest first).
+        $defenses = $defenses->sortBy(fn (Defense $d) => $d->hasPassed() ? [1, -$d->scheduled_at->timestamp] : [0, $d->scheduled_at->timestamp])->values();
+
         $rows = $defenses->map(function (Defense $d) use ($user) {
             $summary = $this->grading->summary($d);
 

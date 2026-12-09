@@ -20,7 +20,9 @@ class DashboardController extends Controller
         $term = Term::viewing();
         $grading = app(GradingService::class);
 
-        $defenses = FacultyMode::panelDefenses($user, $term)->with(['team.project', 'team.activeMembers', 'panel.user'])->orderBy('scheduled_at')->get();
+        // Active defenses first (soonest first), then the ones whose date has passed (latest first).
+        $defenses = FacultyMode::panelDefenses($user, $term)->with(['team.project', 'team.activeMembers', 'panel.user'])->orderBy('scheduled_at')->get()
+            ->sortBy(fn (Defense $d) => $d->hasPassed() ? [1, -$d->scheduled_at->timestamp] : [0, $d->scheduled_at->timestamp])->values();
 
         $rows = $defenses->map(function (Defense $d) use ($user, $grading) {
             $seat = $d->panel->firstWhere('user_id', $user->id);
@@ -38,6 +40,7 @@ class DashboardController extends Controller
                 'issued' => $summary['issued'],
                 'ready' => $summary['ready'],
                 'upcoming' => $d->scheduled_at->isFuture(),
+                'past' => $d->hasPassed(),
             ];
         });
 

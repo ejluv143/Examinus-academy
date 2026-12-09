@@ -208,7 +208,7 @@
             </section>
         @endif
 
-        @unless ($usePaper)
+        @unless ($usePaper || $defense->isSystem())
         {{-- Results --}}
         <section class="mt-space-xl">
             <div class="flex flex-wrap items-baseline justify-between gap-space-sm"><h2 class="font-headline-sm text-headline-sm text-on-surface">Result per student</h2><span class="font-label-sm text-label-sm text-outline">{{ $profile['rule'] }}</span></div>

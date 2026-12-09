@@ -27,6 +27,8 @@ class PanelController extends Controller
 
         $defenses = $term
             ? Defense::query()->forTerm($term)->with(['team.project.staff.user', 'panel.user'])->orderBy('scheduled_at')->get()
+                // Active defenses first (soonest first), then the ones whose date has passed (latest first).
+                ->sortBy(fn (Defense $d) => $d->hasPassed() ? [1, -$d->scheduled_at->timestamp] : [0, $d->scheduled_at->timestamp])->values()
             : collect();
 
         return view('panels.index', [

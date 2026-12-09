@@ -81,17 +81,11 @@ class PanelService
         });
     }
 
-    /** Moving a defense must not double-book anyone already on its panel. */
+    /** Move a defense to another date and venue. */
     public function reschedule(Defense $defense, CarbonInterface $at, string $venue, User $actor): Defense
     {
         return DB::transaction(function () use ($defense, $at, $venue, $actor) {
             $defense = Defense::query()->lockForUpdate()->findOrFail($defense->id);
-
-            foreach ($defense->panel()->with('user')->get() as $seat) {
-                if ($this->clash($seat->user, $at, $defense)) {
-                    throw new RuleViolation($seat->user->name.' already sits on another panel at that time.');
-                }
-            }
 
             $before = ['at' => $defense->scheduled_at->toDateTimeString(), 'venue' => $defense->venue];
             $defense->update(['scheduled_at' => $at, 'venue' => trim($venue)]);
@@ -220,15 +214,11 @@ class PanelService
             return 'Already on this panel.';
         }
 
-        if ($this->clash($user, $defense->scheduled_at, $defense)) {
-            return 'Already on another panel at that time.';
-        }
-
         return null;
     }
 
     /**
-     * Everyone who can sit on a panel, with their load this term (no date yet, so clashes are checked on save).
+     * Everyone who can sit on a panel, with their load this term.
      *
      * @return Collection<int, array{user: User, load: int}>
      */
@@ -244,16 +234,6 @@ class PanelService
     }
 
     /** Is another defense already held in this venue at an overlapping time? */
-    /** Is this person already on another defense that overlaps the given time? */
-    public function clash(User $user, CarbonInterface $at, Defense $ignore): bool
-    {
-        $window = Defense::MINUTES;
-
-        return PanelMember::query()->where('user_id', $user->id)->where('defense_id', '!=', $ignore->id)
-            ->whereHas('defense', fn ($q) => $q->where('scheduled_at', '>', $at->copy()->subMinutes($window))->where('scheduled_at', '<', $at->copy()->addMinutes($window)))
-            ->exists();
-    }
-
     /**
      * Every faculty member with the reason they cannot join (null if they can) and their load this term.
      *

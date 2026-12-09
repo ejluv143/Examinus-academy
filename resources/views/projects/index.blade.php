@@ -14,10 +14,10 @@
     <x-slot name="title">Projects</x-slot>
 
     <div class="mx-auto w-full max-w-6xl px-space-lg py-space-xl"
-        x-data="{ status: 'all', q: '', visible: {{ $rows->count() }},
+        x-data="{ status: 'all', q: '', showPast: false, visible: {{ $rows->count() }},
             count() { this.$nextTick(() => { this.visible = [...this.$root.querySelectorAll('li[data-row]')].filter(r => r.style.display !== 'none').length }) },
             reset() { this.status = 'all'; this.q = ''; this.count() } }"
-        x-effect="status; q; count()">
+        x-effect="status; q; showPast; count()">
 
         {{-- Banner: the registry's title and the four counts --}}
         <header class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary via-primary to-primary-container p-space-lg text-on-primary shadow-sm">
@@ -62,6 +62,13 @@
                 </label>
             </div>
 
+            @php $pastCount = $rows->where('past', true)->count(); @endphp
+            @if ($pastCount)
+                <div class="mt-space-md flex items-center justify-between gap-space-sm rounded-xl bg-surface-container px-space-md py-space-xs">
+                    <span class="font-body-md text-body-md text-secondary"><span class="material-symbols-outlined align-middle text-[18px]">inventory_2</span> {{ $pastCount }} {{ str('team')->plural($pastCount) }} whose defense date has passed {{ $pastCount === 1 ? 'is' : 'are' }} archived.</span>
+                    <button type="button" @click="showPast = ! showPast" class="rounded-full px-space-sm py-1 font-label-md text-label-md font-semibold text-primary hover:bg-surface-container-high" x-text="showPast ? 'Hide past defenses' : 'Show past defenses'"></button>
+                </div>
+            @endif
             <ul class="mt-space-lg grid grid-cols-1 gap-space-md md:grid-cols-2">
                 @foreach ($rows as $r)
                     @php
@@ -69,7 +76,7 @@
                         $haystack = strtolower(($project?->code ?? '').' '.($project?->title ?? '').' '.$team->alias.' '.($r['adviser']?->name ?? '').' '.($r['lead']?->name ?? ''));
                         $bar = ['draft' => 'bg-outline-variant', 'proposed' => 'bg-blue-500', 'revision_requested' => 'bg-rose-500', 'approved_by_adviser' => 'bg-emerald-500'][$r['status']->value];
                     @endphp
-                    <li data-row data-text="{{ $haystack }}" x-show="(status === 'all' || status === '{{ $r['status']->value }}') && ($el.dataset.text.includes(q.trim().toLowerCase()))">
+                    <li data-row data-text="{{ $haystack }}" x-show="(status === 'all' || status === '{{ $r['status']->value }}') && ($el.dataset.text.includes(q.trim().toLowerCase())) && (showPast || {{ $r['past'] ? 'false' : 'true' }})">
                         <a href="{{ route('projects.show', $team) }}" class="group relative block h-full overflow-hidden rounded-2xl bg-surface-container-lowest p-space-md pt-space-lg ring-1 ring-outline-variant/40 transition hover:-translate-y-0.5 hover:shadow-md hover:ring-primary/50">
                             <span class="absolute inset-x-0 top-0 h-1.5 {{ $bar }}"></span>
                             <div class="flex items-start justify-between gap-space-sm">
