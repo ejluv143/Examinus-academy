@@ -19,11 +19,12 @@
 
                 @foreach ($kind['parts'] as $part)
                     @php $left = round(100 - $part['total'], 2); @endphp
-                    <div class="mt-space-md rounded-2xl bg-surface-container-lowest p-space-md ring-1 ring-outline-variant/40" x-data="{ adding: false }">
+                    <div class="mt-space-md rounded-2xl bg-surface-container-lowest p-space-md ring-1 ring-outline-variant/40" x-data="{ adding: false, weights: false }">
                         <div class="flex flex-wrap items-center justify-between gap-space-sm">
                             <div>
                                 <div class="font-label-md text-label-md font-semibold text-on-surface">{{ $part['label'] }}</div>
                                 <div class="font-body-sm text-body-sm text-secondary">{{ $part['max'] }} points · scored by {{ ['panel' => 'the panel', 'adviser' => 'the adviser'][$part['by']] }}</div>
+                                @if ($part['key'] === 'peer')<div class="font-body-sm text-body-sm text-secondary">Students rate each teammate on these criteria, on their Peer Evaluation page. Until the weights reach 100% they give one overall rating.</div>@endif
                             </div>
                             <span class="inline-flex items-center gap-1.5 font-label-md text-label-md {{ $part['usable'] ? 'text-emerald-700' : ($part['criteria']->isEmpty() ? 'text-secondary' : 'text-amber-800') }}"><span class="h-2 w-2 rounded-full {{ $part['usable'] ? 'bg-emerald-500' : ($part['criteria']->isEmpty() ? 'bg-outline' : 'bg-amber-500') }}"></span>{{ $part['usable'] ? 'In use · 100%' : ($part['criteria']->isEmpty() ? 'Not set up' : 'Adds up to '.rtrim(rtrim(number_format($part['total'], 2), '0'), '.').'%, needs 100%') }}</span>
                         </div>
@@ -56,8 +57,9 @@
 
                         <div class="mt-space-sm flex flex-wrap items-center gap-space-md">
                             @if ($left > 0)<button type="button" @click="adding = ! adding" class="font-label-md text-label-md font-semibold text-primary hover:underline" x-text="adding ? 'Cancel' : 'Add a criterion'">Add a criterion</button>@endif
+                            @if ($part['criteria']->isNotEmpty())<button type="button" @click="weights = ! weights" class="font-label-md text-label-md font-semibold text-primary hover:underline" x-text="weights ? 'Cancel' : 'Edit names and weights'">Edit names and weights</button>@endif
                             @if ($part['criteria']->isEmpty())
-                                <form method="POST" action="{{ route('criteria.defaults') }}">@csrf<input type="hidden" name="kind" value="{{ $kind['key'] }}"><input type="hidden" name="part" value="{{ $part['key'] }}"><button class="font-label-md text-label-md font-semibold text-primary hover:underline">Start from the ISO/IEC 25010 characteristics</button></form>
+                                <form method="POST" action="{{ route('criteria.defaults') }}">@csrf<input type="hidden" name="kind" value="{{ $kind['key'] }}"><input type="hidden" name="part" value="{{ $part['key'] }}"><button class="font-label-md text-label-md font-semibold text-primary hover:underline">{{ $part['key'] === 'peer' ? 'Start from the peer evaluation criteria' : 'Start from the ISO/IEC 25010 characteristics' }}</button></form>
                             @endif
                         </div>
                         <form x-show="adding" x-cloak method="POST" action="{{ route('criteria.store') }}" class="mt-space-sm grid grid-cols-1 gap-space-sm rounded-xl bg-surface-container-low p-space-md md:grid-cols-12">
@@ -72,6 +74,26 @@
                             </div></details>
                             <div class="md:col-span-12"><button class="rounded-lg bg-primary-container px-space-md py-space-sm font-label-md text-label-md font-medium text-on-primary transition-colors hover:bg-primary">Add criterion</button></div>
                         </form>
+                        @if ($part['criteria']->isNotEmpty())
+                            {{-- All names and weights of the part in one save, so weight can move between criteria while the total stays at 100% --}}
+                            <form x-show="weights" x-cloak method="POST" action="{{ route('criteria.part', [$kind['key'], $part['key']]) }}" class="mt-space-sm rounded-xl bg-surface-container-low p-space-md"
+                                x-data="{ w: @js($part['criteria']->pluck('weight', 'id')), get total() { return Math.round(Object.values(this.w).reduce((sum, n) => sum + (Number(n) || 0), 0) * 100) / 100 } }">
+                                @csrf @method('PUT')
+                                <p class="font-body-sm text-body-sm text-secondary">Rename the criteria and move weight from one to another, then save them together. The part is in use when the weights add up to 100%.</p>
+                                <div class="mt-space-sm space-y-space-xs">
+                                    @foreach ($part['criteria'] as $c)
+                                        <div class="grid grid-cols-12 gap-space-sm">
+                                            <input name="criteria[{{ $c->id }}][label]" required maxlength="160" value="{{ $c->label }}" aria-label="Name of {{ $c->label }}" class="col-span-8 rounded-lg border-0 bg-surface-container-lowest px-space-sm py-space-sm font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary md:col-span-9">
+                                            <input name="criteria[{{ $c->id }}][weight]" type="number" step="0.5" min="0.5" max="100" required x-model="w[{{ $c->id }}]" aria-label="Weight of {{ $c->label }} in percent" class="col-span-4 rounded-lg border-0 bg-surface-container-lowest px-space-sm py-space-sm font-data-tabular text-data-tabular text-on-surface focus:outline-none focus:ring-2 focus:ring-primary md:col-span-3">
+                                        </div>
+                                    @endforeach
+                                </div>
+                                <div class="mt-space-sm flex flex-wrap items-center gap-space-md">
+                                    <button :disabled="total > 100" class="rounded-lg bg-primary-container px-space-md py-space-sm font-label-md text-label-md font-medium text-on-primary transition-colors hover:bg-primary disabled:opacity-50">Save names and weights</button>
+                                    <span class="font-data-tabular text-data-tabular" :class="total === 100 ? 'text-emerald-700' : (total > 100 ? 'text-error' : 'text-amber-800')" x-text="'Total ' + total + '%' + (total > 100 ? ' · ' + Math.round((total - 100) * 100) / 100 + '% too much' : (total < 100 ? ' · ' + Math.round((100 - total) * 100) / 100 + '% to go' : ''))"></span>
+                                </div>
+                            </form>
+                        @endif
                     </div>
                 @endforeach
             </section>

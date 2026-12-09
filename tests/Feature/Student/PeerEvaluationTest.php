@@ -5,7 +5,9 @@ use App\Models\Event;
 use App\Models\Grade;
 use App\Models\PeerEvaluation;
 use App\Models\ProjectStaff;
+use App\Models\RubricCriterion;
 use App\Models\User;
+use App\Services\CriteriaService;
 use App\Services\PanelService;
 use App\Services\PeerEvaluationService;
 use App\Services\ProjectService;
@@ -55,7 +57,7 @@ test('a student only ever sees the ratings they gave', function () {
     $service->save($this->a, ($this->ratings)($this->a, 2, 1), $this->a->user);
     $service->save($this->b, ($this->ratings)($this->b, 4, 3), $this->b->user);
 
-    $this->actingAs($this->b->user)->get(route('student.peer-evaluation.index'))->assertViewHas('given', ($this->ratings)($this->b, 4, 3));
+    $this->actingAs($this->b->user)->get(route('student.peer-evaluation.index'))->assertViewHas('given', array_map(fn ($score) => ['' => $score], ($this->ratings)($this->b, 4, 3)));
     $this->actingAs($this->c->user)->get(route('student.peer-evaluation.index'))->assertViewHas('given', []);
     // The page where staff read the results stays closed to the team.
     $this->actingAs($this->c->user)->get(route('evaluations.show', $proposal))->assertForbidden();
@@ -121,4 +123,93 @@ test('a student with no teammates sees nothing to rate', function () {
     $solo = teamWith($this->term, 1)->activeMembers()->with('user')->first();
 
     $this->actingAs($solo->user)->get(route('student.peer-evaluation.index'))->assertOk()->assertSee('no teammates to rate');
+});
+
+// ---- the coordinator's criteria -----------------------------------------------------------------------
+
+/** The coordinator splits the peer evaluation into Teamwork (40%) and Quality of work (60%). @return array{0: string, 1: string} their keys */
+function peerCriteria(): array
+{
+    $coordinator = User::factory()->coordinator()->create();
+    $criteria = app(CriteriaService::class);
+
+    return [
+        (string) $criteria->add('proposal', 'peer', 'Teamwork', 40, 'Shows up and helps the others.', null, null, $coordinator)->id,
+        (string) $criteria->add('proposal', 'peer', 'Quality of work', 60, null, null, null, $coordinator)->id,
+    ];
+}
+
+test('the criteria page tells the coordinator that students answer the peer criteria', function () {
+    $this->actingAs(User::factory()->coordinator()->create())->get(route('criteria.index'))->assertOk()->assertSee('on their Peer Evaluation page');
+});
+
+test('the coordinator starts the peer evaluation from the peer criteria and students answer them', function () {
+    $coordinator = User::factory()->coordinator()->create();
+    $this->actingAs($coordinator)->get(route('criteria.index'))->assertSee('Start from the peer evaluation criteria');
+
+    $this->actingAs($coordinator)->post(route('criteria.defaults'), ['kind' => 'proposal', 'part' => 'peer'])->assertSessionHas('status');
+
+    $criteria = app(CriteriaService::class);
+    expect($criteria->for('proposal', 'peer')->pluck('label')->all())->toBe(['Contribution', 'Quality of work', 'Reliability', 'Communication', 'Teamwork'])
+        ->and($criteria->isUsable('proposal', 'peer'))->toBeTrue();
+    $this->actingAs($this->a->user)->get(route('student.peer-evaluation.index'))->assertSee('Contribution')->assertSee('Meets deadlines and keeps commitments.');
+});
+
+test('students rate every teammate on each of the coordinator\'s criteria', function () {
+    [$teamwork, $quality] = peerCriteria();
+    $on = fn (int $t, int $q) => [$teamwork => $t, $quality => $q];
+
+    $this->actingAs($this->a->user)->get(route('student.peer-evaluation.index'))->assertOk()
+        ->assertSee('Teamwork')->assertSee('Shows up and helps the others.')->assertSee('Quality of work');
+
+    // A criterion left out for one teammate, or one overall rating per teammate: nothing is saved.
+    foreach ([[$this->b->id => $on(4, 4), $this->c->id => [$teamwork => 5]], ($this->ratings)($this->a, 4, 3)] as $ratings) {
+        $this->actingAs($this->a->user)->put(route('student.peer-evaluation.update'), ['ratings' => $ratings])->assertSessionHasErrors('ratings');
+        expect(PeerEvaluation::count())->toBe(0);
+    }
+
+    // Rating yourself on the criteria is refused too.
+    $this->actingAs($this->a->user)->put(route('student.peer-evaluation.update'), ['ratings' => [$this->a->id => $on(5, 5), $this->b->id => $on(4, 4), $this->c->id => $on(5, 3)]])->assertSessionHasErrors('ratings');
+    expect(PeerEvaluation::count())->toBe(0);
+
+    $this->actingAs($this->a->user)->put(route('student.peer-evaluation.update'), ['ratings' => [$this->b->id => $on(4, 4), $this->c->id => $on(5, 3)]])->assertSessionHasNoErrors();
+    $this->actingAs($this->b->user)->put(route('student.peer-evaluation.update'), ['ratings' => [$this->a->id => $on(4, 4), $this->c->id => $on(4, 4)]])->assertSessionHasNoErrors();
+    $this->actingAs($this->a->user)->get(route('student.peer-evaluation.index'))->assertViewHas('given', [$this->b->id => $on(4, 4), $this->c->id => $on(5, 3)]);
+
+    // A rating counts for its criterion's weight: A gave C 5 x 40% + 3 x 60% = 3.8, B gave C 4, so C averages 3.9.
+    $results = app(PeerEvaluationService::class)->results($this->team, 10);
+    expect($results['answered'])->toBe(2)
+        ->and(collect($results['rows'])->map(fn ($r) => [$r['average'], $r['count'], $r['points']])->all())
+        ->toBe([[4.0, 1, 8.0], [4.0, 1, 8.0], [3.9, 2, 7.8]]);
+});
+
+test('ratings given before the coordinator set the criteria no longer count', function () {
+    $service = app(PeerEvaluationService::class);
+    $service->save($this->a, ($this->ratings)($this->a, 4, 3), $this->a->user);
+    [$teamwork, $quality] = peerCriteria();
+
+    expect($service->results($this->team, 10)['answered'])->toBe(0);
+    $this->actingAs($this->a->user)->get(route('student.peer-evaluation.index'))->assertViewHas('given', []);
+
+    // The answer on the criteria is what counts from then on.
+    $answer = array_fill_keys([$this->b->id, $this->c->id], [$teamwork => 4, $quality => 4]);
+    $service->save($this->a, $answer, $this->a->user);
+    expect($service->results($this->team, 10)['answered'])->toBe(1);
+    $this->actingAs($this->a->user)->get(route('student.peer-evaluation.index'))->assertViewHas('given', $answer);
+});
+
+test('ratings on the criteria are not lost while the coordinator has the weights below 100%', function () {
+    $service = app(PeerEvaluationService::class);
+    $criteria = app(CriteriaService::class);
+    $coordinator = User::factory()->coordinator()->create();
+    [$teamwork, $quality] = peerCriteria();
+    $answer = array_fill_keys([$this->b->id, $this->c->id], [$teamwork => 4, $quality => 4]);
+    $service->save($this->a, $answer, $this->a->user);
+
+    // With 10% taken off, the criteria are out of use and a student answers with one overall rating.
+    $criteria->update(RubricCriterion::find($teamwork), 'Teamwork', 30, null, null, null, $coordinator);
+    $service->save($this->a, ($this->ratings)($this->a, 4, 3), $this->a->user);
+
+    $criteria->update(RubricCriterion::find($teamwork), 'Teamwork', 40, null, null, null, $coordinator);
+    expect($service->results($this->team, 10)['answered'])->toBe(1)->and($service->given($this->a))->toEqual($answer);
 });

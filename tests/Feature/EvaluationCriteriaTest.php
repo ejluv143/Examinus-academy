@@ -123,7 +123,7 @@ test('a part whose weights do not add up to 100 stays a single score', function 
 });
 
 test('panelists rate each criterion from 1 to 5 and the guides formula gives the points', function () {
-    $this->criteria->loadIsoDefaults('final', 'output', $this->coordinator);
+    $this->criteria->loadDefaults('final', 'output', $this->coordinator);
     $this->actingAs($this->panel[0])->get(route('evaluations.show', $this->final))->assertSee('EVALUATION FOR CAPSTONE FINAL DEFENSE')->assertSee('group grade (60%)')->assertSee('Functional suitability')->assertSee('All stated objectives and approved requirements are implemented.')->assertSee('Suggested evidence:');
 
     rateOutput($this, 5);
@@ -146,7 +146,7 @@ test('panelists rate each criterion from 1 to 5 and the guides formula gives the
 });
 
 test('the panel average is taken over the three panelists points', function () {
-    $this->criteria->loadIsoDefaults('final', 'output', $this->coordinator);
+    $this->criteria->loadDefaults('final', 'output', $this->coordinator);
     rateOutput($this, 5, [$this->panel[0]]);   // 60 points
     rateOutput($this, 3, [$this->panel[1]]);   // 60% -> 36 points
     rateOutput($this, 4, [$this->panel[2]]);   // 80% -> 48 points
@@ -155,7 +155,7 @@ test('the panel average is taken over the three panelists points', function () {
 });
 
 test('a panelist who skipped a criterion has no value yet', function () {
-    $this->criteria->loadIsoDefaults('final', 'output', $this->coordinator);
+    $this->criteria->loadDefaults('final', 'output', $this->coordinator);
     $ids = RubricCriterion::pluck('id');
     $this->grading->save($this->final, $this->panel[0], ['output' => $ids->take(8)->mapWithKeys(fn ($id) => [(string) $id => 5])->all()]);
 
@@ -165,7 +165,7 @@ test('a panelist who skipped a criterion has no value yet', function () {
 });
 
 test('ratings are whole numbers from 1 to 5 for known criteria only', function () {
-    $this->criteria->loadIsoDefaults('final', 'output', $this->coordinator);
+    $this->criteria->loadDefaults('final', 'output', $this->coordinator);
     $id = (string) RubricCriterion::first()->id;
     $save = fn ($v) => $this->actingAs($this->panel[0])->post(route('evaluations.save', $this->final), ['scores' => ['output' => [$id => $v]]]);
 
@@ -180,7 +180,7 @@ test('ratings are whole numbers from 1 to 5 for known criteria only', function (
 });
 
 test('a defense keeps the criteria it was scored with when the coordinator changes them later', function () {
-    $this->criteria->loadIsoDefaults('final', 'output', $this->coordinator);
+    $this->criteria->loadDefaults('final', 'output', $this->coordinator);
     rateOutput($this, 5, [$this->panel[0]]);
     expect($this->final->fresh()->rubric['output'])->toHaveCount(9);
 
@@ -197,7 +197,7 @@ test('a defense keeps the criteria it was scored with when the coordinator chang
 
 test('a defense scored before criteria existed stays on single scores', function () {
     $this->grading->save($this->final, $this->panel[0], ['output' => 50]);
-    $this->criteria->loadIsoDefaults('final', 'output', $this->coordinator);
+    $this->criteria->loadDefaults('final', 'output', $this->coordinator);
 
     expect($this->final->fresh()->rubric)->toBe([])->and($this->grading->rubric($this->final->fresh()))->toBe([]);
     $this->grading->save($this->final->fresh(), $this->panel[1], ['output' => 55]);
@@ -219,7 +219,7 @@ test('criteria apply to per-student parts too', function () {
 });
 
 test('with criteria the whole verdict still works end to end', function () {
-    $this->criteria->loadIsoDefaults('final', 'output', $this->coordinator);
+    $this->criteria->loadDefaults('final', 'output', $this->coordinator);
     rateOutput($this, 4);        // 48 points
     skillsAndOral($this);        // 10 + 10 = 20
     $summary = $this->grading->summary($this->final->fresh());
@@ -283,7 +283,7 @@ test('findings cannot be edited by someone else, by a stranger, or once verified
 });
 
 test('an open critical finding blocks the verdict until it is verified', function () {
-    $this->criteria->loadIsoDefaults('final', 'output', $this->coordinator);
+    $this->criteria->loadDefaults('final', 'output', $this->coordinator);
     rateOutput($this, 5);
     skillsAndOral($this);
     $this->actingAs($this->panel[1])->post(route('evaluations.findings.add', $this->final), ['characteristic' => 'Security', 'finding' => 'Any user can open another role\'s data by changing the URL.', 'severity' => 'critical', 'corrective_action' => 'Add authorization checks.']);
@@ -301,7 +301,7 @@ test('an open critical finding blocks the verdict until it is verified', functio
 });
 
 test('major and minor findings do not block the verdict', function () {
-    $this->criteria->loadIsoDefaults('final', 'output', $this->coordinator);
+    $this->criteria->loadDefaults('final', 'output', $this->coordinator);
     rateOutput($this, 5);
     skillsAndOral($this);
     foreach (['major', 'minor'] as $sev) {
@@ -327,7 +327,7 @@ test('the defense questions from the guide are shown to panelists', function () 
 
 test('a final defense uses the official paper form by default, even when criteria exist', function () {
     config(['grading.final_uses_criteria' => false]);
-    $this->criteria->loadIsoDefaults('final', 'output', $this->coordinator);
+    $this->criteria->loadDefaults('final', 'output', $this->coordinator);
 
     expect($this->grading->rubric($this->final->fresh()))->toBe([]);
     $this->actingAs($this->panel[0])->get(route('evaluations.show', $this->final))->assertOk()
@@ -335,7 +335,7 @@ test('a final defense uses the official paper form by default, even when criteri
 });
 
 test('turning criteria on makes a final defense use them, and a defense keeps what it started with', function () {
-    $this->criteria->loadIsoDefaults('final', 'output', $this->coordinator);
+    $this->criteria->loadDefaults('final', 'output', $this->coordinator);
     $this->actingAs($this->panel[0])->get(route('evaluations.show', $this->final))->assertOk()->assertSee('EVALUATION FOR CAPSTONE FINAL DEFENSE')->assertSee('Functional suitability')->assertSee('5 · Excellent')->assertDontSee('Your scores');
 
     rateOutput($this, 5);
@@ -379,7 +379,7 @@ test('a student on the team can download the blank evaluation form, with no pane
 });
 
 test('once every score is in, the official output table can still be filled in and its points replace that panelist\'s ratings', function () {
-    $this->criteria->loadIsoDefaults('final', 'output', $this->coordinator);
+    $this->criteria->loadDefaults('final', 'output', $this->coordinator);
     rateOutput($this, 5);
     skillsAndOral($this);
     expect($this->grading->summary($this->final->fresh())['ready'])->toBeTrue()
@@ -400,7 +400,7 @@ test('once every score is in, the official output table can still be filled in a
 });
 
 test('a coordinator reading a panelist\'s form sees the official output table, never the criteria rows, even while scoring is open', function () {
-    $this->criteria->loadIsoDefaults('final', 'output', $this->coordinator);
+    $this->criteria->loadDefaults('final', 'output', $this->coordinator);
     rateOutput($this, 4, [$this->panel[0]]);
     expect($this->grading->summary($this->final->fresh())['ready'])->toBeFalse();
 
@@ -413,4 +413,44 @@ test('a coordinator reading a panelist\'s form sees the official output table, n
 test('an adviser reads the panel results, read-only, with each panelist to pick', function () {
     $this->actingAs($this->adviser)->get(route('evaluations.show', $this->final))->assertOk()->assertSee('Panel total')->assertSee('Read-only')->assertDontSee('Issue verdict');
     $this->actingAs($this->adviser)->post(route('evaluations.issue', $this->final))->assertSessionHasErrors('evaluation');
+});
+
+// ---- names and weights of a whole part ----------------------------------------------------------------
+
+test('the coordinator renames criteria and moves weight between them in one save', function () {
+    $this->criteria->loadDefaults('proposal', 'peer', $this->coordinator);
+    $criteria = $this->criteria->for('proposal', 'peer');
+    $changes = $criteria->mapWithKeys(fn ($c) => [$c->id => ['label' => $c->label, 'weight' => $c->weight]])->all();
+
+    // One criterion at a time it cannot be done: the part is at 100%, so no weight can go up.
+    $this->actingAs($this->coordinator)->put(route('criteria.update', $criteria[0]), ['label' => $criteria[0]->label, 'weight' => 35])->assertSessionHasErrors('criteria');
+    $this->actingAs($this->coordinator)->get('/evaluation-criteria')->assertSee('Edit names and weights');
+
+    $changes[$criteria[0]->id] = ['label' => 'Share of the work', 'weight' => 35];
+    $changes[$criteria[1]->id]['weight'] = 15;
+    $this->actingAs($this->coordinator)->put(route('criteria.part', ['proposal', 'peer']), ['criteria' => $changes])->assertSessionHas('status');
+
+    expect($this->criteria->for('proposal', 'peer')->pluck('weight', 'label')->all())->toBe(['Share of the work' => 35.0, 'Quality of work' => 15.0, 'Reliability' => 20.0, 'Communication' => 15.0, 'Teamwork' => 15.0])
+        ->and($this->criteria->isUsable('proposal', 'peer'))->toBeTrue()
+        ->and(Event::where('type', 'criteria.updated')->count())->toBe(2);
+});
+
+test('names and weights of a part are saved together or not at all', function () {
+    $this->criteria->loadDefaults('proposal', 'peer', $this->coordinator);
+    $criteria = $this->criteria->for('proposal', 'peer');
+    $changes = $criteria->mapWithKeys(fn ($c) => [$c->id => ['label' => $c->label, 'weight' => $c->weight]])->all();
+    $renamed = fn (array $all) => array_map(fn ($c) => ['label' => 'Renamed', 'weight' => $c['weight']], $all);
+
+    $over = $renamed($changes);
+    $over[$criteria[0]->id]['weight'] = 30;
+    $incomplete = array_slice($renamed($changes), 1, null, true);
+    $unnamed = $renamed($changes);
+    $unnamed[$criteria[4]->id]['label'] = ' ';
+
+    foreach ([$over, $incomplete, $unnamed] as $bad) {
+        $this->actingAs($this->coordinator)->put(route('criteria.part', ['proposal', 'peer']), ['criteria' => $bad])->assertSessionHasErrors();
+    }
+    $this->actingAs($this->adviser)->put(route('criteria.part', ['proposal', 'peer']), ['criteria' => $renamed($changes)])->assertForbidden();
+
+    expect($this->criteria->for('proposal', 'peer')->pluck('label')->all())->toBe(['Contribution', 'Quality of work', 'Reliability', 'Communication', 'Teamwork']);
 });

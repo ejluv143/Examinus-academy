@@ -28,6 +28,7 @@ class PeerEvaluationController extends Controller
             'team' => $team,
             // The teammates only: a student is rated by the others, not by themselves.
             'members' => $team->activeMembers()->with('user')->where('id', '!=', $me->id)->orderBy('id')->get(),
+            'criteria' => $this->peers->criteria(),
             'given' => $this->peers->given($me),
             'scale' => PeerEvaluationService::SCALE,
             'locked' => $this->peers->isLocked($team),
