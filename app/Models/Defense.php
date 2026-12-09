@@ -128,10 +128,10 @@ class Defense extends Model
     {
         $on = array_map(fn ($key) => self::SYSTEM.$key, ProjectRubric::enabledKeys());
 
-        // A system defense term holds system defenses only, a capstone term the proposal and final.
+        // A system defense term holds system defenses only. A capstone term takes the proposal and final, and also
+        // the switched-on system defenses, so a team already registered there can be scheduled for one.
         return array_filter(self::allKinds(), fn ($label, $kind) => match ($term?->track) {
             'system' => in_array($kind, $on, true),
-            'capstone' => isset(self::KINDS[$kind]),
             default => isset(self::KINDS[$kind]) || in_array($kind, $on, true),
         }, ARRAY_FILTER_USE_BOTH);
     }

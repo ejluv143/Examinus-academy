@@ -115,7 +115,7 @@ test('a system defense term is its own term with its own teams and current marke
     $this->post('/super-admin/terms', ['school_year' => '2031-2032', 'semester' => 1, 'track' => 'capstone'])->assertSessionDoesntHaveErrors();
 });
 
-test('a system term schedules system defenses only and a capstone term the capstone ones', function () {
+test('a system term schedules system defenses only and a capstone term takes the capstone ones plus system', function () {
     ProjectRubric::create(['key' => 'database', 'enabled' => true]);
     $sys = Term::create(['school_year' => '2032-2033', 'semester' => 1, 'track' => 'system', 'label' => 'AY 2032–2033 • Term 1', 'is_current' => false]);
     $when = now()->addDays(3)->format('Y-m-d\TH:i');
@@ -125,8 +125,10 @@ test('a system term schedules system defenses only and a capstone term the capst
     $this->post('/panel-assignments', ['kind' => 'system_database', 'scheduled_at' => $when, 'venue' => 'A'])->assertSessionDoesntHaveErrors();
     expect(Defense::where('kind', 'system_database')->first()->term_id)->toBe($sys->id);
 
+    // A capstone term takes its own two defenses and also a system defense, for a team already registered there.
     $this->withSession(['viewing_term_id' => $this->term->id]);
-    $this->post('/panel-assignments', ['kind' => 'system_database', 'scheduled_at' => $when, 'venue' => 'B'])->assertSessionHasErrors('kind');
+    $this->post('/panel-assignments', ['kind' => 'system_database', 'scheduled_at' => $when, 'venue' => 'B'])->assertSessionDoesntHaveErrors();
+    expect(Defense::where('kind', 'system_database')->where('term_id', $this->term->id)->exists())->toBeTrue();
 });
 
 test('the term picker lists the system defense term and the banner names it', function () {

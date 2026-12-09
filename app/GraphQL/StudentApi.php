@@ -355,12 +355,13 @@ class StudentApi
 
     private function term(): Term
     {
-        return Term::current() ?? throw new Error('No term is open yet. Ask your coordinator.');
+        // The term the student picked in the top bar (the current capstone or the current system defense term).
+        return Term::viewing() ?? throw new Error('No term is open yet. Ask your coordinator.');
     }
 
     private function myTeam(User $user): ?Team
     {
-        $term = Term::current();
+        $term = Term::viewing();
 
         return $term ? $user->currentTeam($term) : null;
     }
