@@ -126,7 +126,7 @@ class ReportService
             $advised = $teams->filter(fn (Team $t) => $t->project?->isAdvisedBy($u));
             $onTrack = $advised->filter(fn (Team $t) => $t->project && $this->consultations->countInMonth($t->project, now()) >= Consultation::PER_MONTH)->count();
 
-            return ['name' => $u->name, 'advised' => $advised->count(), 'panels' => $this->panels->load($u, $term->id), 'max' => config('academy.panel_max_load'), 'onTrack' => $onTrack];
+            return ['name' => $u->name, 'advised' => $advised->count(), 'panels' => $this->panels->load($u, $term->id), 'onTrack' => $onTrack];
         })->all();
     }
 

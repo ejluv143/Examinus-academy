@@ -21,8 +21,6 @@
     $avg = fn ($key) => round(collect($summary['students'])->sum(fn ($r) => $r['values'][$key] ?? 0) / $count, 2);
     $haveAll = collect($summary['students'])->isNotEmpty() && collect($summary['students'])->every(fn ($r) => $provisional($r) !== null);
     $grand = $haveAll ? round($avg('output') + $avg('oral') + $avg('skills'), 2) : null;
-    $system = $defense->isSystem();
-    if ($system) { $grand = $haveAll ? round(collect($profile['parts'])->sum(fn ($p) => $avg($p['key'])), 2) : null; }
     $partial = ! $summary['issued'] && ! $summary['ready'];
 @endphp
 <div class="mt-space-md rounded-lg bg-white p-4 text-slate-900 shadow-sm ring-1 ring-black/10 md:p-8">
@@ -36,8 +34,7 @@
         <img src="{{ asset('images/bsit-logo.png') }}" alt="School of Information Technology seal" class="h-16 w-16 object-contain">
     </div>
 
-    <h1 class="mt-4 text-center text-[15px] font-bold">{{ $system ? 'EVALUATION FOR SYSTEM DEFENSE' : 'EVALUATION FOR CAPSTONE FINAL DEFENSE' }}</h1>
-    @if ($system)<p class="text-center text-[13px] font-semibold">{{ $profile['parts'][0]['label'] }}</p>@endif
+    <h1 class="mt-4 text-center text-[15px] font-bold">EVALUATION FOR CAPSTONE FINAL DEFENSE</h1>
 
     <div class="mt-1 overflow-x-auto">
         <table class="w-full min-w-[36rem] border-collapse">
@@ -47,7 +44,7 @@
                 <td class="{{ $td }} w-[7%]">YEAR:</td><td class="{{ $td }} w-[8%]"></td>
                 <td class="{{ $td }} w-[7%]">A.Y.:</td><td class="{{ $td }} w-[11%]">{{ $team->term?->school_year }}</td>
             </tr>
-            <tr><td class="{{ $td }}" colspan="2">{{ $system ? 'PROJECT TITLE:' : 'CAPSTONE TITLE:' }}</td><td class="{{ $td }}" colspan="6">{{ $project?->title }}</td></tr>
+            <tr><td class="{{ $td }}" colspan="2">CAPSTONE TITLE:</td><td class="{{ $td }}" colspan="6">{{ $project?->title }}</td></tr>
             <tr><td class="{{ $td }} text-center" colspan="8">SCHEDULE OF ORAL DEFENSE</td></tr>
             <tr>
                 <td class="{{ $td }} text-right">DATE:</td><td class="{{ $td }}" colspan="2">{{ $defense->scheduled_at->format('F j, Y') }}</td>
@@ -169,15 +166,9 @@
         <table class="w-full min-w-[30rem] border-collapse">
             <thead><tr><th class="{{ $th }}">Criteria</th><th class="{{ $th }} w-24">Points</th><th class="{{ $th }}"></th><th class="{{ $th }} w-40 font-normal">GRAND TOTAL</th></tr></thead>
             <tbody>
-                @if ($system)
-                    @foreach ($profile['parts'] as $part)
-                        <tr><td class="{{ $td }}">{{ $part['label'] }}</td><td class="{{ $td }} text-center">{{ $part['max'] }}</td><td class="{{ $td }} text-[12px]">Score / (total member count)</td><td class="{{ $td }} text-center">{{ $fmt($haveAll ? $avg($part['key']) : null) }}</td></tr>
-                    @endforeach
-                @else
                 <tr><td class="{{ $td }}">Capstone project output</td><td class="{{ $td }} text-center">60</td><td class="{{ $td }}"></td><td class="{{ $td }} text-center">{{ $fmt($haveAll ? $avg('output') : null) }}</td></tr>
                 <tr><td class="{{ $td }}">Average for Individual Rating</td><td class="{{ $td }} text-center">20</td><td class="{{ $td }} text-[12px]">Score / (total member count)</td><td class="{{ $td }} text-center">{{ $fmt($haveAll ? $avg('oral') : null) }}</td></tr>
                 <tr><td class="{{ $td }}">Average for Skills Test</td><td class="{{ $td }} text-center">20</td><td class="{{ $td }} text-[12px]">Score / (total member count)</td><td class="{{ $td }} text-center">{{ $fmt($haveAll ? $avg('skills') : null) }}</td></tr>
-                @endif
                 <tr><td class="{{ $td }} text-right font-bold text-red-600" colspan="3">GRAND TOTAL SCORE</td><td class="{{ $td }} text-center font-semibold">{{ $fmt($grand) }}</td></tr>
             </tbody>
         </table>
@@ -186,7 +177,7 @@
     @if ($partial && ! $viewing && ($grand !== null || $haveAll))<p class="mt-1 text-[12px] italic text-slate-600">Provisional: worked out from the scores in so far. It is final once every panelist has saved and the chair issues the verdict.</p>@endif
 
     <h2 class="mt-7 text-[13px] font-bold uppercase text-red-600 underline">Verdicts</h2>
-    <p class="mt-1 text-[13px]">The verdict is a unanimous decision among the three members of the {{ $system ? 'System Defense' : 'Capstone Project Oral Defense' }} panel. Once issued, it is final and irrevocable.</p>
+    <p class="mt-1 text-[13px]">The verdict is a unanimous decision among the three members of the Capstone Project Oral Defense panel. Once issued, it is final and irrevocable.</p>
     <table class="mt-1 w-full border-collapse">
         @php $upper = 100; @endphp
         @foreach ($profile['bands'] as [$min, $label])

@@ -210,21 +210,21 @@ test('moving a defense onto a panelists other booking is refused', function () {
     expect($this->defense->fresh()->scheduled_at->isSameDay(now()->addDays(10)))->toBeTrue();
 });
 
-test('the load limit caps how many panels one person sits on in a term', function () {
-    config(['academy.panel_max_load' => 2]);
-    $overloaded = faculty('Overloaded');
-    foreach ([30, 31] as $days) {
-        $this->service->assign(defenseOf(teamWith($this->term, 3), 'proposal', now()->addDays($days)->setTime(9, 0)), $overloaded, 'member', $this->coordinator);
+test('nobody is capped on how many panels they sit on in a term', function () {
+    $busy = faculty('Busy');
+    foreach ([30, 31, 32, 33, 34, 35] as $days) {
+        $this->service->assign(defenseOf(teamWith($this->term, 3), 'proposal', now()->addDays($days)->setTime(9, 0)), $busy, 'member', $this->coordinator);
     }
+    $this->service->assign($this->defense, $busy, 'member', $this->coordinator);
 
-    expect(fn () => $this->service->assign($this->defense, $overloaded, 'member', $this->coordinator))->toThrow(RuleViolation::class, 'maximum of 2 panels');
+    expect($this->service->load($busy, $this->term->id))->toBe(7);
 });
 
 test('the schedule form lists faculty with their real load', function () {
     $helper = faculty('Helper');
     $this->service->assign(defenseOf(teamWith($this->term, 3), 'proposal', now()->addDays(40)->setTime(9, 0)), $helper, 'member', $this->coordinator);
 
-    $this->actingAs($this->coordinator)->get(route('panels.index'))->assertOk()->assertSee('Helper — 1 of 5 panels');
+    $this->actingAs($this->coordinator)->get(route('panels.index'))->assertOk()->assertSee('Helper — 1 panel');
 });
 
 test('the whole panel is saved in one go and a later save only changes what differs', function () {
