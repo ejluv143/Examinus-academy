@@ -230,7 +230,7 @@ The home page (`/`) goes straight to the sign-in page at http://localhost:8000/l
 | Screen | Route | What you can do |
 |---|---|---|
 | Overview | `/dashboard` | Read the coordinator metrics, items needing attention, stage distribution and deadlines |
-| Projects | `/projects` | Search, filter by stage tab and status. A coordinator's three-dot menu on a team card moves the team, with its project and defenses, to another term (capstone or System Defense); it is refused when the name is taken there or a member already has a team there |
+| Projects | `/projects` | Search, filter by stage tab and status. A coordinator's three-dot menu on a team card moves the team, with its project and defenses, to another term (capstone or System Defense) and stays on the same defense tab; it is refused when the name is taken there or a member already has a team there |
 | Advisers | `/advisers` | Assign each team's adviser and see the adviser rule |
 | Document Reviews | `/document-reviews` | Read comment threads, filter All, Mine, Open and Resolved, resolve and reopen. The team's adviser can **return the latest version for revision** (a note is required; it unlocks the student's document) or **approve** it; each deliverable shows Submitted, Revision requested or Approved, and an approved one takes no new version until the adviser returns it |
 | Form Reviews | `/instrument-reviews` | Adviser: the forms your teams shared. Test each item on the system (Confirmed or Not confirmed, with a note), score the rubric, then approve or return with remarks |

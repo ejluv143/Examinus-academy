@@ -161,3 +161,11 @@ test('the move is refused for a taken team name, and only a coordinator can do i
 
     $this->actingAs($this->adviser)->post(route('projects.move', $this->team), ['term_id' => $other->id])->assertForbidden();
 });
+
+test('moving a team returns to the defense tab the coordinator was on', function () {
+    $sys = Term::create(['school_year' => '2036-2037', 'semester' => 1, 'track' => 'system', 'label' => 'AY 2036–2037 • Term 1', 'is_current' => false]);
+
+    $this->actingAs($this->coordinator)->post(route('projects.move', $this->team), ['term_id' => $sys->id, 'track' => 'system'])->assertRedirect(route('projects.index', ['track' => 'system']));
+    $this->actingAs($this->coordinator)->get('/projects?track=system')->assertOk()->assertSee("track: 'system'", false);
+    $this->actingAs($this->coordinator)->post(route('projects.move', $this->team), ['term_id' => $sys->id, 'track' => 'nonsense'])->assertSessionHasErrors('track');
+});
