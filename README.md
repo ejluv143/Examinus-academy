@@ -547,6 +547,11 @@ The runbook is tracked as [#10](https://github.com/ejluv143/Examinus-academy/iss
 
 **Maintainer:** [@ejluv143](https://github.com/ejluv143), for the San Isidro College School of Information Technology.
 
+**Contributors:**
+
+- James Paul Pandan ([@jamesp101](https://github.com/jamesp101))
+- Jaime F. Eli Pascua
+
 Thanks to:
 
 - The School of IT for the *Revised Capstone Project Guidelines 2026*, which define the stages, deliverables, panel rules, grading weights and verdicts used here.
