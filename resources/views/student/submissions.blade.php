@@ -1,5 +1,6 @@
 <x-app-layout>
     <x-slot name="title">Submissions</x-slot>
+    <x-project-tabs />
 
     <div class="mx-auto w-full max-w-4xl px-space-lg py-space-xl" x-data="submissionsApp(@js($maxMb))" x-init="load()">
         <div class="font-label-sm text-label-sm uppercase tracking-[0.14em] text-outline">Team {{ $team->alias }}@if ($project->code) · <span class="font-data-tabular normal-case tracking-normal text-primary">{{ $project->code }}</span>@endif</div>

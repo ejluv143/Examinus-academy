@@ -1,9 +1,12 @@
 <?php
 
 use App\Enums\Deliverable;
+use App\Models\Defense;
 use App\Models\Document;
 use App\Models\DocumentVersion;
 use App\Models\Event;
+use App\Models\Grade;
+use App\Models\Term;
 use App\Models\User;
 use App\Services\ProjectService;
 use Illuminate\Http\UploadedFile;
@@ -121,7 +124,7 @@ test('only members download their team files', function () {
 });
 
 test('the catalogue covers D1 to D21 and asks for the client letter first', function () {
-    expect(Deliverable::cases())->toHaveCount(23)
+    expect(Deliverable::cases())->toHaveCount(24)
         ->and(collect(Deliverable::uploads())->map->value->all())
         ->toBe(['D20', 'D21', 'D4', 'D23', 'D22', 'D15']);
 });
@@ -187,4 +190,30 @@ test('chapter 4 stays locked until the adviser approves the technology to use', 
 
     Document::query()->where('deliverable', 'D23')->update(['status' => Document::APPROVED]);
     uploadTo('D22', pdf())->assertJsonPath('data.uploadDeliverable.number', 1);
+});
+
+test('a system defense project hands in one document only, and a capstone project never sees it', function () {
+    $this->actingAs($this->member);
+    expect(collect(gql(DELIVERABLE_LIST)->json('data.deliverables'))->pluck('code'))->not->toContain('D24');
+    uploadTo('D24', pdf())->assertJsonPath('errors.0.message', 'The System Defense Document is only for system defense projects.');
+
+    $system = Term::factory()->current()->create(['track' => 'system']);
+    $this->team->update(['term_id' => $system->id]);
+    $this->project->update(['term_id' => $system->id]);
+    $this->withSession(['viewing_term_id' => $system->id]);
+    $list = gql(DELIVERABLE_LIST)->json('data.deliverables');
+    expect($list)->toHaveCount(1)->and($list[0]['code'])->toBe('D24')->and($list[0]['stage'])->toBe('System defense');
+
+    uploadTo('D4', pdf())->assertJsonPath('errors.0.message', 'A system defense project hands in the System Defense Document only.');
+    uploadTo('D24', pdf('system.pdf'))->assertJsonPath('data.uploadDeliverable.originalName', 'system.pdf');
+});
+
+test('the project card has a score card that shows the student their own result', function () {
+    $this->actingAs($this->member)->get(route('student.projects.index'))->assertOk()->assertSee('View score')->assertSee('No score yet');
+
+    $defense = Defense::create(['team_id' => $this->team->id, 'kind' => 'proposal', 'scheduled_at' => now()->subDay(), 'venue' => 'Hall A']);
+    $seat = $this->team->memberFor($this->member);
+    Grade::create(['defense_id' => $defense->id, 'team_member_id' => $seat->id, 'kind' => 'proposal', 'components' => ['manuscript' => 55], 'total' => 88.5, 'verdict' => 'Approved', 'issued_by' => User::factory()->faculty()->create()->id, 'issued_at' => now()]);
+
+    $this->actingAs($this->member)->get(route('student.projects.index'))->assertSee('88.5')->assertSee('Approved')->assertDontSee('No score yet');
 });

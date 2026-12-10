@@ -85,7 +85,7 @@ test('only deliverables that are normal PDFs can be written', function () {
         writeTo($code, 'Text')->assertJsonPath('errors.0.message', "$code cannot be written in the app. Upload the file instead.");
     }
     writeTo('D21', 'Text')->assertJsonPath('data.submitMyDocument.number', 1);
-    expect(collect(Deliverable::cases())->filter->canWrite()->map->value->sort()->values()->all())->toBe(['D15', 'D16', 'D21', 'D22', 'D23', 'D4']);
+    expect(collect(Deliverable::cases())->filter->canWrite()->map->value->sort()->values()->all())->toBe(['D15', 'D16', 'D21', 'D22', 'D23', 'D24', 'D4']);
 });
 
 test('raw HTML in the text does not break the PDF', function () {

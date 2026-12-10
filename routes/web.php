@@ -29,6 +29,7 @@ use App\Http\Controllers\Student\InstrumentController;
 use App\Http\Controllers\Student\JournalController;
 use App\Http\Controllers\Student\PeerEvaluationController;
 use App\Http\Controllers\Student\ProjectController;
+use App\Http\Controllers\Student\ProjectsController;
 use App\Http\Controllers\Student\SubmissionController;
 use App\Http\Controllers\Student\TeamController;
 use App\Http\Controllers\SuperAdmin;
@@ -64,6 +65,7 @@ Route::middleware(['auth', 'verified', 'role:student'])->prefix('student')->name
 
     Route::get('defenses/{defense}/form', [EvaluationController::class, 'studentForm'])->name('defense.form');
 
+    Route::get('projects', [ProjectsController::class, 'index'])->name('projects.index');
     Route::get('proposal', [ProjectController::class, 'show'])->name('project.show');
 
     Route::get('journal', [JournalController::class, 'index'])->name('journal.index');

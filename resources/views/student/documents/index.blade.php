@@ -1,5 +1,6 @@
 <x-app-layout>
     <x-slot name="title">My Documents</x-slot>
+    <x-project-tabs />
 
     <div class="mx-auto w-full max-w-5xl px-space-lg py-space-xl" x-data="documentsApp()" x-init="load()">
         <div class="flex flex-col justify-between gap-space-md md:flex-row md:items-end">

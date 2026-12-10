@@ -4,7 +4,7 @@ use App\Models\User;
 
 test('guests are sent to login from every student page', function (string $route) {
     $this->get(route($route))->assertRedirect('/login');
-})->with(['student.dashboard', 'student.team.show', 'student.project.show']);
+})->with(['student.dashboard', 'student.team.show', 'student.project.show', 'student.projects.index']);
 
 test('students are sent from the dashboard route to their own dashboard', function () {
     $this->actingAs(User::factory()->create())
@@ -25,7 +25,7 @@ test('students cannot open the staff screens', function (string $path) {
 
 test('staff cannot open the student area', function (string $state, string $route) {
     $this->actingAs(User::factory()->{$state}()->create())->get(route($route))->assertForbidden();
-})->with(['faculty', 'coordinator', 'admin'])->with(['student.dashboard', 'student.team.show', 'student.project.show']);
+})->with(['faculty', 'coordinator', 'admin'])->with(['student.dashboard', 'student.team.show', 'student.project.show', 'student.projects.index']);
 
 test('staff can open the staff screens', function (string $state) {
     $this->actingAs(User::factory()->{$state}()->create())->get('/projects')->assertOk();
@@ -55,4 +55,11 @@ test('only a coordinator or admin account can have a staff role by default', fun
     expect(User::factory()->create()->isStudent())->toBeTrue()
         ->and(User::factory()->faculty()->create()->isStaff())->toBeTrue()
         ->and(User::factory()->create()->isStaff())->toBeFalse();
+});
+
+test('a student sees their team projects on the Projects page, with a New project button', function () {
+    $student = User::factory()->create();
+
+    $this->actingAs($student)->get(route('student.projects.index'))->assertOk()->assertSee('Projects')->assertSee('Create or join a team first');
+    $this->actingAs($student)->get(route('student.team.show'))->assertOk()->assertSee('href="'.route('student.projects.index').'"', false);
 });

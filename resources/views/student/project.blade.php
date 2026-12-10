@@ -1,7 +1,8 @@
 <x-app-layout>
     <x-slot name="title">Proposal</x-slot>
+    <x-project-tabs />
 
-    <div class="mx-auto w-full max-w-6xl px-space-lg py-space-xl" x-data="proposalApp()" x-init="load()">
+    <div class="mx-auto w-full max-w-6xl px-space-lg py-space-xl" x-data="proposalApp({ system: @js($system) })" x-init="load()">
         <div class="flex flex-wrap items-center gap-x-space-sm gap-y-space-xs font-label-sm text-label-sm uppercase tracking-[0.14em] text-outline"><span>Team {{ $team->alias }}</span><span class="h-px w-6 bg-outline-variant"></span><span>Proposal</span><template x-if="project?.code"><span class="font-data-tabular normal-case tracking-normal text-primary" x-text="project.code"></span></template></div>
 
         <div class="mt-space-sm flex flex-col justify-between gap-space-md md:flex-row md:items-end">
@@ -79,6 +80,8 @@
                     </div>
                 </section>
 
+                {{-- Technology to use belongs to a system defense proposal; a capstone proposal does not ask for it. --}}
+                @if ($system)
                 <section class="grid grid-cols-1 gap-space-md border-t border-outline-variant/40 py-space-lg md:grid-cols-12">
                     <div class="md:col-span-4">
                         <div class="font-data-tabular text-data-tabular text-outline">04</div>
@@ -107,6 +110,7 @@
                         </div>
                     </div>
                 </section>
+                @endif
 
                 </fieldset>
                 <div x-show="editable" class="border-t border-outline-variant/40 pt-space-lg lg:hidden"><button :disabled="busy" class="rounded-lg bg-surface-container px-space-lg py-space-sm font-label-md text-label-md font-medium text-on-surface hover:bg-surface-container-high disabled:opacity-60">Save draft</button></div>
@@ -115,8 +119,8 @@
             {{-- Sticky rail: how complete it is, and the two actions --}}
             <aside class="lg:sticky lg:top-24 lg:col-span-3 lg:self-start">
                 <div class="border-t border-outline-variant/40 pt-space-lg lg:border-t-0 lg:pt-0">
-                    <div class="flex items-baseline justify-between"><h2 class="font-heading text-[15px] font-semibold text-on-surface">Progress</h2><span class="font-data-tabular text-data-tabular text-secondary" x-text="filled() + ' / 6'"></span></div>
-                    <div class="mt-space-xs flex gap-[3px]" aria-hidden="true"><template x-for="i in 6" :key="i"><span class="h-1.5 flex-1 rounded-full" :class="i <= filled() ? 'bg-primary' : 'bg-surface-container-high'"></span></template></div>
+                    <div class="flex items-baseline justify-between"><h2 class="font-heading text-[15px] font-semibold text-on-surface">Progress</h2><span class="font-data-tabular text-data-tabular text-secondary" x-text="filled() + ' / ' + total()"></span></div>
+                    <div class="mt-space-xs flex gap-[3px]" aria-hidden="true"><template x-for="i in total()" :key="i"><span class="h-1.5 flex-1 rounded-full" :class="i <= filled() ? 'bg-primary' : 'bg-surface-container-high'"></span></template></div>
                     <p class="mt-1 font-body-sm text-body-sm text-outline">Sections filled in as you type.</p>
 
                     <h2 class="mt-space-lg font-heading text-[15px] font-semibold text-on-surface">Before you submit</h2>
@@ -147,12 +151,14 @@
     <script>
         const PROJECT_FIELDS = 'id code title client framework database controllers sensors scope limitations reviewNote revisionSections status statusLabel isComplete canEdit canSubmit submittedAt adviser { id name }';
 
-        function proposalApp() {
+        function proposalApp(options = {}) {
             return {
+                system: !! options.system,
                 project: null, team: null, usesIot: false, categories: [], busy: false, status: '', error: '', editors: {},
                 form: { title: '', client: '', framework: '', database: '', controllers: '', sensors: '', scope: '', limitations: '' },
                 stage() { return { draft: 0, proposed: 1, revision_requested: 1, approved_by_adviser: 2 }[this.project?.status] ?? 0; },
-                filled() { const f = this.form; return [f.title, f.client, f.framework, f.database, f.scope, f.limitations].filter((v) => String(v ?? '').trim() !== '').length; },
+                total() { return this.system ? 6 : 4; },
+                filled() { const f = this.form; return [f.title, f.client, ...(this.system ? [f.framework, f.database] : []), f.scope, f.limitations].filter((v) => String(v ?? '').trim() !== '').length; },
                 get editable() { return !! this.project?.canEdit; },
                 async load() {
                     try {

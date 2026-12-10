@@ -4,6 +4,7 @@
 @endphp
 <x-app-layout>
     <x-slot name="title">Consultations</x-slot>
+    <x-project-tabs />
 
     <div class="mx-auto w-full max-w-5xl px-space-lg py-space-xl">
         <div class="flex flex-col justify-between gap-space-sm md:flex-row md:items-end">
