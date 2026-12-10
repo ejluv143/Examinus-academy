@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Defense;
+use App\Models\ProjectRubric;
 use App\Models\ProjectStaff;
 use App\Models\User;
 use App\Services\PanelService;
@@ -40,7 +41,7 @@ test('the coordinator sees every defense of the term on the calendar and in the 
     $events = $response->viewData('events');
     expect($events)->toHaveCount(2)->and($events[0]['id'])->toBe((string) $mine->id)
         ->and($events[0]['end'])->toBe($mine->scheduled_at->copy()->addMinutes(90)->format('Y-m-d\TH:i:s'))
-        ->and($events[0]['extendedProps']['url'])->toBe(route('panels.index'));
+        ->and($events[0]['extendedProps']['edit']['url'])->toBe(route('panels.edit', $mine));
 });
 
 test('calendar colors show whether the panel is complete or the defense is past', function () {
@@ -110,4 +111,19 @@ test('a student sees their own defense and panel on the dashboard', function () 
 
     $this->actingAs($this->team->activeMembers()->first()->user)->get(route('student.dashboard'))->assertSee('Your final defense')->assertSee('Hall A')->assertSee('Dr. Chair');
     $this->actingAs($stranger)->get(route('student.dashboard'))->assertDontSee('Your final defense');
+});
+
+test('teams to schedule are kept in a capstone list and a system defense list', function () {
+    $done = teamWith($this->term, 3);
+    scheduleDefense($done, now()->addDays(3)->toDateTimeString());
+    scheduleDefense($done, now()->addDays(4)->toDateTimeString(), 'Hall B', 'final');
+
+    // No system rubric is switched on: only the capstone list exists, and a team with both its defenses is not in it.
+    $lists = $this->actingAs($this->coordinator)->get('/defense-schedules')->assertOk()->viewData('teamLists');
+    expect($lists->keys()->all())->toBe(['capstone'])->and($lists['capstone']->pluck('id'))->toContain($this->team->id)->not->toContain($done->id);
+
+    // With a system rubric on, the same teams are listed again under System, and the capstone-complete team is now open there.
+    ProjectRubric::create(['key' => 'database', 'enabled' => true]);
+    $lists = $this->actingAs($this->coordinator)->get('/defense-schedules')->viewData('teamLists');
+    expect($lists->keys()->all())->toBe(['capstone', 'system'])->and($lists['system']->pluck('id'))->toContain($done->id)->and($lists['capstone']->pluck('id'))->not->toContain($done->id);
 });

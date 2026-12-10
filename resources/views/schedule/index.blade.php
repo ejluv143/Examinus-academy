@@ -1,13 +1,13 @@
 <x-app-layout>
     <x-slot name="title">Defense Schedules</x-slot>
 
-    <div class="mx-auto w-full max-w-6xl px-space-lg py-space-xl" x-data="{ sel: null, toast: null, toastOk: true, say(msg, ok = true) { this.toast = msg; this.toastOk = ok; clearTimeout(this._t); this._t = setTimeout(() => this.toast = null, 4500) } }">
+    <div class="mx-auto w-full max-w-6xl px-space-lg py-space-xl" x-init="@if (session('status')) say(@js(session('status'))) @endif @if ($errors->any()) say(@js($errors->first()), false) @endif" x-data="{ sel: null, toast: null, toastOk: true, say(msg, ok = true) { this.toast = msg; this.toastOk = ok; clearTimeout(this._t); this._t = setTimeout(() => this.toast = null, 4500) } }">
         <h1 class="sr-only">Defense schedule</h1>
 
         @unless ($term)
             <div class="mt-space-xl rounded-xl bg-amber-50 p-space-md font-body-md text-body-md text-amber-900 ring-1 ring-amber-200">No term is open yet.</div>
         @elseif ($defenses->isEmpty() && ! $manage)
-            <p class="mt-space-xl font-body-md text-body-md text-secondary">No defenses are scheduled yet.@if ($manage) Schedule one from <a href="{{ route('panels.index') }}" class="font-semibold text-primary hover:underline">Panel assignments</a>.@endif</p>
+            <p class="mt-space-xl font-body-md text-body-md text-secondary">No defenses are scheduled yet.</p>
         @else
             {{-- Needs attention --}}
             @if ($attention->isNotEmpty())
@@ -15,7 +15,7 @@
                     <h2 class="font-label-md text-label-md font-semibold text-amber-900">Panel still incomplete within two weeks</h2>
                     <ul class="mt-1 space-y-0.5">
                         @foreach ($attention as $d)
-                            <li class="font-body-md text-body-md text-amber-900">{{ $d->team ? 'Team '.$d->team->alias : 'No team yet' }} · {{ $d->kindLabel() }} · {{ $d->scheduled_at->format('M j, g:i A') }}@if ($manage) · <a href="{{ route('panels.index') }}" class="font-semibold underline">Complete the panel</a>@endif</li>
+                            <li class="font-body-md text-body-md text-amber-900">{{ $d->team ? 'Team '.$d->team->alias : 'No team yet' }} · {{ $d->kindLabel() }} · {{ $d->scheduled_at->format('M j, g:i A') }}@if ($manage) · <button type="button" @click="$dispatch('open-composer', { edit: @js($events->firstWhere('id', (string) $d->id)['extendedProps']['edit'] ?? null) })" class="font-semibold underline">Complete the panel</button>@endif</li>
                         @endforeach
                     </ul>
                 </section>
@@ -33,20 +33,31 @@
                     <aside class="space-y-space-md">
                         <button type="button" @click="$dispatch('open-composer', { at: '' })" class="inline-flex items-center gap-2 rounded-2xl bg-white px-space-md py-3 font-label-md text-label-md font-semibold text-on-surface shadow-md ring-1 ring-outline-variant/40 transition-shadow hover:shadow-lg"><span class="material-symbols-outlined text-[24px] text-primary">add</span>Create</button>
                         <div x-data x-init="window.academyMiniCalendar($refs.mini, { initialDate: @js($initialDate), onPick: (d) => window.__defenseCal?.gotoDate(d) })"><div x-ref="mini" class="academy-mini"></div></div>
-                        <div x-data="{ f: '' }">
+                        <div x-data="{ f: '', track: @js($teamLists->keys()->first() ?? 'capstone') }">
                             <h2 class="font-label-md text-label-md font-semibold text-on-surface">Teams to schedule</h2>
                             <p class="font-body-sm text-body-sm text-secondary">Drag a team onto the calendar.</p>
+                            @if ($teamLists->count() > 1)
+                                <div role="tablist" aria-label="Defense" class="mt-space-xs inline-flex w-full rounded-full bg-surface-container p-0.5">
+                                    @foreach (['capstone' => 'Capstone', 'system' => 'System'] as $key => $label)
+                                        @continue(! $teamLists->has($key))
+                                        <button type="button" role="tab" @click="track = '{{ $key }}'" :aria-selected="track === '{{ $key }}'" class="flex-1 rounded-full px-2 py-1 font-label-sm text-label-sm font-semibold transition-colors" :class="track === '{{ $key }}' ? 'bg-primary text-on-primary' : 'text-secondary hover:bg-surface-container-high'">{{ $label }} <span class="opacity-70">{{ $teamLists[$key]->count() }}</span></button>
+                                    @endforeach
+                                </div>
+                            @endif
                             <input type="search" x-model="f" placeholder="Search teams" aria-label="Search teams" class="mt-1 w-full rounded-lg border-0 bg-surface-container-low px-space-sm py-1.5 font-body-sm text-body-sm focus:outline-none focus:ring-2 focus:ring-primary">
-                            <ul x-init="window.academyTeamDrag($el)" class="mt-1 max-h-64 space-y-1 overflow-y-auto pr-0.5">
-                                @forelse ($teams as $t)
-                                    <li class="team-chip flex cursor-grab items-center gap-2 rounded-xl bg-surface-container-lowest px-2.5 py-1.5 shadow-sm ring-1 ring-outline-variant/50 active:cursor-grabbing" data-team="{{ $t['id'] }}" data-alias="{{ $t['alias'] }}" x-show="!f || @js(mb_strtolower($t['alias'].' '.$t['project'])).includes(f.toLowerCase())">
-                                        <span class="material-symbols-outlined text-[18px] text-outline">drag_indicator</span>
-                                        <span class="min-w-0"><span class="block truncate font-label-md text-label-md font-medium text-on-surface">Team {{ $t['alias'] }}</span>@if ($t['project'])<span class="block truncate font-body-sm text-body-sm text-secondary">{{ $t['project'] }}</span>@endif</span>
-                                    </li>
-                                @empty
-                                    <li class="font-body-sm text-body-sm text-secondary">Every team has its defenses scheduled.</li>
-                                @endforelse
-                            </ul>
+                            @foreach ($teamLists as $track => $list)
+                                <ul x-show="track === '{{ $track }}'" x-init="window.academyTeamDrag($el)" aria-label="{{ $track === 'system' ? 'System defense' : 'Capstone defense' }} teams" class="mt-1 max-h-64 space-y-1 overflow-y-auto pr-0.5">
+                                    @forelse ($list as $t)
+                                        <li class="team-chip flex cursor-grab items-center gap-2 rounded-xl bg-surface-container-lowest px-2.5 py-1.5 shadow-sm ring-1 ring-outline-variant/50 active:cursor-grabbing" data-team="{{ $t['id'] }}" data-alias="{{ $t['alias'] }}" data-track="{{ $track }}" x-show="!f || @js(mb_strtolower($t['alias'].' '.$t['project'])).includes(f.toLowerCase())">
+                                            <span class="material-symbols-outlined text-[18px] text-outline">drag_indicator</span>
+                                            <span class="min-w-0"><span class="block truncate font-label-md text-label-md font-medium text-on-surface">Team {{ $t['alias'] }}</span>@if ($t['project'])<span class="block truncate font-body-sm text-body-sm text-secondary">{{ $t['project'] }}</span>@endif</span>
+                                        </li>
+                                    @empty
+                                        <li class="font-body-sm text-body-sm text-secondary">Every team has its {{ $track === 'system' ? 'system' : 'capstone' }} defenses scheduled.</li>
+                                    @endforelse
+                                </ul>
+                            @endforeach
+                            @if ($teamLists->isEmpty())<p class="mt-1 font-body-sm text-body-sm text-secondary">No defenses can be scheduled in this term yet.</p>@endif
                         </div>
                         <div class="space-y-1.5 font-label-sm text-label-sm text-secondary">
                             <span class="flex items-center gap-2"><span class="h-3 w-3 rounded-sm" style="background: #2563eb"></span>Panel complete</span>
@@ -65,10 +76,12 @@
                 @endunless
                 <div x-data x-init="window.academyCalendar($refs.cal, {
                         events: @js($events), initialDate: @js($initialDate), slotMinutes: @js($minutes), editable: @js($manage),
-                        onEventClick: (e) => { sel = e.extendedProps; $nextTick(() => document.getElementById('defense-detail')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })) },
+                        onEventClick: (e, pos) => {
+                            @if ($manage) if (e.extendedProps.edit) { $dispatch('open-composer', { edit: e.extendedProps.edit, ...pos }); return; } @endif
+                            sel = e.extendedProps; $nextTick(() => document.getElementById('defense-detail')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })) },
                         @if ($manage)
                         onSelect: (start, pos) => $dispatch('open-composer', { at: localStamp(start), ...pos }),
-                        onDrop: (start, pos, team) => $dispatch('open-composer', { at: localStamp(start), team, ...pos }),
+                        onDrop: (start, pos, team, track) => $dispatch('open-composer', { at: localStamp(start), team, track, ...pos }),
                         onMove: async (event, start) => {
                             const res = await fetch(event.extendedProps.moveUrl, { method: 'PATCH', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content }, body: JSON.stringify({ scheduled_at: localStamp(start) }) });
                             const data = await res.json().catch(() => ({}));

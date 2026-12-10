@@ -102,3 +102,30 @@ test('a team dragged onto the calendar gets its defense, once per kind', functio
     $post()->assertSessionHasErrors('panel');
     expect(Defense::where('team_id', $team->id)->count())->toBe(1);
 });
+
+test('the calendar card saves time, venue, team and panel together, and dropping someone frees them for the new time', function () {
+    $free = User::factory()->faculty()->create();
+    $chair = User::factory()->faculty()->create();
+    $m2 = User::factory()->faculty()->create();
+    $open = Defense::create(['term_id' => $this->term->id, 'kind' => 'proposal', 'scheduled_at' => $this->day->copy()->addDays(6), 'venue' => 'Lab']);
+    $team = teamWith($this->term, 3);
+    // Dr. Busy sits on $first at $this->day; moving $mine onto that time is fine once Dr. Busy is off $mine.
+    $mine = slot($this->term, $this->day->copy()->addDays(3)->toDateTimeString());
+    $this->service->assign($mine, $this->teacher, 'member', $this->coordinator);
+    $to = $this->day->copy()->setTime(14, 30);
+
+    $this->actingAs($this->coordinator)->patchJson(route('panels.edit', $mine), ['scheduled_at' => $to->format('Y-m-d\TH:i'), 'venue' => 'Hall B', 'chair' => $chair->id, 'members' => [$free->id, $m2->id]])
+        ->assertOk();
+    expect($mine->fresh()->scheduled_at->toDateTimeString())->toBe($to->toDateTimeString())
+        ->and($mine->fresh()->isPanelComplete())->toBeTrue()
+        ->and($mine->fresh()->panel()->where('user_id', $this->teacher->id)->exists())->toBeFalse();
+
+    // keeping the busy teacher on the panel at the clashing time is refused, and nothing changes
+    $this->actingAs($this->coordinator)->patchJson(route('panels.edit', $open), ['scheduled_at' => $this->day->format('Y-m-d\TH:i'), 'venue' => 'Lab', 'chair' => $this->teacher->id, 'members' => []])
+        ->assertStatus(422)->assertJsonPath('message', fn ($m) => str_contains($m, 'Already on'));
+    expect($open->fresh()->scheduled_at->toDateTimeString())->toBe($this->day->copy()->addDays(6)->toDateTimeString());
+
+    // a slot with no team takes one
+    $this->actingAs($this->coordinator)->patchJson(route('panels.edit', $open), ['scheduled_at' => $open->scheduled_at->format('Y-m-d\TH:i'), 'venue' => 'Lab', 'team_id' => $team->id])->assertOk();
+    expect($open->fresh()->team_id)->toBe($team->id);
+});

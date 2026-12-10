@@ -36,13 +36,13 @@ test('a chair and two members complete the panel, and more members keep it compl
     }
 });
 
-test('the schedule form has a panel picker with a button to add another member', function () {
+test('a defense with a big panel opens on the calendar with all its seats', function () {
     $this->panels->assign($this->defense, User::factory()->faculty()->create(), 'chair', $this->coordinator);
     foreach (range(1, 2) as $i) {
         $this->panels->assign($this->defense, User::factory()->faculty()->create(), 'member', $this->coordinator);
     }
 
-    $this->actingAs($this->coordinator)->get(route('panels.index'))->assertOk()->assertSee('Schedule defense')->assertSee('Add another member');
+    $this->actingAs($this->coordinator)->get('/defense-schedules')->assertOk()->assertViewHas('events', fn ($e) => collect($e)->contains(fn ($x) => ($x['extendedProps']['edit']['url'] ?? null) === route('panels.edit', $this->defense)));
 });
 
 test('every invited member scores, and the verdict waits for all of them', function () {

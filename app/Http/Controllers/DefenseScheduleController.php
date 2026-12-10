@@ -58,17 +58,32 @@ class DefenseScheduleController extends Controller
                     'panel' => $d->panel->map(fn ($m) => ['name' => $m->user->name, 'role' => $m->roleLabel(), 'me' => $m->user_id === $user->id])->values()->all(),
                     'complete' => $complete,
                     'past' => $past,
-                    'url' => $manage ? route('panels.index') : null,
+                    'url' => null,
                     'moveUrl' => $manage && ! $past ? route('panels.move', $d) : null,
+                    // What the coordinator's edit card needs to open on this defense.
+                    'edit' => $manage && ! $past ? [
+                        'id' => $d->id, 'team' => $d->team_id, 'teamLabel' => $d->team ? 'Team '.$d->team->alias : null, 'kind' => $d->kind, 'kindLabel' => $d->kindLabel(),
+                        'at' => $d->scheduled_at->format('Y-m-d\TH:i'), 'venue' => $d->venue,
+                        'chair' => $d->panel->firstWhere('role', 'chair')?->user_id,
+                        'members' => $d->panel->where('role', 'member')->pluck('user_id')->values()->all(),
+                        'locked' => $d->scores()->exists() || $d->rubric !== null,
+                        'url' => route('panels.edit', $d), 'archive' => route('panels.archive', $d),
+                    ] : null,
                 ],
             ];
         })->values();
 
-        // Teams that still lack a defense of some kind: the coordinator drags these onto the calendar.
+        // Teams that still lack a defense: the coordinator drags these onto the calendar. Capstone teams (no proposal or final yet)
+        // and system defense teams (no switched-on system defense yet) are kept in separate lists.
         $kinds = $manage && $term ? Defense::schedulableKinds($term) : [];
-        $teams = $kinds === [] ? collect() : Team::query()->where('term_id', $term->id)->with('project')->orderBy('alias')->get()
-            ->map(fn (Team $t) => ['id' => $t->id, 'alias' => $t->alias, 'project' => $t->project?->title, 'done' => $defenses->where('team_id', $t->id)->pluck('kind')->values()->all()])
-            ->filter(fn (array $t) => array_diff(array_keys($kinds), $t['done']) !== [])->values();
+        $all = $kinds === [] ? collect() : Team::query()->where('term_id', $term->id)->with('project')->orderBy('alias')->get()
+            ->map(fn (Team $t) => ['id' => $t->id, 'alias' => $t->alias, 'project' => $t->project?->title, 'done' => $defenses->where('team_id', $t->id)->pluck('kind')->values()->all()]);
+        $teamLists = collect(['capstone' => false, 'system' => true])->map(function (bool $system) use ($all, $kinds) {
+            $wanted = array_keys(array_filter($kinds, fn ($label, $k) => str_starts_with($k, Defense::SYSTEM) === $system, ARRAY_FILTER_USE_BOTH));
+
+            return $wanted === [] ? null : $all->filter(fn (array $t) => array_diff($wanted, $t['done']) !== [])->values();
+        })->filter(fn ($list) => $list !== null);
+        $teams = $all;
 
         return view('schedule.index', [
             'term' => $term,
@@ -83,6 +98,7 @@ class DefenseScheduleController extends Controller
             // What the coordinator's "New defense" popup offers.
             'kinds' => $kinds,
             'teams' => $teams,
+            'teamLists' => $teamLists,
             'venues' => $manage ? Defense::query()->whereNotNull('venue')->distinct()->orderBy('venue')->pluck('venue') : collect(),
         ]);
     }
