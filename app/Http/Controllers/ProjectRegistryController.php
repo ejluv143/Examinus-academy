@@ -72,6 +72,9 @@ class ProjectRegistryController extends Controller
             'rows' => $rows,
             'trackCounts' => ['capstone' => $rows->filter(fn ($r) => in_array('capstone', $r['tracks'], true))->count(), 'system' => $rows->filter(fn ($r) => in_array('system', $r['tracks'], true))->count()],
             'statusCounts' => $rows->countBy(fn ($r) => $r['status']->value),
+            // The same counts per tab, so the status pills and the archive banner describe the tab being looked at.
+            'tabStatusCounts' => collect(['capstone', 'system'])->mapWithKeys(fn ($t) => [$t => $rows->filter(fn ($r) => in_array($t, $r['tracks'], true))->countBy(fn ($r) => $r['status']->value)->all()])->all(),
+            'tabPastCounts' => collect(['capstone', 'system'])->mapWithKeys(fn ($t) => [$t => $rows->filter(fn ($r) => $r['past'] && in_array($t, $r['tracks'], true))->count()])->all(),
             'canAssign' => $user->hasPermission(Permission::AdvisersAssign),
         ]);
     }

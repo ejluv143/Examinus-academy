@@ -43,6 +43,8 @@ test('the registry keeps capstone and system defenses in separate tabs', functio
     $this->actingAs($this->coordinator)->get('/projects')
         ->assertOk()->assertSee('Capstone defense')->assertSee('System defense')
         ->assertViewHas('trackCounts', ['capstone' => 2, 'system' => 2])
+        ->assertViewHas('tabStatusCounts', ['capstone' => ['draft' => 2], 'system' => ['draft' => 2]])
+        ->assertViewHas('tabPastCounts', ['capstone' => 0, 'system' => 0])
         ->assertViewHas('rows', fn ($rows) => $rows->firstWhere('team.id', $systemTeam->id)['tracks'] === ['system']
             && $rows->firstWhere('team.id', $both->id)['tracks'] === ['capstone', 'system']
             && $rows->firstWhere('team.id', $this->team->id)['tracks'] === ['capstone']);

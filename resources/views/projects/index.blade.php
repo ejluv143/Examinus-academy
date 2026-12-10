@@ -57,11 +57,11 @@
             <div class="mt-space-md flex flex-col gap-space-md lg:flex-row lg:items-center lg:justify-between">
                 <nav class="flex flex-wrap gap-space-xs" aria-label="Status">
                     <button type="button" @click="status = 'all'" class="inline-flex items-center gap-1.5 rounded-full px-space-md py-space-xs font-label-md text-label-md font-semibold transition-colors" :class="status === 'all' ? 'bg-primary text-on-primary shadow-sm' : 'bg-surface-container-lowest text-on-surface ring-1 ring-outline-variant/50 hover:bg-surface-container'">
-                        All <span class="font-data-tabular text-data-tabular opacity-70">{{ $rows->count() }}</span>
+                        All @foreach (['capstone', 'system'] as $t)<span x-show="track === '{{ $t }}'" class="font-data-tabular text-data-tabular opacity-70">{{ $trackCounts[$t] }}</span>@endforeach
                     </button>
                     @foreach (ProjectStatus::cases() as $s)
                         <button type="button" @click="status = '{{ $s->value }}'" class="inline-flex items-center gap-1.5 rounded-full px-space-md py-space-xs font-label-md text-label-md font-semibold transition-colors" :class="status === '{{ $s->value }}' ? 'bg-primary text-on-primary shadow-sm' : 'bg-surface-container-lowest text-on-surface ring-1 ring-outline-variant/50 hover:bg-surface-container'">
-                            <span class="h-2 w-2 rounded-full {{ $dots[$s->value] }}"></span>{{ $s->label() }} <span class="font-data-tabular text-data-tabular opacity-70">{{ $statusCounts[$s->value] ?? 0 }}</span>
+                            <span class="h-2 w-2 rounded-full {{ $dots[$s->value] }}"></span>{{ $s->label() }} @foreach (['capstone', 'system'] as $t)<span x-show="track === '{{ $t }}'" class="font-data-tabular text-data-tabular opacity-70">{{ $tabStatusCounts[$t][$s->value] ?? 0 }}</span>@endforeach
                         </button>
                     @endforeach
                 </nav>
@@ -71,13 +71,15 @@
                 </label>
             </div>
 
-            @php $pastCount = $rows->where('past', true)->count(); @endphp
+            @foreach (['capstone', 'system'] as $t)
+            @php $pastCount = $tabPastCounts[$t]; @endphp
             @if ($pastCount)
-                <div class="mt-space-md flex items-center justify-between gap-space-sm rounded-xl bg-surface-container px-space-md py-space-xs">
+                <div x-show="track === '{{ $t }}'" class="mt-space-md flex items-center justify-between gap-space-sm rounded-xl bg-surface-container px-space-md py-space-xs">
                     <span class="font-body-md text-body-md text-secondary"><span class="material-symbols-outlined align-middle text-[18px]">inventory_2</span> {{ $pastCount }} {{ str('team')->plural($pastCount) }} whose defense date has passed {{ $pastCount === 1 ? 'is' : 'are' }} archived.</span>
                     <button type="button" @click="showPast = ! showPast" class="rounded-full px-space-sm py-1 font-label-md text-label-md font-semibold text-primary hover:bg-surface-container-high" x-text="showPast ? 'Hide past defenses' : 'Show past defenses'"></button>
                 </div>
             @endif
+            @endforeach
             <ul class="mt-space-lg grid grid-cols-1 gap-space-md md:grid-cols-2">
                 @foreach ($rows as $r)
                     @php
@@ -127,7 +129,7 @@
                 <p class="font-body-md text-body-md text-secondary">No project matches these filters.</p>
                 <button type="button" @click="reset()" class="mt-space-xs font-label-md text-label-md font-medium text-primary hover:underline">Clear filters</button>
             </div>
-            <p class="mt-space-md font-label-sm text-label-sm text-outline" x-show="visible > 0"><span x-text="visible"></span> of {{ $rows->count() }} teams</p>
+            <p class="mt-space-md font-label-sm text-label-sm text-outline" x-show="visible > 0"><span x-text="visible"></span> of <span x-text="{{ json_encode($trackCounts) }}[track]"></span> teams</p>
         @endunless
     </div>
 </x-app-layout>
