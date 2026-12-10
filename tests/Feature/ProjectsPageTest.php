@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\ProjectStatus;
+use App\Models\Defense;
 use App\Models\DocumentVersion;
 use App\Models\ProjectStaff;
 use App\Models\User;
@@ -29,6 +30,27 @@ test('the coordinator sees every real team in the registry', function () {
     $this->actingAs($this->coordinator)->get('/projects')
         ->assertOk()->assertSeeText('Capstone Projects')->assertSee('Crop Doctor')->assertSee('CP-2026-001')
         ->assertSee($this->team->alias)->assertSee($other->alias)->assertSee('No adviser')->assertDontSee('Sample data');
+});
+
+test('the registry keeps capstone and system defenses in separate tabs', function () {
+    $systemTeam = teamWith($this->term, 2);
+    $both = teamWith($this->term, 2);
+    Defense::create(['team_id' => $this->team->id, 'kind' => 'proposal', 'scheduled_at' => now()->addDays(3), 'venue' => 'Hall A']);
+    Defense::create(['team_id' => $systemTeam->id, 'kind' => 'system_database', 'scheduled_at' => now()->addDays(3), 'venue' => 'Lab']);
+    Defense::create(['team_id' => $both->id, 'kind' => 'final', 'scheduled_at' => now()->addDays(4), 'venue' => 'Hall A']);
+    Defense::create(['team_id' => $both->id, 'kind' => 'system_combined', 'scheduled_at' => now()->addDays(5), 'venue' => 'Lab']);
+
+    $this->actingAs($this->coordinator)->get('/projects')
+        ->assertOk()->assertSee('Capstone defense')->assertSee('System defense')
+        ->assertViewHas('trackCounts', ['capstone' => 2, 'system' => 2])
+        ->assertViewHas('rows', fn ($rows) => $rows->firstWhere('team.id', $systemTeam->id)['tracks'] === ['system']
+            && $rows->firstWhere('team.id', $both->id)['tracks'] === ['capstone', 'system']
+            && $rows->firstWhere('team.id', $this->team->id)['tracks'] === ['capstone']);
+});
+
+test('a team with no defense yet is listed under the capstone defense tab', function () {
+    $this->actingAs($this->coordinator)->get('/projects')
+        ->assertViewHas('trackCounts', ['capstone' => 1, 'system' => 0]);
 });
 
 test('the registry links each team to its detail page', function () {

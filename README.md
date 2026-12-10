@@ -44,7 +44,7 @@ Screenshots of the running app, taken on the sample data (the people and project
 
 | | |
 |---|---|
-| ![Projects](docs/images/projects.jpg) **Projects.** Registry with search, stage tabs and a status filter. | |
+| ![Projects](docs/images/projects.jpg) **Projects.** Registry with search, a **Capstone defense / System defense** tab pair, and a status filter. A team shows under each kind of defense it is scheduled for (a team with no defense yet is under Capstone), and a System defense card names its rubric. | |
 | ![Document Reviews](docs/images/document-reviews.jpg) **Document Reviews.** Manuscript, index and comment threads side by side. |
 | ![Panel Assignments](docs/images/panel-assignments.jpg) **Panel Assignments.** Chair and members, with the adviser rule. | ![Defense Schedules](docs/images/defense-schedules.jpg) **Defense Schedules.** Weekly timetable, defense details and conflicts. |
 | ![Evaluations](docs/images/evaluations.jpg) **Evaluations.** Per-student scoring with the SIC weights and a verdict gate. | ![Approvals](docs/images/approvals.jpg) **Approvals.** The approval sheet signature chain, revision list and your decision. |

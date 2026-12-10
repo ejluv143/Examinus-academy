@@ -14,10 +14,10 @@
     <x-slot name="title">Projects</x-slot>
 
     <div class="mx-auto w-full max-w-6xl px-space-lg py-space-xl"
-        x-data="{ status: 'all', q: '', showPast: false, visible: {{ $rows->count() }},
+        x-data="{ track: '{{ $trackCounts['capstone'] === 0 && $trackCounts['system'] > 0 ? 'system' : 'capstone' }}', status: 'all', q: '', showPast: false, visible: {{ $rows->count() }},
             count() { this.$nextTick(() => { this.visible = [...this.$root.querySelectorAll('li[data-row]')].filter(r => r.style.display !== 'none').length }) },
             reset() { this.status = 'all'; this.q = ''; this.count() } }"
-        x-effect="status; q; showPast; count()">
+        x-effect="track; status; q; showPast; count()">
 
         {{-- Banner: the registry's title and the four counts --}}
         <header class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary via-primary to-primary-container p-space-lg text-on-primary shadow-sm">
@@ -45,7 +45,16 @@
         @elseif ($rows->isEmpty())
             <p class="mt-space-xl font-body-md text-body-md text-secondary">No teams to show yet. Teams appear here as students create them.</p>
         @else
-            <div class="mt-space-xl flex flex-col gap-space-md lg:flex-row lg:items-center lg:justify-between">
+            {{-- The two kinds of defense are kept apart: a team shows under each kind it is scheduled for. --}}
+            <div role="tablist" aria-label="Defense" class="mt-space-xl inline-flex rounded-full bg-surface-container p-1">
+                @foreach (['capstone' => ['Capstone defense', 'menu_book'], 'system' => ['System defense', 'terminal']] as $key => [$label, $icon])
+                    <button type="button" role="tab" @click="track = '{{ $key }}'; status = 'all'" :aria-selected="track === '{{ $key }}'" class="inline-flex items-center gap-1.5 rounded-full px-space-md py-space-xs font-label-md text-label-md font-semibold transition-colors" :class="track === '{{ $key }}' ? 'bg-primary text-on-primary shadow-sm' : 'text-on-surface hover:bg-surface-container-high'">
+                        <span class="material-symbols-outlined text-[18px]">{{ $icon }}</span>{{ $label }} <span class="font-data-tabular text-data-tabular opacity-70">{{ $trackCounts[$key] }}</span>
+                    </button>
+                @endforeach
+            </div>
+
+            <div class="mt-space-md flex flex-col gap-space-md lg:flex-row lg:items-center lg:justify-between">
                 <nav class="flex flex-wrap gap-space-xs" aria-label="Status">
                     <button type="button" @click="status = 'all'" class="inline-flex items-center gap-1.5 rounded-full px-space-md py-space-xs font-label-md text-label-md font-semibold transition-colors" :class="status === 'all' ? 'bg-primary text-on-primary shadow-sm' : 'bg-surface-container-lowest text-on-surface ring-1 ring-outline-variant/50 hover:bg-surface-container'">
                         All <span class="font-data-tabular text-data-tabular opacity-70">{{ $rows->count() }}</span>
@@ -76,7 +85,7 @@
                         $haystack = strtolower(($project?->code ?? '').' '.($project?->title ?? '').' '.$team->alias.' '.($r['adviser']?->name ?? '').' '.($r['lead']?->name ?? ''));
                         $bar = ['draft' => 'bg-outline-variant', 'proposed' => 'bg-blue-500', 'revision_requested' => 'bg-rose-500', 'approved_by_adviser' => 'bg-emerald-500'][$r['status']->value];
                     @endphp
-                    <li data-row data-text="{{ $haystack }}" x-show="(status === 'all' || status === '{{ $r['status']->value }}') && ($el.dataset.text.includes(q.trim().toLowerCase())) && (showPast || {{ $r['past'] ? 'false' : 'true' }})">
+                    <li data-row data-text="{{ $haystack }}" x-show="{{ in_array('capstone', $r['tracks'], true) ? 'true' : 'false' }} && track === 'capstone' || {{ in_array('system', $r['tracks'], true) ? 'true' : 'false' }} && track === 'system' ? ((status === 'all' || status === '{{ $r['status']->value }}') && ($el.dataset.text.includes(q.trim().toLowerCase())) && (showPast || {{ $r['past'] ? 'false' : 'true' }})) : false">
                         <a href="{{ route('projects.show', $team) }}" class="group relative block h-full overflow-hidden rounded-2xl bg-surface-container-lowest p-space-md pt-space-lg ring-1 ring-outline-variant/40 transition hover:-translate-y-0.5 hover:shadow-md hover:ring-primary/50">
                             <span class="absolute inset-x-0 top-0 h-1.5 {{ $bar }}"></span>
                             <div class="flex items-start justify-between gap-space-sm">
@@ -86,6 +95,7 @@
                                 </div>
                                 <span class="inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 font-label-sm text-label-sm font-semibold ring-1 ring-outline-variant/60"><span class="h-2 w-2 rounded-full {{ $dots[$r['status']->value] }}"></span>{{ $r['status']->label() }}</span>
                             </div>
+                            @if ($r['systemKinds'])<p x-show="track === 'system'" class="mt-1 flex items-center gap-1 font-body-sm text-body-sm text-secondary"><span class="material-symbols-outlined text-[16px]">terminal</span>{{ implode(' · ', $r['systemKinds']) }}</p>@endif
                             @if ($project?->client)<p class="mt-1 flex items-center gap-1 font-body-sm text-body-sm text-secondary"><span class="material-symbols-outlined text-[16px]">apartment</span>{{ $project->client }}</p>@endif
                             <div class="mt-space-md flex items-center justify-between gap-space-sm border-t border-outline-variant/40 pt-space-sm">
                                 <div class="flex min-w-0 items-center gap-space-sm">
