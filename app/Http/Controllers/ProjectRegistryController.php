@@ -21,6 +21,7 @@ use App\Support\FacultyMode;
 use App\Support\InstrumentScores;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -49,7 +50,15 @@ class ProjectRegistryController extends Controller
             ? FacultyMode::panelDefenses($user, $term)->get()->groupBy('team_id')->map(fn ($defenses) => $defenses->every(fn (Defense $d) => $d->hasPassed()))
             : collect();
 
+        // Which kind of defense each team is on: a team with a system_* defense is in the System defense tab, one with a
+        // proposal/final defense (or none yet) in the Capstone defense tab. A team with both shows in both.
+        $kinds = $term
+            ? Defense::query()->forTerm($term)->get(['team_id', 'kind'])->groupBy('team_id')
+            : collect();
+
         $rows = $teams->map(fn (Team $t) => [
+            'tracks' => $this->tracksFor($kinds->get($t->id, collect())),
+            'systemKinds' => $kinds->get($t->id, collect())->filter(fn (Defense $d) => $d->isSystem())->map(fn (Defense $d) => $d->kindLabel())->unique()->values()->all(),
             'past' => (bool) ($past[$t->id] ?? false),
             'team' => $t,
             'project' => $t->project,
@@ -61,9 +70,24 @@ class ProjectRegistryController extends Controller
         return view('projects.index', [
             'term' => $term,
             'rows' => $rows,
+            'trackCounts' => ['capstone' => $rows->filter(fn ($r) => in_array('capstone', $r['tracks'], true))->count(), 'system' => $rows->filter(fn ($r) => in_array('system', $r['tracks'], true))->count()],
             'statusCounts' => $rows->countBy(fn ($r) => $r['status']->value),
             'canAssign' => $user->hasPermission(Permission::AdvisersAssign),
         ]);
+    }
+
+    /** @param Collection<int, Defense> $defenses  @return list<'capstone'|'system'> */
+    private function tracksFor($defenses): array
+    {
+        $tracks = [];
+        if ($defenses->isEmpty() || $defenses->contains(fn (Defense $d) => ! $d->isSystem())) {
+            $tracks[] = 'capstone';
+        }
+        if ($defenses->contains(fn (Defense $d) => $d->isSystem())) {
+            $tracks[] = 'system';
+        }
+
+        return $tracks;
     }
 
     /**
