@@ -19,7 +19,7 @@
         "@laravel/multiplex": "^0.4.1"
     },
     "dependencies": {
-        "@blocknote/core": "^0.57.0",
+        "@blocknote/core": "^0.57.1",
         "@blocknote/mantine": "^0.57.0",
         "@blocknote/react": "^0.57.0",
         "@fontsource-variable/inter": "^5.0.0",
