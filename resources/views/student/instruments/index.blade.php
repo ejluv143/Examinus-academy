@@ -7,6 +7,7 @@
 @endphp
 <x-app-layout>
     <x-slot name="title">Test & Research Forms</x-slot>
+    <x-project-tabs />
 
     <div class="mx-auto w-full max-w-5xl px-space-lg py-space-xl">
         <h1 class="font-heading text-[28px] font-semibold leading-[1.2] tracking-tight text-on-surface">Test &amp; Research Forms</h1>

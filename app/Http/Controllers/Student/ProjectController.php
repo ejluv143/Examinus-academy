@@ -19,8 +19,10 @@ class ProjectController extends Controller
             return redirect()->route('student.team.show')->withErrors(['team' => 'Create or join a team before you write a proposal.']);
         }
 
-        $this->authorize('view', $projects->forTeam($team));
+        $project = $projects->forTeam($team);
+        $this->authorize('view', $project);
 
-        return view('student.project', ['team' => $team]);
+        // Technology to use is asked in a system defense proposal only.
+        return view('student.project', ['team' => $team, 'system' => $project->term?->track === 'system']);
     }
 }

@@ -34,6 +34,8 @@ enum Deliverable: string
     case D22 = 'D22';
     /** The technology to use (framework, database, IoT controllers and sensors) is uploaded and approved before chapter 4. */
     case D23 = 'D23';
+    /** A system defense project hands in this one document and nothing else. */
+    case D24 = 'D24';
 
     public function title(): string
     {
@@ -61,6 +63,7 @@ enum Deliverable: string
             self::D21 => 'Needs Assessment Result',
             self::D22 => 'Chapter 4',
             self::D23 => 'Technology to Use (framework, database, and IoT controllers and sensors if any)',
+            self::D24 => 'System Defense Document',
         };
     }
 
@@ -72,6 +75,7 @@ enum Deliverable: string
             self::D11, self::D12, self::D13, self::D22, self::D23 => 'Capstone 1',
             self::D14, self::D15, self::D16, self::D17, self::D18 => 'Capstone 2',
             self::D19 => 'All stages',
+            self::D24 => 'System defense',
         };
     }
 
@@ -103,7 +107,7 @@ enum Deliverable: string
     public function format(): string
     {
         return match ($this) {
-            self::D4, self::D15, self::D16, self::D22, self::D23 => 'PDF',
+            self::D4, self::D15, self::D16, self::D22, self::D23, self::D24 => 'PDF',
             self::D17 => 'PDF scan',
             self::D18 => 'ZIP',
             self::D1, self::D2, self::D3, self::D5, self::D14 => 'Generated form (coming later)',
@@ -142,14 +146,19 @@ enum Deliverable: string
 
     /**
      * Everything shown to a team, in the order it is asked for: the client letter, the needs assessment and
-     * chapters 1 to 3 first, then the rest in catalogue order. Retired codes are left out.
+     * chapters 1 to 3 first, then the rest in catalogue order. Retired codes are left out. A system defense project is
+     * asked for the one System Defense Document only.
      *
      * @return list<self>
      */
-    public static function catalogue(): array
+    public static function catalogue(bool $system = false): array
     {
+        if ($system) {
+            return [self::D24];
+        }
+
         $first = [self::D20, self::D21, self::D4, self::D23, self::D22];
-        $rest = array_values(array_filter(self::cases(), fn (self $d) => $d->kind() !== 'retired' && ! $d->hiddenFromTeams() && ! in_array($d, $first, true)));
+        $rest = array_values(array_filter(self::cases(), fn (self $d) => $d->kind() !== 'retired' && $d !== self::D24 && ! $d->hiddenFromTeams() && ! in_array($d, $first, true)));
         $rank = ['Research Subject' => 0, 'Capstone 1' => 1, 'Capstone 2' => 2, 'All stages' => 3];
         usort($rest, fn (self $a, self $b) => $rank[$a->stage()] <=> $rank[$b->stage()]);
 

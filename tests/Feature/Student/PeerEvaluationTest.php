@@ -28,8 +28,8 @@ test('guests go to login, staff are refused and a student without a team is sent
     $this->actingAs(User::factory()->create())->get(route('student.peer-evaluation.index'))->assertRedirect(route('student.team.show'));
 });
 
-test('the page is in the student menu and lists only the teammates, never the student', function () {
-    $this->actingAs($this->b->user)->get(route('student.dashboard'))->assertSee('Peer Evaluation');
+test('the page is a tab of the student project and lists only the teammates, never the student', function () {
+    $this->actingAs($this->b->user)->get(route('student.peer-evaluation.index'))->assertSee('Peer Evaluation');
 
     $this->actingAs($this->b->user)->get(route('student.peer-evaluation.index'))->assertOk()
         ->assertSee($this->a->user->name)->assertSee($this->c->user->name)

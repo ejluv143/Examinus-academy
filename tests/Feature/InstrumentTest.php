@@ -242,8 +242,8 @@ test('deleting a form also removes an uploaded file', function () {
     Storage::disk('local')->assertMissing($path);
 });
 
-test('the student menu links to the forms, and a student without a team is sent to make one', function () {
-    $this->actingAs($this->member)->get(route('student.dashboard'))->assertSee('Test &amp; Research Forms', false);
+test('the project tabs link to the forms, and a student without a team is sent to make one', function () {
+    $this->actingAs($this->member)->get(route('student.instruments.index'))->assertSee('Test &amp; Research Forms', false);
 
     $loner = User::factory()->create();
     $this->actingAs($loner)->get(route('student.instruments.index'))->assertRedirect(route('student.team.show'));

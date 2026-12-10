@@ -155,7 +155,7 @@ class StudentApi
             'extensions' => $d->isUpload() ? $d->extensions() : [], 'isUpload' => $d->isUpload(),
             'status' => $documents->get($d->value)?->status, 'statusLabel' => $documents->get($d->value)?->statusLabel(), 'reviewNote' => $documents->get($d->value)?->review_note,
             'versions' => ($documents->get($d->value)?->versions ?? collect())->map(fn (DocumentVersion $v) => $this->presentVersion($v))->all(),
-        ], Deliverable::catalogue());
+        ], Deliverable::catalogue($project?->term?->track === 'system'));
     }
 
     public function uploadDeliverable($root, array $args): array
@@ -165,6 +165,10 @@ class StudentApi
         $this->authorizeOrFail('upload', $project);
 
         $deliverable = Deliverable::tryFrom($args['code']) ?? throw new Error('Unknown deliverable.');
+        $system = $project->term?->track === 'system';
+        if ($system !== ($deliverable === Deliverable::D24)) {
+            throw new Error($system ? 'A system defense project hands in the System Defense Document only.' : 'The System Defense Document is only for system defense projects.');
+        }
         /** @var UploadedFile $file */
         $file = $args['file'];
         if ($file->getSize() > config('academy.upload_max_kb') * 1024) {

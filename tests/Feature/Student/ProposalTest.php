@@ -5,6 +5,7 @@ use App\Enums\TeamRole;
 use App\Exceptions\RuleViolation;
 use App\Models\Event;
 use App\Models\Project;
+use App\Models\Term;
 use App\Models\User;
 use App\Services\ProjectService;
 use App\Services\TeamService;
@@ -217,7 +218,7 @@ test('the proposal page loads its form through the api', function () {
     $team = teamWith($this->term, 3);
 
     $this->actingAs(pmOf($team))->get(route('student.project.show'))
-        ->assertOk()->assertSee('Project Proposal')->assertSee('proposalApp()', false)->assertSee($team->alias);
+        ->assertOk()->assertSee('Project Proposal')->assertSee('proposalApp({ system: false })', false)->assertSee($team->alias);
 });
 
 test('saving a draft through the api stores it and reads it back', function () {
@@ -334,4 +335,18 @@ test('the api saves the technology fields', function () {
 
 test('an adviser can send the technology back for revision', function () {
     expect(Project::REVISION_SECTIONS)->toHaveKey('technology');
+});
+
+test('technology to use is asked in a system defense proposal and not in a capstone proposal', function () {
+    $team = teamWith($this->term, 2);
+    $member = $team->activeMembers()->first()->user;
+
+    $this->actingAs($member)->get(route('student.project.show'))->assertOk()->assertDontSee('Technology to use');
+
+    $system = Term::factory()->current()->create(['track' => 'system']);
+    $team->update(['term_id' => $system->id]);
+    $this->service->forTeam($team)->update(['term_id' => $system->id]);
+    $this->withSession(['viewing_term_id' => $system->id]);
+
+    $this->actingAs($member)->get(route('student.project.show'))->assertOk()->assertSee('Technology to use');
 });

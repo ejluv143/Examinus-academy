@@ -5,6 +5,7 @@
 
 <x-app-layout>
     <x-slot name="title">Peer Evaluation</x-slot>
+    <x-project-tabs />
 
     <div class="mx-auto w-full max-w-3xl px-space-lg py-space-xl">
         <div class="flex flex-wrap items-center gap-x-space-sm gap-y-space-xs font-label-sm text-label-sm uppercase tracking-[0.14em] text-outline"><span>Team {{ $team->alias }}</span><span class="h-px w-6 bg-outline-variant"></span><span>Peer evaluation</span></div>
