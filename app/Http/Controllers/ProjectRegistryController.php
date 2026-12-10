@@ -17,6 +17,7 @@ use App\Models\User;
 use App\Services\ConsultationLog;
 use App\Services\ConsultationService;
 use App\Services\ProjectService;
+use App\Services\TeamService;
 use App\Support\FacultyMode;
 use App\Support\InstrumentScores;
 use Illuminate\Http\RedirectResponse;
@@ -73,7 +74,30 @@ class ProjectRegistryController extends Controller
             'trackCounts' => ['capstone' => $rows->filter(fn ($r) => in_array('capstone', $r['tracks'], true))->count(), 'system' => $rows->filter(fn ($r) => in_array('system', $r['tracks'], true))->count()],
             'statusCounts' => $rows->countBy(fn ($r) => $r['status']->value),
             'canAssign' => $user->hasPermission(Permission::AdvisersAssign),
+            'canMove' => $this->canMove($user),
+            // The terms a coordinator can move a team into, capstone and system defense alike.
+            'moveTerms' => $this->canMove($user) && $term ? Term::query()->where('id', '!=', $term->id)->orderByDesc('id')->get() : collect(),
         ]);
+    }
+
+    /** Moving a team between terms (capstone or system defense) is the coordinator's call. */
+    private function canMove(User $user): bool
+    {
+        return $user->hasPermission(Permission::PanelsManage) && ! FacultyMode::isAdviser($user) && ! FacultyMode::isPanel($user);
+    }
+
+    public function move(Request $request, Team $team, TeamService $teams): RedirectResponse
+    {
+        abort_unless($this->canMove($request->user()), 403);
+        $to = Term::query()->findOrFail($request->validate(['term_id' => ['required', 'integer', 'exists:terms,id']])['term_id']);
+
+        try {
+            $teams->moveToTerm($team, $to, $request->user());
+        } catch (RuleViolation $e) {
+            return back()->withErrors(['move' => $e->getMessage()]);
+        }
+
+        return redirect()->route('projects.index')->with('status', 'Team '.$team->alias.' moved to '.$to->fullLabel().'. Its project and defenses moved with it.');
     }
 
     /** @param Collection<int, Defense> $defenses  @return list<'capstone'|'system'> */
