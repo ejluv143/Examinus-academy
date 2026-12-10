@@ -40,6 +40,9 @@
             </dl>
         </header>
 
+        @if (session('status'))<div class="mt-space-lg rounded-lg bg-secondary-container px-space-md py-space-sm font-body-md text-body-md text-on-secondary-container" role="status">{{ session('status') }}</div>@endif
+        @if ($errors->has('move'))<div class="mt-space-lg rounded-lg bg-error-container px-space-md py-space-sm font-body-md text-body-md text-on-error-container" role="alert">{{ $errors->first('move') }}</div>@endif
+
         @unless ($term)
             <div class="mt-space-xl rounded-xl bg-amber-50 p-space-md font-body-md text-body-md text-amber-900 ring-1 ring-amber-200">No term is open yet.</div>
         @elseif ($rows->isEmpty())
@@ -85,7 +88,7 @@
                         $haystack = strtolower(($project?->code ?? '').' '.($project?->title ?? '').' '.$team->alias.' '.($r['adviser']?->name ?? '').' '.($r['lead']?->name ?? ''));
                         $bar = ['draft' => 'bg-outline-variant', 'proposed' => 'bg-blue-500', 'revision_requested' => 'bg-rose-500', 'approved_by_adviser' => 'bg-emerald-500'][$r['status']->value];
                     @endphp
-                    <li data-row data-text="{{ $haystack }}" x-show="{{ in_array('capstone', $r['tracks'], true) ? 'true' : 'false' }} && track === 'capstone' || {{ in_array('system', $r['tracks'], true) ? 'true' : 'false' }} && track === 'system' ? ((status === 'all' || status === '{{ $r['status']->value }}') && ($el.dataset.text.includes(q.trim().toLowerCase())) && (showPast || {{ $r['past'] ? 'false' : 'true' }})) : false">
+                    <li data-row class="relative" data-text="{{ $haystack }}" x-show="{{ in_array('capstone', $r['tracks'], true) ? 'true' : 'false' }} && track === 'capstone' || {{ in_array('system', $r['tracks'], true) ? 'true' : 'false' }} && track === 'system' ? ((status === 'all' || status === '{{ $r['status']->value }}') && ($el.dataset.text.includes(q.trim().toLowerCase())) && (showPast || {{ $r['past'] ? 'false' : 'true' }})) : false">
                         <a href="{{ route('projects.show', $team) }}" class="group relative block h-full overflow-hidden rounded-2xl bg-surface-container-lowest p-space-md pt-space-lg ring-1 ring-outline-variant/40 transition hover:-translate-y-0.5 hover:shadow-md hover:ring-primary/50">
                             <span class="absolute inset-x-0 top-0 h-1.5 {{ $bar }}"></span>
                             <div class="flex items-start justify-between gap-space-sm">
@@ -93,7 +96,7 @@
                                     <div class="font-data-tabular text-data-tabular text-outline">{{ $project?->code ?? 'Not submitted yet' }}</div>
                                     <div class="mt-0.5 font-title-md text-[17px] font-semibold leading-snug text-on-surface transition-colors group-hover:text-primary">{{ $project?->title ?: 'Untitled proposal' }}</div>
                                 </div>
-                                <span class="inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 font-label-sm text-label-sm font-semibold ring-1 ring-outline-variant/60"><span class="h-2 w-2 rounded-full {{ $dots[$r['status']->value] }}"></span>{{ $r['status']->label() }}</span>
+                                <span class="inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 {{ $canMove && $moveTerms->isNotEmpty() ? 'mr-8' : '' }} font-label-sm text-label-sm font-semibold ring-1 ring-outline-variant/60"><span class="h-2 w-2 rounded-full {{ $dots[$r['status']->value] }}"></span>{{ $r['status']->label() }}</span>
                             </div>
                             @if ($r['systemKinds'])<p x-show="track === 'system'" class="mt-1 flex items-center gap-1 font-body-sm text-body-sm text-secondary"><span class="material-symbols-outlined text-[16px]">terminal</span>{{ implode(' · ', $r['systemKinds']) }}</p>@endif
                             @if ($project?->client)<p class="mt-1 flex items-center gap-1 font-body-sm text-body-sm text-secondary"><span class="material-symbols-outlined text-[16px]">apartment</span>{{ $project->client }}</p>@endif
@@ -119,6 +122,32 @@
                                 </div>
                             </div>
                         </a>
+                        @if ($canMove && $moveTerms->isNotEmpty())
+                            <div class="absolute right-2 top-4 z-10" x-data="{ open: false, to: null }" @keydown.escape.window="open = false; to = null" @click.outside="open = false; to = null">
+                                <button type="button" @click="open = ! open; to = null" aria-label="Team options" :aria-expanded="open" class="rounded-full p-1.5 text-secondary hover:bg-surface-container"><span class="material-symbols-outlined text-[20px]">more_vert</span></button>
+                                <div x-show="open" x-cloak x-transition.opacity class="absolute right-0 mt-1 w-72 rounded-2xl bg-surface-container-lowest p-space-xs shadow-xl ring-1 ring-outline-variant/40">
+                                    <div x-show="! to">
+                                        <p class="px-space-sm pb-1 pt-space-xs font-label-sm text-label-sm uppercase tracking-wider text-outline">Move to term</p>
+                                        @foreach ($moveTerms->groupBy('track') as $track => $list)
+                                            <p class="px-space-sm pt-1 font-label-sm text-label-sm font-semibold text-secondary">{{ \App\Models\Term::TRACKS[$track] ?? $track }}</p>
+                                            @foreach ($list as $t)
+                                                <button type="button" @click="to = { id: {{ $t->id }}, label: @js($t->fullLabel()) }" class="block w-full rounded-lg px-space-sm py-1.5 text-left font-body-md text-body-md text-on-surface hover:bg-surface-container-low">{{ $t->label }}</button>
+                                            @endforeach
+                                        @endforeach
+                                    </div>
+                                    <form x-show="to" x-cloak method="POST" action="{{ route('projects.move', $team) }}" class="p-space-xs">
+                                        @csrf
+                                        <input type="hidden" name="term_id" :value="to?.id">
+                                        <p class="font-body-md text-body-md text-on-surface">Move <strong>{{ $team->alias }}</strong> to <strong x-text="to?.label"></strong>?</p>
+                                        <p class="mt-1 font-body-sm text-body-sm text-secondary">Its project and defenses move with it. The team keeps its members.</p>
+                                        <div class="mt-space-sm flex justify-end gap-space-xs">
+                                            <button type="button" @click="to = null" class="rounded-full px-space-md py-1.5 font-label-md text-label-md font-semibold text-secondary hover:bg-surface-container">Back</button>
+                                            <button class="rounded-full bg-primary px-space-md py-1.5 font-label-md text-label-md font-semibold text-on-primary hover:opacity-90">Move</button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        @endif
                     </li>
                 @endforeach
             </ul>

@@ -3,7 +3,10 @@
 use App\Enums\ProjectStatus;
 use App\Models\Defense;
 use App\Models\DocumentVersion;
+use App\Models\Event;
 use App\Models\ProjectStaff;
+use App\Models\Team;
+use App\Models\Term;
 use App\Models\User;
 use App\Services\ProjectService;
 use Illuminate\Http\UploadedFile;
@@ -135,4 +138,26 @@ test('My Capstone and the staff Submissions page are gone from the staff menu', 
     $this->actingAs($this->coordinator)->get('/projects')->assertDontSee('My Capstone')->assertDontSee('upload_file')->assertSee('Assign Advisers');
     $this->actingAs($this->coordinator)->get('/submissions')->assertNotFound();
     $this->actingAs($this->coordinator)->get('/my-capstone')->assertNotFound();
+});
+
+test('a coordinator moves a team, with its project and defenses, into the System Defense term from the registry', function () {
+    $sys = Term::create(['school_year' => '2035-2036', 'semester' => 1, 'track' => 'system', 'label' => 'AY 2035–2036 • Term 1', 'is_current' => false]);
+    $defense = Defense::create(['team_id' => $this->team->id, 'kind' => 'proposal', 'scheduled_at' => now()->addDays(3), 'venue' => 'Hall']);
+
+    $this->actingAs($this->coordinator)->get('/projects')->assertOk()->assertSee('Move to term')->assertSee('AY 2035–2036 • Term 1');
+    $this->actingAs($this->coordinator)->post(route('projects.move', $this->team), ['term_id' => $sys->id])->assertRedirect(route('projects.index'))->assertSessionHas('status');
+
+    expect($this->team->fresh()->term_id)->toBe($sys->id)->and($defense->fresh()->term_id)->toBe($sys->id)
+        ->and($this->project->fresh()->term_id)->toBe($sys->id)
+        ->and(Event::where('type', 'team.moved')->count())->toBe(1);
+});
+
+test('the move is refused for a taken team name, and only a coordinator can do it', function () {
+    $other = Term::create(['school_year' => '2035-2036', 'semester' => 2, 'track' => 'system', 'label' => 'AY 2035–2036 • Term 2', 'is_current' => false]);
+    Team::create(['term_id' => $other->id, 'alias' => $this->team->alias, 'join_code' => 'ZZZZZZZZ', 'created_by' => $this->coordinator->id]);
+
+    $this->actingAs($this->coordinator)->post(route('projects.move', $this->team), ['term_id' => $other->id])->assertSessionHasErrors('move');
+    expect($this->team->fresh()->term_id)->toBe($this->term->id);
+
+    $this->actingAs($this->adviser)->post(route('projects.move', $this->team), ['term_id' => $other->id])->assertForbidden();
 });

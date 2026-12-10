@@ -5,7 +5,9 @@ namespace App\Services;
 use App\Enums\ProjectStatus;
 use App\Enums\TeamRole;
 use App\Exceptions\RuleViolation;
+use App\Models\Defense;
 use App\Models\Event;
+use App\Models\Project;
 use App\Models\Team;
 use App\Models\TeamMember;
 use App\Models\Term;
@@ -18,6 +20,37 @@ use Illuminate\Support\Facades\DB;
  */
 class TeamService
 {
+    /** Why a team cannot move into a term, or null when it can. */
+    public function moveRefusal(Team $team, Term $to): ?string
+    {
+        if ($team->term_id === $to->id) {
+            return '"'.$team->alias.'" is already in '.$to->fullLabel().'.';
+        }
+        if (Team::withTrashed()->where('term_id', $to->id)->where('alias', $team->alias)->exists()) {
+            return $to->fullLabel().' already has a team named "'.$team->alias.'".';
+        }
+        // A student is in one team per term: refuse when a member already has a team there.
+        $busy = $team->activeMembers()->with('user')->get()->first(fn ($m) => $m->user->currentTeam($to));
+
+        return $busy ? $busy->user->name.' is already in a team in '.$to->fullLabel().'.' : null;
+    }
+
+    /** Move a team, with its project and defenses, into another term (for example from the capstone term into the System Defense term). */
+    public function moveToTerm(Team $team, Term $to, ?User $actor = null): void
+    {
+        if ($reason = $this->moveRefusal($team, $to)) {
+            throw new RuleViolation($reason);
+        }
+
+        DB::transaction(function () use ($team, $to, $actor) {
+            $from = $team->term_id;
+            Team::query()->whereKey($team->id)->update(['term_id' => $to->id]);
+            Project::query()->where('team_id', $team->id)->update(['term_id' => $to->id]);
+            Defense::query()->where('team_id', $team->id)->update(['term_id' => $to->id]);
+            Event::record('team.moved', $team, $actor, ['term_id' => $from], ['term_id' => $to->id]);
+        });
+    }
+
     public function create(User $user, Term $term, string $alias, TeamRole $role): Team
     {
         $alias = trim($alias);

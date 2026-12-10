@@ -102,6 +102,7 @@ Route::middleware(['auth', 'verified', 'role:student'])->prefix('student')->name
 });
 
 Route::middleware(['auth', 'verified', 'permission:projects.view'])->prefix('projects')->name('projects.')->group(function () {
+    Route::post('{team}/move', [ProjectRegistryController::class, 'move'])->name('move');
     Route::get('/', [ProjectRegistryController::class, 'index'])->name('index');
     Route::get('files/{version}', [ProjectRegistryController::class, 'download'])->name('download');
     Route::get('{team}', [ProjectRegistryController::class, 'show'])->name('show');
