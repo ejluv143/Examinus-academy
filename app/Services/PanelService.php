@@ -99,6 +99,13 @@ class PanelService
                 $changes['kind'] = $kind;
             }
 
+            // Everyone already on the panel must be free at the new time (a person cannot sit on two defenses at once).
+            foreach ($defense->panel()->with('user')->get() as $seat) {
+                if ($other = $this->conflictFor($seat->user, $at, $defense->id)) {
+                    throw new RuleViolation($seat->user->name.' is already on '.$this->describe($other).' at that time.');
+                }
+            }
+
             $before = ['at' => $defense->scheduled_at->toDateTimeString(), 'venue' => $defense->venue, 'kind' => $defense->kind];
             $defense->update($changes);
             Event::record('defense.updated', $defense, $actor, $before, ['at' => $at->toDateTimeString(), 'venue' => $defense->venue, 'kind' => $defense->kind]);
@@ -226,7 +233,52 @@ class PanelService
             return 'Already on this panel.';
         }
 
+        if ($defense->scheduled_at && ($other = $this->conflictFor($user, $defense->scheduled_at, $defense->id))) {
+            return 'Already on '.$this->describe($other).' at that time.';
+        }
+
         return null;
+    }
+
+    /** Another defense whose slot overlaps this time and whose panel this person sits on, or null. */
+    public function conflictFor(User $user, CarbonInterface $at, ?int $ignoreDefenseId = null): ?Defense
+    {
+        return $this->overlapping($at, $ignoreDefenseId)->whereHas('panel', fn ($q) => $q->where('user_id', $user->id))->with('team')->first();
+    }
+
+    /** Another defense in the same venue at an overlapping time, or null. Only a warning in the UI: rooms can be shared. */
+    public function venueConflictFor(string $venue, CarbonInterface $at, ?int $ignoreDefenseId = null): ?Defense
+    {
+        return $this->overlapping($at, $ignoreDefenseId)->where('venue', trim($venue))->with('team')->first();
+    }
+
+    /** Defenses whose MINUTES-long slot overlaps a slot starting at $at. */
+    private function overlapping(CarbonInterface $at, ?int $ignoreDefenseId)
+    {
+        return Defense::query()
+            ->where('scheduled_at', '>', $at->copy()->subMinutes(Defense::MINUTES))
+            ->where('scheduled_at', '<', $at->copy()->addMinutes(Defense::MINUTES))
+            ->when($ignoreDefenseId, fn ($q) => $q->where('id', '!=', $ignoreDefenseId));
+    }
+
+    private function describe(Defense $defense): string
+    {
+        return ($defense->team ? 'Team '.$defense->team->alias.'’s ' : 'a ').strtolower($defense->kindLabel()).' ('.$defense->scheduled_at->format('g:i A').')';
+    }
+
+    /**
+     * Who is free for a slot starting at $at: every faculty member with their load this term and, when busy, the defense
+     * that clashes. Used by the scheduling popup to show availability before anyone is picked.
+     *
+     * @return Collection<int, array{id: int, name: string, load: int, busy: ?string}>
+     */
+    public function availability(Term $term, CarbonInterface $at, ?int $ignoreDefenseId = null): Collection
+    {
+        return $this->roster($term->id)->map(function (array $row) use ($at, $ignoreDefenseId) {
+            $other = $this->conflictFor($row['user'], $at, $ignoreDefenseId);
+
+            return ['id' => $row['user']->id, 'name' => $row['user']->name, 'load' => $row['load'], 'busy' => $other ? $this->describe($other) : null];
+        })->values();
     }
 
     /**
@@ -245,7 +297,6 @@ class PanelService
         return PanelMember::query()->where('user_id', $user->id)->whereHas('defense', fn ($q) => $q->forTerm($termId))->count();
     }
 
-    /** Is another defense already held in this venue at an overlapping time? */
     /**
      * Every faculty member with the reason they cannot join (null if they can) and their load this term.
      *

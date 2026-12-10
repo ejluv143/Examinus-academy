@@ -1,31 +1,12 @@
 <x-app-layout>
     <x-slot name="title">Defense Schedules</x-slot>
 
-    <div class="mx-auto w-full max-w-6xl px-space-lg py-space-xl" x-data="{ sel: null }">
-        <header class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary via-primary to-primary-container p-space-lg text-on-primary shadow-sm">
-            <div class="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-white/10 blur-2xl"></div>
-            <div class="pointer-events-none absolute -bottom-28 left-1/3 h-60 w-60 rounded-full bg-white/10 blur-3xl"></div>
-            <div class="relative flex flex-col justify-between gap-space-md lg:flex-row lg:items-start">
-                <div>
-                    <div class="flex flex-wrap items-center gap-x-space-sm font-label-sm text-label-sm uppercase tracking-[0.16em] text-on-primary/80"><span>Defenses</span><span class="h-px w-6 bg-on-primary/40"></span><span>{{ $term?->label ?? config('academy.term_label') }}</span></div>
-                    <h1 class="mt-space-sm font-heading text-[32px] font-semibold leading-[1.15] tracking-tight">Defense schedule</h1>
-                    <p class="mt-space-xs max-w-2xl font-body-md text-body-md text-on-primary/90">{{ $manage ? 'Every proposal hearing and final defense of the term.' : 'The defenses of the teams you advise and the panels you sit on.' }}</p>
-                </div>
-                @if ($manage)<a href="{{ route('panels.index') }}" class="inline-flex items-center gap-1.5 self-start rounded-full bg-white px-space-md py-2 font-label-md text-label-md font-semibold text-primary transition-opacity hover:opacity-90"><span class="material-symbols-outlined text-[18px]">group</span>Panels and scheduling</a>@endif
-            </div>
-            <dl class="relative mt-space-lg grid grid-cols-2 gap-space-sm md:max-w-md">
-                @foreach ([[$upcoming->count(), 'Upcoming', 'event_upcoming'], [$thisWeek, 'Next 7 days', 'today']] as [$n, $label, $icon])
-                    <div class="rounded-2xl bg-white/12 p-space-md ring-1 ring-white/20 backdrop-blur">
-                        <div class="flex items-center justify-between"><dd class="font-heading text-[30px] font-semibold leading-none tracking-tight">{{ $n }}</dd><span class="material-symbols-outlined text-[24px] text-on-primary/70">{{ $icon }}</span></div>
-                        <dt class="mt-space-sm font-label-md text-label-md font-semibold">{{ $label }}</dt>
-                    </div>
-                @endforeach
-            </dl>
-        </header>
+    <div class="mx-auto w-full max-w-6xl px-space-lg py-space-xl" x-data="{ sel: null, toast: null, toastOk: true, say(msg, ok = true) { this.toast = msg; this.toastOk = ok; clearTimeout(this._t); this._t = setTimeout(() => this.toast = null, 4500) } }">
+        <h1 class="sr-only">Defense schedule</h1>
 
         @unless ($term)
             <div class="mt-space-xl rounded-xl bg-amber-50 p-space-md font-body-md text-body-md text-amber-900 ring-1 ring-amber-200">No term is open yet.</div>
-        @elseif ($defenses->isEmpty())
+        @elseif ($defenses->isEmpty() && ! $manage)
             <p class="mt-space-xl font-body-md text-body-md text-secondary">No defenses are scheduled yet.@if ($manage) Schedule one from <a href="{{ route('panels.index') }}" class="font-semibold text-primary hover:underline">Panel assignments</a>.@endif</p>
         @else
             {{-- Needs attention --}}
@@ -42,13 +23,63 @@
 
             {{-- Calendar --}}
             <section class="mt-space-lg" aria-label="Calendar">
+                @if ($manage)
+                    <p class="mb-space-xs font-body-sm text-body-sm text-secondary">Click or drag an empty slot to schedule a defense. Drag a defense to move it to another time.</p>
+                    <div x-show="toast" x-cloak x-transition role="status" class="mb-space-sm rounded-lg px-space-md py-space-sm font-body-md text-body-md" :class="toastOk ? 'bg-secondary-container text-on-secondary-container' : 'bg-error-container text-on-error-container'" x-text="toast"></div>
+                @endif
+
+                <div class="grid gap-space-md {{ $manage ? 'lg:grid-cols-[15rem_minmax(0,1fr)]' : '' }}">
+                @if ($manage)
+                    <aside class="space-y-space-md">
+                        <button type="button" @click="$dispatch('open-composer', { at: '' })" class="inline-flex items-center gap-2 rounded-2xl bg-white px-space-md py-3 font-label-md text-label-md font-semibold text-on-surface shadow-md ring-1 ring-outline-variant/40 transition-shadow hover:shadow-lg"><span class="material-symbols-outlined text-[24px] text-primary">add</span>Create</button>
+                        <div x-data x-init="window.academyMiniCalendar($refs.mini, { initialDate: @js($initialDate), onPick: (d) => window.__defenseCal?.gotoDate(d) })"><div x-ref="mini" class="academy-mini"></div></div>
+                        <div x-data="{ f: '' }">
+                            <h2 class="font-label-md text-label-md font-semibold text-on-surface">Teams to schedule</h2>
+                            <p class="font-body-sm text-body-sm text-secondary">Drag a team onto the calendar.</p>
+                            <input type="search" x-model="f" placeholder="Search teams" aria-label="Search teams" class="mt-1 w-full rounded-lg border-0 bg-surface-container-low px-space-sm py-1.5 font-body-sm text-body-sm focus:outline-none focus:ring-2 focus:ring-primary">
+                            <ul x-init="window.academyTeamDrag($el)" class="mt-1 max-h-64 space-y-1 overflow-y-auto pr-0.5">
+                                @forelse ($teams as $t)
+                                    <li class="team-chip flex cursor-grab items-center gap-2 rounded-xl bg-surface-container-lowest px-2.5 py-1.5 shadow-sm ring-1 ring-outline-variant/50 active:cursor-grabbing" data-team="{{ $t['id'] }}" data-alias="{{ $t['alias'] }}" x-show="!f || @js(mb_strtolower($t['alias'].' '.$t['project'])).includes(f.toLowerCase())">
+                                        <span class="material-symbols-outlined text-[18px] text-outline">drag_indicator</span>
+                                        <span class="min-w-0"><span class="block truncate font-label-md text-label-md font-medium text-on-surface">Team {{ $t['alias'] }}</span>@if ($t['project'])<span class="block truncate font-body-sm text-body-sm text-secondary">{{ $t['project'] }}</span>@endif</span>
+                                    </li>
+                                @empty
+                                    <li class="font-body-sm text-body-sm text-secondary">Every team has its defenses scheduled.</li>
+                                @endforelse
+                            </ul>
+                        </div>
+                        <div class="space-y-1.5 font-label-sm text-label-sm text-secondary">
+                            <span class="flex items-center gap-2"><span class="h-3 w-3 rounded-sm" style="background: #2563eb"></span>Panel complete</span>
+                            <span class="flex items-center gap-2"><span class="h-3 w-3 rounded-sm" style="background: #b45309"></span>Needs panel</span>
+                            <span class="flex items-center gap-2"><span class="h-3 w-3 rounded-sm" style="background: #737686"></span>Held</span>
+                        </div>
+                    </aside>
+                @endif
+                <div class="min-w-0">
+                @unless ($manage)
                 <div class="mb-space-sm flex flex-wrap items-center justify-end gap-space-md font-label-sm text-label-sm text-secondary">
                     <span class="flex items-center gap-1"><span class="h-2.5 w-2.5 rounded-full" style="background: #2563eb"></span>Panel complete</span>
                     <span class="flex items-center gap-1"><span class="h-2.5 w-2.5 rounded-full" style="background: #b45309"></span>Needs panel</span>
                     <span class="flex items-center gap-1"><span class="h-2.5 w-2.5 rounded-full" style="background: #737686"></span>Held</span>
                 </div>
-                <div x-data x-init="window.academyCalendar($refs.cal, { events: @js($events), initialDate: @js($initialDate), onEventClick: (e) => { sel = e.extendedProps; $nextTick(() => document.getElementById('defense-detail')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })) } })">
+                @endunless
+                <div x-data x-init="window.academyCalendar($refs.cal, {
+                        events: @js($events), initialDate: @js($initialDate), slotMinutes: @js($minutes), editable: @js($manage),
+                        onEventClick: (e) => { sel = e.extendedProps; $nextTick(() => document.getElementById('defense-detail')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })) },
+                        @if ($manage)
+                        onSelect: (start, pos) => $dispatch('open-composer', { at: localStamp(start), ...pos }),
+                        onDrop: (start, pos, team) => $dispatch('open-composer', { at: localStamp(start), team, ...pos }),
+                        onMove: async (event, start) => {
+                            const res = await fetch(event.extendedProps.moveUrl, { method: 'PATCH', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content }, body: JSON.stringify({ scheduled_at: localStamp(start) }) });
+                            const data = await res.json().catch(() => ({}));
+                            if (! res.ok) { say(data.message || Object.values(data.errors || {})[0]?.[0] || 'That defense could not be moved.', false); throw new Error('rejected'); }
+                            say(data.message);
+                        },
+                        @endif
+                    }).then((c) => window.__defenseCal = c)">
                     <div x-ref="cal" class="academy-calendar"></div>
+                </div>
+                </div>
                 </div>
             </section>
 
@@ -96,4 +127,16 @@
             </section>
         @endunless
     </div>
+
+    @if ($manage && $term)
+        @include('schedule._composer')
+    @endif
+
+    <script>
+        /** A Date as the local "YYYY-MM-DDTHH:mm" the server expects (not UTC). */
+        window.localStamp = (d) => {
+            const p = (n) => String(n).padStart(2, '0');
+            return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes());
+        };
+    </script>
 </x-app-layout>

@@ -28,6 +28,8 @@ window.academyFlow = (el, options) => import('./flow.jsx').then((m) => m.mount(e
 window.academyPick = (el) => import('./pickers.js').then((m) => m.searchable(el));
 window.academyDate = (el) => import('./pickers.js').then((m) => m.datetime(el));
 window.academyCalendar = (el, options) => import('./calendar.js').then((m) => m.mount(el, options));
+window.academyTeamDrag = (el) => import('./calendar.js').then((m) => m.teamDrag(el));
+window.academyMiniCalendar = (el, options) => import('./calendar.js').then((m) => m.mountMini(el, options));
 
 /**
  * The student screens read and write through the GraphQL endpoint (/graphql), signed in by the session cookie.

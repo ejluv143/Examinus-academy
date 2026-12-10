@@ -185,17 +185,20 @@ test('removing a panelist frees the seat', function () {
     expect(Event::where('type', 'panel.removed')->count())->toBe(1);
 });
 
-test('a panelist can be seated on defenses at overlapping times, and a defense can move onto their other booking', function () {
+test('a panelist cannot be seated on overlapping defenses, nor can a defense move onto their other booking', function () {
     $busy = faculty('Busy');
     $clash = defenseOf(teamWith($this->term, 3), 'proposal', $this->defense->scheduled_at->copy()->addMinutes(60));
 
     $this->service->assign($this->defense, $busy, 'member', $this->coordinator);
-    $this->service->assign($clash, $busy, 'member', $this->coordinator);
-    expect(PanelMember::where('user_id', $busy->id)->count())->toBe(2);
+    expect(fn () => $this->service->assign($clash, $busy, 'member', $this->coordinator))->toThrow(RuleViolation::class, 'Already on');
+    expect(PanelMember::where('user_id', $busy->id)->count())->toBe(1);
 
-    $this->actingAs($this->coordinator)->put(route('panels.update', $this->defense), ['scheduled_at' => $clash->scheduled_at->format('Y-m-d\TH:i'), 'venue' => 'Hall A'])
-        ->assertSessionDoesntHaveErrors('panel');
-    expect($this->defense->fresh()->scheduled_at->equalTo($clash->scheduled_at))->toBeTrue();
+    $other = defenseOf(teamWith($this->term, 3), 'proposal', $this->defense->scheduled_at->copy()->addDays(2));
+    $this->service->assign($other, $busy, 'member', $this->coordinator);
+
+    $this->actingAs($this->coordinator)->put(route('panels.update', $this->defense), ['scheduled_at' => $other->scheduled_at->format('Y-m-d\TH:i'), 'venue' => 'Hall A'])
+        ->assertSessionHasErrors('panel');
+    expect($this->defense->fresh()->scheduled_at->equalTo($other->scheduled_at))->toBeFalse();
 });
 
 test('nobody is capped on how many panels they sit on in a term', function () {

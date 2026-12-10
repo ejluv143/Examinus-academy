@@ -25,7 +25,7 @@ test('guests are sent to login and students are refused', function () {
 });
 
 test('an empty term says so and the coordinator is pointed to scheduling', function () {
-    $this->actingAs($this->coordinator)->get('/defense-schedules')->assertOk()->assertSee('No defenses are scheduled yet')->assertSee('Panel assignments');
+    $this->actingAs($this->coordinator)->get('/defense-schedules')->assertOk()->assertSee('Create')->assertSee('Teams to schedule');
 });
 
 test('the coordinator sees every defense of the term on the calendar and in the list', function () {
@@ -35,7 +35,7 @@ test('the coordinator sees every defense of the term on the calendar and in the 
 
     $response = $this->actingAs($this->coordinator)->get('/defense-schedules')
         ->assertOk()->assertSeeText('Defense schedule')->assertSee('Coming up')->assertSee('Team '.$this->team->alias)->assertSee('Team '.$other->alias)
-        ->assertSee('Lab 402')->assertSee('Final defense')->assertSee('Panels and scheduling')->assertDontSee('Sample data');
+        ->assertSee('Lab 402')->assertSee('Final defense')->assertSee('Teams to schedule')->assertDontSee('Sample data');
 
     $events = $response->viewData('events');
     expect($events)->toHaveCount(2)->and($events[0]['id'])->toBe((string) $mine->id)
