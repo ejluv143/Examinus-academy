@@ -14,7 +14,7 @@
     <x-slot name="title">Projects</x-slot>
 
     <div class="mx-auto w-full max-w-6xl px-space-lg py-space-xl"
-        x-data="{ track: '{{ $trackCounts['capstone'] === 0 && $trackCounts['system'] > 0 ? 'system' : 'capstone' }}', status: 'all', q: '', showPast: false, visible: {{ $rows->count() }},
+        x-data="{ track: '{{ $startTrack }}', status: 'all', q: '', showPast: false, visible: {{ $rows->count() }},
             count() { this.$nextTick(() => { this.visible = [...this.$root.querySelectorAll('li[data-row]')].filter(r => r.style.display !== 'none').length }) },
             reset() { this.status = 'all'; this.q = ''; this.count() } }"
         x-effect="track; status; q; showPast; count()">
@@ -138,6 +138,7 @@
                                     <form x-show="to" x-cloak method="POST" action="{{ route('projects.move', $team) }}" class="p-space-xs">
                                         @csrf
                                         <input type="hidden" name="term_id" :value="to?.id">
+                                        <input type="hidden" name="track" :value="track">
                                         <p class="font-body-md text-body-md text-on-surface">Move <strong>{{ $team->alias }}</strong> to <strong x-text="to?.label"></strong>?</p>
                                         <p class="mt-1 font-body-sm text-body-sm text-secondary">Its project and defenses move with it. The team keeps its members.</p>
                                         <div class="mt-space-sm flex justify-end gap-space-xs">

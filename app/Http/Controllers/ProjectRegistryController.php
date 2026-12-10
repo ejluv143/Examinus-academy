@@ -68,10 +68,15 @@ class ProjectRegistryController extends Controller
             'lead' => $t->activeMembers->firstWhere('role.value', 'pm')?->user,
         ]);
 
+        $trackCounts = ['capstone' => $rows->filter(fn ($r) => in_array('capstone', $r['tracks'], true))->count(), 'system' => $rows->filter(fn ($r) => in_array('system', $r['tracks'], true))->count()];
+
         return view('projects.index', [
             'term' => $term,
             'rows' => $rows,
-            'trackCounts' => ['capstone' => $rows->filter(fn ($r) => in_array('capstone', $r['tracks'], true))->count(), 'system' => $rows->filter(fn ($r) => in_array('system', $r['tracks'], true))->count()],
+            'startTrack' => in_array($request->query('track'), ['capstone', 'system'], true)
+                ? $request->query('track')
+                : ($trackCounts['capstone'] === 0 && $trackCounts['system'] > 0 ? 'system' : 'capstone'),
+            'trackCounts' => $trackCounts,
             'statusCounts' => $rows->countBy(fn ($r) => $r['status']->value),
             'canAssign' => $user->hasPermission(Permission::AdvisersAssign),
             'canMove' => $this->canMove($user),
@@ -89,7 +94,7 @@ class ProjectRegistryController extends Controller
     public function move(Request $request, Team $team, TeamService $teams): RedirectResponse
     {
         abort_unless($this->canMove($request->user()), 403);
-        $to = Term::query()->findOrFail($request->validate(['term_id' => ['required', 'integer', 'exists:terms,id']])['term_id']);
+        $to = Term::query()->findOrFail($request->validate(['term_id' => ['required', 'integer', 'exists:terms,id'], 'track' => ['nullable', Rule::in(['capstone', 'system'])]])['term_id']);
 
         try {
             $teams->moveToTerm($team, $to, $request->user());
@@ -97,7 +102,7 @@ class ProjectRegistryController extends Controller
             return back()->withErrors(['move' => $e->getMessage()]);
         }
 
-        return redirect()->route('projects.index')->with('status', 'Team '.$team->alias.' moved to '.$to->fullLabel().'. Its project and defenses moved with it.');
+        return redirect()->route('projects.index', array_filter(['track' => $request->input('track')]))->with('status', 'Team '.$team->alias.' moved to '.$to->fullLabel().'. Its project and defenses moved with it.');
     }
 
     /** @param Collection<int, Defense> $defenses  @return list<'capstone'|'system'> */
