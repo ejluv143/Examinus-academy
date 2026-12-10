@@ -33,20 +33,31 @@
                     <aside class="space-y-space-md">
                         <button type="button" @click="$dispatch('open-composer', { at: '' })" class="inline-flex items-center gap-2 rounded-2xl bg-white px-space-md py-3 font-label-md text-label-md font-semibold text-on-surface shadow-md ring-1 ring-outline-variant/40 transition-shadow hover:shadow-lg"><span class="material-symbols-outlined text-[24px] text-primary">add</span>Create</button>
                         <div x-data x-init="window.academyMiniCalendar($refs.mini, { initialDate: @js($initialDate), onPick: (d) => window.__defenseCal?.gotoDate(d) })"><div x-ref="mini" class="academy-mini"></div></div>
-                        <div x-data="{ f: '' }">
+                        <div x-data="{ f: '', track: @js($teamLists->keys()->first() ?? 'capstone') }">
                             <h2 class="font-label-md text-label-md font-semibold text-on-surface">Teams to schedule</h2>
                             <p class="font-body-sm text-body-sm text-secondary">Drag a team onto the calendar.</p>
+                            @if ($teamLists->count() > 1)
+                                <div role="tablist" aria-label="Defense" class="mt-space-xs inline-flex w-full rounded-full bg-surface-container p-0.5">
+                                    @foreach (['capstone' => 'Capstone', 'system' => 'System'] as $key => $label)
+                                        @continue(! $teamLists->has($key))
+                                        <button type="button" role="tab" @click="track = '{{ $key }}'" :aria-selected="track === '{{ $key }}'" class="flex-1 rounded-full px-2 py-1 font-label-sm text-label-sm font-semibold transition-colors" :class="track === '{{ $key }}' ? 'bg-primary text-on-primary' : 'text-secondary hover:bg-surface-container-high'">{{ $label }} <span class="opacity-70">{{ $teamLists[$key]->count() }}</span></button>
+                                    @endforeach
+                                </div>
+                            @endif
                             <input type="search" x-model="f" placeholder="Search teams" aria-label="Search teams" class="mt-1 w-full rounded-lg border-0 bg-surface-container-low px-space-sm py-1.5 font-body-sm text-body-sm focus:outline-none focus:ring-2 focus:ring-primary">
-                            <ul x-init="window.academyTeamDrag($el)" class="mt-1 max-h-64 space-y-1 overflow-y-auto pr-0.5">
-                                @forelse ($teams as $t)
-                                    <li class="team-chip flex cursor-grab items-center gap-2 rounded-xl bg-surface-container-lowest px-2.5 py-1.5 shadow-sm ring-1 ring-outline-variant/50 active:cursor-grabbing" data-team="{{ $t['id'] }}" data-alias="{{ $t['alias'] }}" x-show="!f || @js(mb_strtolower($t['alias'].' '.$t['project'])).includes(f.toLowerCase())">
-                                        <span class="material-symbols-outlined text-[18px] text-outline">drag_indicator</span>
-                                        <span class="min-w-0"><span class="block truncate font-label-md text-label-md font-medium text-on-surface">Team {{ $t['alias'] }}</span>@if ($t['project'])<span class="block truncate font-body-sm text-body-sm text-secondary">{{ $t['project'] }}</span>@endif</span>
-                                    </li>
-                                @empty
-                                    <li class="font-body-sm text-body-sm text-secondary">Every team has its defenses scheduled.</li>
-                                @endforelse
-                            </ul>
+                            @foreach ($teamLists as $track => $list)
+                                <ul x-show="track === '{{ $track }}'" x-init="window.academyTeamDrag($el)" aria-label="{{ $track === 'system' ? 'System defense' : 'Capstone defense' }} teams" class="mt-1 max-h-64 space-y-1 overflow-y-auto pr-0.5">
+                                    @forelse ($list as $t)
+                                        <li class="team-chip flex cursor-grab items-center gap-2 rounded-xl bg-surface-container-lowest px-2.5 py-1.5 shadow-sm ring-1 ring-outline-variant/50 active:cursor-grabbing" data-team="{{ $t['id'] }}" data-alias="{{ $t['alias'] }}" data-track="{{ $track }}" x-show="!f || @js(mb_strtolower($t['alias'].' '.$t['project'])).includes(f.toLowerCase())">
+                                            <span class="material-symbols-outlined text-[18px] text-outline">drag_indicator</span>
+                                            <span class="min-w-0"><span class="block truncate font-label-md text-label-md font-medium text-on-surface">Team {{ $t['alias'] }}</span>@if ($t['project'])<span class="block truncate font-body-sm text-body-sm text-secondary">{{ $t['project'] }}</span>@endif</span>
+                                        </li>
+                                    @empty
+                                        <li class="font-body-sm text-body-sm text-secondary">Every team has its {{ $track === 'system' ? 'system' : 'capstone' }} defenses scheduled.</li>
+                                    @endforelse
+                                </ul>
+                            @endforeach
+                            @if ($teamLists->isEmpty())<p class="mt-1 font-body-sm text-body-sm text-secondary">No defenses can be scheduled in this term yet.</p>@endif
                         </div>
                         <div class="space-y-1.5 font-label-sm text-label-sm text-secondary">
                             <span class="flex items-center gap-2"><span class="h-3 w-3 rounded-sm" style="background: #2563eb"></span>Panel complete</span>
@@ -70,7 +81,7 @@
                             sel = e.extendedProps; $nextTick(() => document.getElementById('defense-detail')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })) },
                         @if ($manage)
                         onSelect: (start, pos) => $dispatch('open-composer', { at: localStamp(start), ...pos }),
-                        onDrop: (start, pos, team) => $dispatch('open-composer', { at: localStamp(start), team, ...pos }),
+                        onDrop: (start, pos, team, track) => $dispatch('open-composer', { at: localStamp(start), team, track, ...pos }),
                         onMove: async (event, start) => {
                             const res = await fetch(event.extendedProps.moveUrl, { method: 'PATCH', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content }, body: JSON.stringify({ scheduled_at: localStamp(start) }) });
                             const data = await res.json().catch(() => ({}));
