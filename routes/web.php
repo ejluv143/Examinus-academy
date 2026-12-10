@@ -198,6 +198,8 @@ Route::middleware(['auth', 'verified', 'permission:criteria.manage'])->group(fun
 Route::middleware(['auth', 'verified', 'permission:panels.manage'])->group(function () {
     Route::get('panel-assignments', [PanelController::class, 'index'])->name('panels.index');
     Route::post('panel-assignments', [PanelController::class, 'store'])->name('panels.store');
+    Route::get('panel-assignments/availability', [PanelController::class, 'availability'])->name('panels.availability');
+    Route::patch('panel-assignments/{defense}/move', [PanelController::class, 'move'])->name('panels.move');
     Route::delete('panel-assignments/seats/{seat}', [PanelController::class, 'remove'])->name('panels.remove');
     Route::put('panel-assignments/{defense}', [PanelController::class, 'update'])->name('panels.update');
     Route::delete('panel-assignments/{defense}', [PanelController::class, 'archive'])->name('panels.archive');

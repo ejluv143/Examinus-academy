@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\Permission;
 use App\Models\Defense;
+use App\Models\Team;
 use App\Models\Term;
 use App\Support\FacultyMode;
 use Illuminate\Http\Request;
@@ -19,7 +20,7 @@ class DefenseScheduleController extends Controller
         $user = $request->user();
         $term = Term::viewing();
         // Panels and scheduling belong to the coordinator: an adviser only reads the schedule of their own teams.
-        $manage = $user->hasPermission(Permission::TeamsViewAll) && ! FacultyMode::isAdviser($user);
+        $manage = $user->hasPermission(Permission::TeamsViewAll) && ! FacultyMode::isAdviser($user) && ! FacultyMode::isPanel($user);
 
         $defenses = $term
             ? Defense::query()->forTerm($term)
@@ -45,6 +46,8 @@ class DefenseScheduleController extends Controller
                 'start' => $d->scheduled_at->format('Y-m-d\TH:i:s'),
                 'end' => $d->scheduled_at->copy()->addMinutes(Defense::MINUTES)->format('Y-m-d\TH:i:s'),
                 'color' => $past ? '#737686' : ($complete ? '#2563eb' : '#b45309'),
+                // The coordinator drags a coming defense to another time; a held one stays where it is.
+                'editable' => $manage && ! $past,
                 'extendedProps' => [
                     'team' => $d->team?->alias,
                     'project' => $d->team?->project?->title,
@@ -56,9 +59,16 @@ class DefenseScheduleController extends Controller
                     'complete' => $complete,
                     'past' => $past,
                     'url' => $manage ? route('panels.index') : null,
+                    'moveUrl' => $manage && ! $past ? route('panels.move', $d) : null,
                 ],
             ];
         })->values();
+
+        // Teams that still lack a defense of some kind: the coordinator drags these onto the calendar.
+        $kinds = $manage && $term ? Defense::schedulableKinds($term) : [];
+        $teams = $kinds === [] ? collect() : Team::query()->where('term_id', $term->id)->with('project')->orderBy('alias')->get()
+            ->map(fn (Team $t) => ['id' => $t->id, 'alias' => $t->alias, 'project' => $t->project?->title, 'done' => $defenses->where('team_id', $t->id)->pluck('kind')->values()->all()])
+            ->filter(fn (array $t) => array_diff(array_keys($kinds), $t['done']) !== [])->values();
 
         return view('schedule.index', [
             'term' => $term,
@@ -66,10 +76,14 @@ class DefenseScheduleController extends Controller
             'defenses' => $defenses,
             'upcoming' => $upcoming,
             'events' => $events,
-            'initialDate' => ($upcoming->first()?->scheduled_at ?? $now)->toDateString(),
+            'initialDate' => $now->toDateString(),
             'thisWeek' => $upcoming->filter(fn (Defense $d) => $d->scheduled_at->lt($now->copy()->addWeek()))->count(),
             'attention' => ! $manage ? collect() : $upcoming->reject->isPanelComplete()->filter(fn (Defense $d) => $d->scheduled_at->lt($now->copy()->addDays(14)))->values(),
             'minutes' => Defense::MINUTES,
+            // What the coordinator's "New defense" popup offers.
+            'kinds' => $kinds,
+            'teams' => $teams,
+            'venues' => $manage ? Defense::query()->whereNotNull('venue')->distinct()->orderBy('venue')->pluck('venue') : collect(),
         ]);
     }
 }

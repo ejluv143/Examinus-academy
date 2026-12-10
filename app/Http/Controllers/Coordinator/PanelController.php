@@ -11,6 +11,7 @@ use App\Models\Term;
 use App\Models\User;
 use App\Services\PanelService;
 use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -47,18 +48,49 @@ class PanelController extends Controller
             'kind' => ['required', Rule::in(array_keys(Defense::schedulableKinds($term)))],
             'scheduled_at' => ['required', 'date_format:Y-m-d\TH:i', 'after:now'],
             'venue' => ['required', 'string', 'max:120'],
+            'team_id' => ['nullable', 'integer', Rule::exists('teams', 'id')->where('term_id', $term->id)->whereNull('deleted_at')],
             'chair' => ['nullable', 'integer', 'exists:users,id'],
             'members' => ['nullable', 'array', 'max:'.PanelService::SEATS['member']],
             'members.*' => ['nullable', 'integer', 'exists:users,id'],
         ]);
 
         try {
-            $defense = $this->panels->schedule($term, $data['kind'], Carbon::parse($data['scheduled_at']), $data['venue'], $request->user(), $data['chair'] ?? null, $data['members'] ?? []);
+            // A team dragged or picked on the calendar gets its defense straight away; otherwise the slot waits for a team.
+            $defense = $this->panels->schedule(filled($data['team_id'] ?? null) ? Team::findOrFail($data['team_id']) : $term, $data['kind'], Carbon::parse($data['scheduled_at']), $data['venue'], $request->user(), $data['chair'] ?? null, $data['members'] ?? []);
         } catch (RuleViolation $e) {
             return back()->withInput()->withErrors(['panel' => $e->getMessage()]);
         }
 
-        return redirect()->route('panels.index')->with('status', 'Defense scheduled.');
+        // The calendar's popup asks to come back to the calendar.
+        return redirect()->route($request->input('return') === 'schedule' ? 'schedule.index' : 'panels.index')->with('status', 'Defense scheduled.');
+    }
+
+    /** Who is free for a slot, for the scheduling popup: faculty with their load, the defense that clashes, and a venue warning. */
+    public function availability(Request $request): JsonResponse
+    {
+        $term = Term::viewing() ?? abort(409, 'No term is open yet.');
+        $data = $request->validate(['at' => ['required', 'date_format:Y-m-d\TH:i'], 'venue' => ['nullable', 'string', 'max:120'], 'ignore' => ['nullable', 'integer']]);
+        $at = Carbon::parse($data['at']);
+        $venue = ($data['venue'] ?? '') !== '' ? $this->panels->venueConflictFor($data['venue'], $at, $data['ignore'] ?? null) : null;
+
+        return response()->json([
+            'people' => $this->panels->availability($term, $at, $data['ignore'] ?? null),
+            'venueBusy' => $venue ? ($venue->team ? 'Team '.$venue->team->alias : 'Another defense').' · '.$venue->scheduled_at->format('g:i A') : null,
+        ]);
+    }
+
+    /** Drag and drop on the calendar: move a defense to a new start time, keeping its venue and panel. */
+    public function move(Request $request, Defense $defense): JsonResponse
+    {
+        $data = $request->validate(['scheduled_at' => ['required', 'date_format:Y-m-d\TH:i', 'after:now']]);
+
+        try {
+            $this->panels->reschedule($defense, Carbon::parse($data['scheduled_at']), $defense->venue, $request->user());
+        } catch (RuleViolation $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json(['message' => 'Defense moved to '.Carbon::parse($data['scheduled_at'])->format('M j, g:i A').'.']);
     }
 
     public function update(Request $request, Defense $defense): RedirectResponse
