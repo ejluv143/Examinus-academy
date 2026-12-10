@@ -50,10 +50,10 @@
                                     @forelse ($list as $t)
                                         <li class="team-chip flex cursor-grab items-center gap-2 rounded-xl bg-surface-container-lowest px-2.5 py-1.5 shadow-sm ring-1 ring-outline-variant/50 active:cursor-grabbing" data-team="{{ $t['id'] }}" data-alias="{{ $t['alias'] }}" data-track="{{ $track }}" x-show="!f || @js(mb_strtolower($t['alias'].' '.$t['project'])).includes(f.toLowerCase())">
                                             <span class="material-symbols-outlined text-[18px] text-outline">drag_indicator</span>
-                                            <span class="min-w-0"><span class="block truncate font-label-md text-label-md font-medium text-on-surface">Team {{ $t['alias'] }}</span>@if ($t['project'])<span class="block truncate font-body-sm text-body-sm text-secondary">{{ $t['project'] }}</span>@endif</span>
+                                            <span class="min-w-0"><span class="block truncate font-label-md text-label-md font-medium text-on-surface">Team {{ $t['alias'] }}</span>@if ($t['project'])<span class="block truncate font-body-sm text-body-sm text-secondary">{{ $t['project'] }}</span>@endif @if ($t['scheduled'])<span class="flex items-center gap-1 truncate font-label-sm text-label-sm text-emerald-700"><span class="material-symbols-outlined text-[14px]">event_available</span>{{ implode(', ', $t['scheduled']) }}</span>@endif</span>
                                         </li>
                                     @empty
-                                        <li class="font-body-sm text-body-sm text-secondary">Every team has its {{ $track === 'system' ? 'system' : 'capstone' }} defenses scheduled.</li>
+                                        <li class="font-body-sm text-body-sm text-secondary">No teams in this term yet.</li>
                                     @endforelse
                                 </ul>
                             @endforeach

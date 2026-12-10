@@ -118,12 +118,13 @@ test('teams to schedule are kept in a capstone list and a system defense list', 
     scheduleDefense($done, now()->addDays(3)->toDateTimeString());
     scheduleDefense($done, now()->addDays(4)->toDateTimeString(), 'Hall B', 'final');
 
-    // No system rubric is switched on: only the capstone list exists, and a team with both its defenses is not in it.
+    // No system rubric is switched on: only the capstone list exists, and a team with both its defenses stays in it, showing what is scheduled.
     $lists = $this->actingAs($this->coordinator)->get('/defense-schedules')->assertOk()->viewData('teamLists');
-    expect($lists->keys()->all())->toBe(['capstone'])->and($lists['capstone']->pluck('id'))->toContain($this->team->id)->not->toContain($done->id);
+    expect($lists->keys()->all())->toBe(['capstone'])->and($lists['capstone']->pluck('id'))->toContain($this->team->id, $done->id);
+    expect($lists['capstone']->firstWhere('id', $done->id)['scheduled'])->toHaveCount(2)->and($lists['capstone']->firstWhere('id', $this->team->id)['scheduled'])->toBe([]);
 
-    // With a system rubric on, the same teams are listed again under System, and the capstone-complete team is now open there.
+    // With a system rubric on, the same teams are listed again under System.
     ProjectRubric::create(['key' => 'database', 'enabled' => true]);
     $lists = $this->actingAs($this->coordinator)->get('/defense-schedules')->viewData('teamLists');
-    expect($lists->keys()->all())->toBe(['capstone', 'system'])->and($lists['system']->pluck('id'))->toContain($done->id)->and($lists['capstone']->pluck('id'))->not->toContain($done->id);
+    expect($lists->keys()->all())->toBe(['capstone', 'system'])->and($lists['system']->pluck('id'))->toContain($done->id)->and($lists['capstone']->pluck('id'))->toContain($done->id);
 });

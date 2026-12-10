@@ -73,15 +73,15 @@ class DefenseScheduleController extends Controller
             ];
         })->values();
 
-        // Teams that still lack a defense: the coordinator drags these onto the calendar. Capstone teams (no proposal or final yet)
-        // and system defense teams (no switched-on system defense yet) are kept in separate lists.
+        // Every team of the term stays draggable onto the calendar, in a capstone list or a system defense list. A team that
+        // already has defenses shows which ones are scheduled.
         $kinds = $manage && $term ? Defense::schedulableKinds($term) : [];
         $all = $kinds === [] ? collect() : Team::query()->where('term_id', $term->id)->with('project')->orderBy('alias')->get()
             ->map(fn (Team $t) => ['id' => $t->id, 'alias' => $t->alias, 'project' => $t->project?->title, 'done' => $defenses->where('team_id', $t->id)->pluck('kind')->values()->all()]);
         $teamLists = collect(['capstone' => false, 'system' => true])->map(function (bool $system) use ($all, $kinds) {
-            $wanted = array_keys(array_filter($kinds, fn ($label, $k) => str_starts_with($k, Defense::SYSTEM) === $system, ARRAY_FILTER_USE_BOTH));
+            $wanted = array_filter($kinds, fn ($label, $k) => str_starts_with($k, Defense::SYSTEM) === $system, ARRAY_FILTER_USE_BOTH);
 
-            return $wanted === [] ? null : $all->filter(fn (array $t) => array_diff($wanted, $t['done']) !== [])->values();
+            return $wanted === [] ? null : $all->map(fn (array $t) => $t + ['scheduled' => array_values(array_intersect_key($wanted, array_flip($t['done'])))])->values();
         })->filter(fn ($list) => $list !== null);
         $teams = $all;
 
