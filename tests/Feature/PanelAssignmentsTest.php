@@ -32,31 +32,32 @@ beforeEach(function () {
 // ---- the page -----------------------------------------------------------------------------------------
 
 test('guests are sent to login and only the coordinator and admin can use the pages', function () {
-    $this->get('/panel-assignments')->assertRedirect('/login');
+    $this->get(route('panels.availability'))->assertRedirect('/login');
 
     foreach ([$this->adviser, $this->team->activeMembers()->first()->user] as $user) {
-        $this->actingAs($user)->get('/panel-assignments')->assertForbidden();
-        $this->actingAs($user)->get(route('panels.index'))->assertForbidden();
+        $this->actingAs($user)->getJson(route('panels.availability', ['at' => now()->addDay()->format('Y-m-d\TH:i')]))->assertForbidden();
+        $this->actingAs($user)->patchJson(route('panels.edit', $this->defense), [])->assertForbidden();
         $this->actingAs($user)->post(route('panels.assign', $this->defense), ['user_id' => $this->adviser->id, 'role' => 'chair'])->assertForbidden();
     }
-    $this->actingAs(User::factory()->admin()->create())->get('/panel-assignments')->assertOk();
+    $this->actingAs(User::factory()->admin()->create())->get('/defense-schedules')->assertOk()->assertSee('Teams to schedule');
 });
 
 test('the list shows real defenses and which still need a panel', function () {
-    $this->actingAs($this->coordinator)->get('/panel-assignments')
-        ->assertOk()->assertSeeText('Panel assignments')->assertSee('Team '.$this->team->alias)->assertSee('Proposal hearing')->assertSee('Hall A')
-        ->assertSee('Needs panel')->assertSee('No chair yet')->assertDontSee('Sample data')->assertDontSee('CP-2026-063');
+    $this->actingAs($this->coordinator)->get('/defense-schedules')
+        ->assertOk()->assertSee('Team '.$this->team->alias)->assertSee('Proposal hearing')->assertSee('Hall A')
+        ->assertSee('Needs panel')->assertDontSee('Sample data')->assertDontSee('CP-2026-063');
 });
 
 test('an empty term says what to do', function () {
     Defense::query()->delete();
 
-    $this->actingAs($this->coordinator)->get('/panel-assignments')->assertSee('No defenses scheduled yet');
+    $this->actingAs($this->coordinator)->get('/defense-schedules')->assertOk()->assertSee('Create');
 });
 
-test('the sidebar shows Panel Assignments to the coordinator and not to advisers', function () {
-    $this->actingAs($this->coordinator)->get('/dashboard')->assertSee('Panel Assignments');
+test('scheduling lives on Defense Schedules: the sidebar has no Panel Assignments page any more', function () {
+    $this->actingAs($this->coordinator)->get('/dashboard')->assertSee('Defense Schedules')->assertDontSee('Panel Assignments');
     $this->actingAs($this->adviser)->get('/dashboard')->assertDontSee('Panel Assignments');
+    $this->actingAs($this->coordinator)->get('/panel-assignments')->assertMethodNotAllowed();
 });
 
 // ---- scheduling ---------------------------------------------------------------------------------------
@@ -66,12 +67,12 @@ test('the coordinator schedules a defense with no team and attaches a team later
     $at = now()->addDays(5)->setTime(9, 30)->format('Y-m-d\TH:i');
 
     $this->actingAs($this->coordinator)->post(route('panels.store'), ['kind' => 'final', 'scheduled_at' => $at, 'venue' => 'Lab 402'])
-        ->assertRedirect(route('panels.index'))->assertSessionHas('status');
+        ->assertRedirect(route('schedule.index'))->assertSessionHas('status');
 
     $d = Defense::whereNull('team_id')->sole();
     expect($d->kind)->toBe('final')->and($d->venue)->toBe('Lab 402')->and($d->term_id)->toBe($this->term->id)->and($d->scheduled_at->format('Y-m-d\TH:i'))->toBe($at);
     expect(Event::where('type', 'defense.scheduled')->count())->toBe(1);
-    $this->actingAs($this->coordinator)->get(route('panels.index'))->assertOk()->assertSee('Assign a team');
+    $this->actingAs($this->coordinator)->get('/defense-schedules')->assertOk()->assertViewHas('events', fn ($e) => collect($e)->contains(fn ($x) => ($x['extendedProps']['edit']['url'] ?? null) === route('panels.edit', $d)));
 
     $this->actingAs($this->coordinator)->put(route('panels.team', $d), ['team_id' => $other->id])->assertSessionHasNoErrors();
     expect($d->fresh()->team_id)->toBe($other->id)->and(Event::where('type', 'defense.team_assigned')->count())->toBe(1);
@@ -125,7 +126,7 @@ test('a full panel is built: chair and two members', function () {
 
     $defense = $this->defense->fresh();
     expect($defense->panel()->count())->toBe(3)->and($defense->isPanelComplete())->toBeTrue();
-    $this->actingAs($this->coordinator)->get('/panel-assignments')->assertSee('Chair: Chair C')->assertSee('Member A, Member B');
+    $this->actingAs($this->coordinator)->get('/defense-schedules')->assertSee('Chair C')->assertSee('Member A')->assertSee('Member B');
     expect(Event::where('type', 'panel.assigned')->count())->toBe(3);
 });
 
@@ -215,7 +216,7 @@ test('the schedule form lists faculty with their real load', function () {
     $helper = faculty('Helper');
     $this->service->assign(defenseOf(teamWith($this->term, 3), 'proposal', now()->addDays(40)->setTime(9, 0)), $helper, 'member', $this->coordinator);
 
-    $this->actingAs($this->coordinator)->get(route('panels.index'))->assertOk()->assertSee('Helper — 1 panel');
+    $this->actingAs($this->coordinator)->getJson(route('panels.availability', ['at' => now()->addDays(60)->format('Y-m-d\TH:i')]))->assertOk()->assertJsonFragment(['name' => 'Helper', 'load' => 1]);
 });
 
 test('the whole panel is saved in one go and a later save only changes what differs', function () {
@@ -249,14 +250,14 @@ test('a defense is scheduled together with its panel, or not at all', function (
 
     $this->actingAs($this->coordinator)->post(route('panels.store'), ['kind' => 'proposal', 'scheduled_at' => $at, 'venue' => 'Hall Z', 'chair' => $chair->id, 'members' => [$m1->id, $m2->id]])->assertSessionHasNoErrors();
     expect(Defense::where('venue', 'Hall Z')->first()->panel()->count())->toBe(3);
-    $this->actingAs($this->coordinator)->get(route('panels.index'))->assertOk()->assertSee('Schedule defense');
+    $this->actingAs($this->coordinator)->get('/defense-schedules')->assertOk();
 });
 
 test('archiving a defense hides it, keeps its panel, frees the team slot and is audited', function () {
     $this->service->assign($this->defense, faculty('Dr. Chair'), 'chair', $this->coordinator);
 
-    $this->actingAs($this->coordinator)->from('/panel-assignments')->delete(route('panels.archive', $this->defense))
-        ->assertRedirect('/panel-assignments')->assertSessionHas('status');
+    $this->actingAs($this->coordinator)->from('/defense-schedules')->delete(route('panels.archive', $this->defense))
+        ->assertRedirect('/defense-schedules')->assertSessionHas('status');
 
     $archived = Defense::withTrashed()->find($this->defense->id);
     expect(Defense::find($this->defense->id))->toBeNull()
@@ -274,17 +275,16 @@ test('only staff with panel access can archive a defense, and the button shows o
     $this->actingAs($this->adviser)->delete(route('panels.archive', $this->defense))->assertForbidden();
     expect(Defense::find($this->defense->id))->not->toBeNull();
 
-    $this->actingAs($this->coordinator)->get('/panel-assignments')->assertOk()->assertSee(route('panels.archive', $this->defense), false);
+    $this->actingAs($this->coordinator)->get('/defense-schedules')->assertOk()->assertViewHas('events', fn ($e) => collect($e)->contains(fn ($x) => ($x['extendedProps']['edit']['archive'] ?? null) === route('panels.archive', $this->defense)));
 });
 
-test('the page has an edit form per defense and the coordinator can change date, venue and panel', function () {
+test('the calendar card edits a defense: date, venue and panel', function () {
     $chair = faculty('Dr. Chair');
     $m1 = faculty('Dr. One');
     $m2 = faculty('Dr. Two');
     $at = now()->addDays(20)->setTime(10, 0)->format('Y-m-d\TH:i');
 
-    $this->actingAs($this->coordinator)->get('/panel-assignments')->assertOk()
-        ->assertSee(route('panels.update', $this->defense), false)->assertSee(route('panels.save', $this->defense), false);
+    $this->actingAs($this->coordinator)->get('/defense-schedules')->assertOk()->assertViewHas('events', fn ($e) => collect($e)->contains(fn ($x) => ($x['extendedProps']['edit']['url'] ?? null) === route('panels.edit', $this->defense)));
 
     $this->actingAs($this->coordinator)->put(route('panels.update', $this->defense), ['scheduled_at' => $at, 'venue' => 'Hall Z'])->assertSessionHasNoErrors();
     $this->actingAs($this->coordinator)->put(route('panels.save', $this->defense), ['chair' => $chair->id, 'members' => [$m1->id, $m2->id]])->assertSessionHasNoErrors();

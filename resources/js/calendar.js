@@ -14,10 +14,10 @@ import interactionPlugin, { Draggable } from '@fullcalendar/interaction';
  * @param {HTMLElement} el
  * @param {{
  *   events: object[], initialDate?: string, initialView?: string, slotMinutes?: number, editable?: boolean,
- *   onEventClick?: (event: object) => void,
+ *   onEventClick?: (event: object, at: { x: number, y: number }) => void,
  *   onSelect?: (start: Date, at?: { x: number, y: number }) => void,
  *   onMove?: (event: object, start: Date) => Promise<unknown>,
- *   onDrop?: (start: Date, at: { x: number, y: number } | undefined, teamId: number) => void,
+ *   onDrop?: (start: Date, at: { x: number, y: number } | undefined, teamId: number, track: string) => void,
  * }} options
  */
 /**
@@ -126,12 +126,12 @@ export function mount(el, { events = [], initialDate, initialView = 'timeGrid7',
             calendar.getEventById('draft')?.remove();
             calendar.addEvent({ id: 'draft', title: info.draggedEl.dataset.alias + ' · (new)', start: info.date, end: new Date(info.date.getTime() + slotMinutes * 60000), classNames: ['fc-draft'], editable: false });
             const e = info.jsEvent;
-            onDrop?.(info.date, e ? { x: e.clientX, y: e.clientY } : undefined, Number(info.draggedEl.dataset.team));
+            onDrop?.(info.date, e ? { x: e.clientX, y: e.clientY } : undefined, Number(info.draggedEl.dataset.team), info.draggedEl.dataset.track);
         },
 
         eventClick: (info) => {
             info.jsEvent.preventDefault();
-            onEventClick?.(info.event);
+            onEventClick?.(info.event, { x: info.jsEvent.clientX, y: info.jsEvent.clientY });
         },
         eventContent: (arg) => {
             const wrap = document.createElement('div');

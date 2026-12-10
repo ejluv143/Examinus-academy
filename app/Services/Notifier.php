@@ -64,7 +64,7 @@ class Notifier
                 $this->tell($this->members($t), $actor, $final ? 'Ready for your final defense' : 'Deliverable approved', $final ? $who.' approved your final manuscript. The coordinator can now schedule your final defense.' : $who.' approved '.($after['deliverable'] ?? 'your deliverable').'.', route('student.submissions.index'), 'task_alt', 'file');
                 if ($final) {
                     $coordinators = User::query()->get()->filter(fn (User $u) => $u->hasPermission(Permission::PanelsManage));
-                    $this->tell($coordinators, $actor, 'Ready for a defense schedule', 'Team '.$t->alias.' has an approved final manuscript. Set a date and a panel.', route('panels.index'), 'event_available', 'team');
+                    $this->tell($coordinators, $actor, 'Ready for a defense schedule', 'Team '.$t->alias.' has an approved final manuscript. Set a date and a panel.', route('schedule.index'), 'event_available', 'team');
                 }
             }),
             'document.revision_requested' => $this->document($subject, fn (Project $p, Team $t) => $this->tell($this->members($t), $actor, 'Changes requested', $who.' asked for changes to '.($after['deliverable'] ?? 'a deliverable').'.', route('student.submissions.index'), 'rate_review', 'file')),
