@@ -92,8 +92,8 @@
             $can = fn (string $p) => $me->hasPermission(\App\Enums\Permission::from($p));
             $tasks = collect([
                 ['advisers.assign', route('advisers.index'), $withoutAdviser, 'Teams need an adviser', 'All teams have one', 'person_alert', 'rose'],
-                ['panels.manage', route('panels.index'), $needPanel, 'Defenses need a panel', 'Every panel is complete', 'gavel', 'violet'],
-                ['panels.manage', route('panels.index'), $unscheduledFinal->count(), 'Ready for a final defense', 'No one waiting for a slot', 'event_available', 'amber'],
+                ['panels.manage', route('schedule.index'), $needPanel, 'Defenses need a panel', 'Every panel is complete', 'gavel', 'violet'],
+                ['panels.manage', route('schedule.index'), $unscheduledFinal->count(), 'Ready for a final defense', 'No one waiting for a slot', 'event_available', 'amber'],
                 ['evaluations.view', route('evaluations.index'), $awaitingScores, 'Defenses awaiting scores', $scored.' with a verdict so far', 'grading', 'emerald'],
                 ['approvals.manage', route('approvals.index'), $sheetsToFinish, 'Approval sheets to finish', $sheetsReady ? $sheetsReady.' ready to complete' : 'Nothing pending', 'verified', 'sky'],
             ])->filter(fn ($t) => $can($t[0]));
@@ -161,7 +161,7 @@
 
             {{-- Upcoming defenses --}}
             <section class="lg:col-span-7" aria-label="Upcoming defenses">
-                <div class="flex items-baseline justify-between"><h2 class="font-headline-sm text-headline-sm text-on-surface">Upcoming defenses</h2>@if ($can('panels.manage'))<a href="{{ route('panels.index') }}" class="font-label-md text-label-md text-primary hover:underline">Panels</a>@endif</div>
+                <div class="flex items-baseline justify-between"><h2 class="font-headline-sm text-headline-sm text-on-surface">Upcoming defenses</h2>@if ($can('panels.manage'))<a href="{{ route('schedule.index') }}" class="font-label-md text-label-md text-primary hover:underline">Panels</a>@endif</div>
                 @if ($upcoming->isEmpty())
                     <p class="mt-space-sm rounded-2xl bg-surface-container-lowest p-space-md font-body-md text-body-md text-secondary ring-1 ring-outline-variant/40">No defense is scheduled ahead.</p>
                 @else

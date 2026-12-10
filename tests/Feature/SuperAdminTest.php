@@ -43,7 +43,7 @@ test('only a super admin can open the super admin pages', function () {
 test('a super admin has accounts, the audit log and reports, not the capstone work screens', function () {
     $this->actingAs($this->boss)->get('/reports')->assertOk();
     $this->actingAs($this->boss)->get('/settings')->assertOk();
-    foreach (['/advisers', '/panel-assignments', '/approvals', '/evaluation-criteria', '/projects', '/document-reviews', '/defense-schedules', '/evaluations', '/diagrams', '/consultations', '/student'] as $url) {
+    foreach (['/advisers', '/approvals', '/evaluation-criteria', '/projects', '/document-reviews', '/defense-schedules', '/evaluations', '/diagrams', '/consultations', '/student'] as $url) {
         $this->actingAs($this->boss)->get($url)->assertForbidden();
     }
     $this->actingAs($this->boss)->get('/super-admin')->assertDontSee('Assign Advisers')->assertDontSee('Panel Assignments')->assertDontSee('Approvals')->assertSee('Accounts')->assertSee('Audit Log');

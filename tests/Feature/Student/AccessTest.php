@@ -21,7 +21,7 @@ test('coordinators and admins get the coordinator overview, advisers their own',
 
 test('students cannot open the staff screens', function (string $path) {
     $this->actingAs(User::factory()->create())->get($path)->assertForbidden();
-})->with(['/projects', '/panel-assignments', '/defense-schedules', '/evaluations', '/approvals', '/document-reviews', '/reports']);
+})->with(['/projects', '/defense-schedules', '/evaluations', '/approvals', '/document-reviews', '/reports']);
 
 test('staff cannot open the student area', function (string $state, string $route) {
     $this->actingAs(User::factory()->{$state}()->create())->get(route($route))->assertForbidden();
@@ -48,7 +48,7 @@ test('students see the student sidebar and staff see the staff sidebar', functio
         ->assertSee('Student navigation')->assertDontSee('Panel Assignments');
 
     $this->actingAs(User::factory()->coordinator()->create())->get('/projects')
-        ->assertSee('Panel Assignments')->assertDontSee('Student navigation');
+        ->assertSee('Defense Schedules')->assertDontSee('Student navigation');
 });
 
 test('only a coordinator or admin account can have a staff role by default', function () {

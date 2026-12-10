@@ -1,13 +1,13 @@
 <x-app-layout>
     <x-slot name="title">Defense Schedules</x-slot>
 
-    <div class="mx-auto w-full max-w-6xl px-space-lg py-space-xl" x-data="{ sel: null, toast: null, toastOk: true, say(msg, ok = true) { this.toast = msg; this.toastOk = ok; clearTimeout(this._t); this._t = setTimeout(() => this.toast = null, 4500) } }">
+    <div class="mx-auto w-full max-w-6xl px-space-lg py-space-xl" x-init="@if (session('status')) say(@js(session('status'))) @endif @if ($errors->any()) say(@js($errors->first()), false) @endif" x-data="{ sel: null, toast: null, toastOk: true, say(msg, ok = true) { this.toast = msg; this.toastOk = ok; clearTimeout(this._t); this._t = setTimeout(() => this.toast = null, 4500) } }">
         <h1 class="sr-only">Defense schedule</h1>
 
         @unless ($term)
             <div class="mt-space-xl rounded-xl bg-amber-50 p-space-md font-body-md text-body-md text-amber-900 ring-1 ring-amber-200">No term is open yet.</div>
         @elseif ($defenses->isEmpty() && ! $manage)
-            <p class="mt-space-xl font-body-md text-body-md text-secondary">No defenses are scheduled yet.@if ($manage) Schedule one from <a href="{{ route('panels.index') }}" class="font-semibold text-primary hover:underline">Panel assignments</a>.@endif</p>
+            <p class="mt-space-xl font-body-md text-body-md text-secondary">No defenses are scheduled yet.</p>
         @else
             {{-- Needs attention --}}
             @if ($attention->isNotEmpty())
@@ -15,7 +15,7 @@
                     <h2 class="font-label-md text-label-md font-semibold text-amber-900">Panel still incomplete within two weeks</h2>
                     <ul class="mt-1 space-y-0.5">
                         @foreach ($attention as $d)
-                            <li class="font-body-md text-body-md text-amber-900">{{ $d->team ? 'Team '.$d->team->alias : 'No team yet' }} · {{ $d->kindLabel() }} · {{ $d->scheduled_at->format('M j, g:i A') }}@if ($manage) · <a href="{{ route('panels.index') }}" class="font-semibold underline">Complete the panel</a>@endif</li>
+                            <li class="font-body-md text-body-md text-amber-900">{{ $d->team ? 'Team '.$d->team->alias : 'No team yet' }} · {{ $d->kindLabel() }} · {{ $d->scheduled_at->format('M j, g:i A') }}@if ($manage) · <button type="button" @click="$dispatch('open-composer', { edit: @js($events->firstWhere('id', (string) $d->id)['extendedProps']['edit'] ?? null) })" class="font-semibold underline">Complete the panel</button>@endif</li>
                         @endforeach
                     </ul>
                 </section>
@@ -65,7 +65,9 @@
                 @endunless
                 <div x-data x-init="window.academyCalendar($refs.cal, {
                         events: @js($events), initialDate: @js($initialDate), slotMinutes: @js($minutes), editable: @js($manage),
-                        onEventClick: (e) => { sel = e.extendedProps; $nextTick(() => document.getElementById('defense-detail')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })) },
+                        onEventClick: (e, pos) => {
+                            @if ($manage) if (e.extendedProps.edit) { $dispatch('open-composer', { edit: e.extendedProps.edit, ...pos }); return; } @endif
+                            sel = e.extendedProps; $nextTick(() => document.getElementById('defense-detail')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })) },
                         @if ($manage)
                         onSelect: (start, pos) => $dispatch('open-composer', { at: localStamp(start), ...pos }),
                         onDrop: (start, pos, team) => $dispatch('open-composer', { at: localStamp(start), team, ...pos }),

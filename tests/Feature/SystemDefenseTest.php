@@ -45,7 +45,7 @@ test('a team can have a proposal, a final and a system defense in the same term'
         Defense::create(['team_id' => $this->team->id, 'kind' => $kind, 'scheduled_at' => now()->addDays($i + 1), 'venue' => 'Hall']);
     }
     expect(Defense::where('team_id', $this->team->id)->count())->toBe(3);
-    $this->actingAs($this->coordinator)->get('/panel-assignments')->assertOk()->assertSee('System defense · API Development and Integration');
+    $this->actingAs($this->coordinator)->get('/defense-schedules')->assertOk()->assertSee('System defense · API Development and Integration');
 });
 
 test('a system defense is scored on the rubric criteria and totals 100', function () {
@@ -97,7 +97,7 @@ test('the term page shows the current system defense term and its defenses', fun
     Defense::create(['term_id' => $sys->id, 'kind' => 'system_api', 'scheduled_at' => now()->addDays(2), 'venue' => 'Lab']);
     $boss = User::factory()->superAdmin()->create();
     $this->actingAs($boss)->get('/super-admin/terms')->assertOk()->assertSee('Current system defense term')->assertSee('1 defense');
-    $this->actingAs($this->coordinator)->withSession(['viewing_term_id' => $sys->id])->get('/panel-assignments')->assertOk()->assertSee('System defense')->assertSee('(switched off)');
+    $this->actingAs($this->coordinator)->withSession(['viewing_term_id' => $sys->id])->get('/defense-schedules')->assertOk()->assertSee('System defense');
 });
 
 test('a system defense term is its own term with its own teams and current marker', function () {

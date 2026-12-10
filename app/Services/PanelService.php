@@ -82,9 +82,9 @@ class PanelService
     }
 
     /** Move a defense to another date and venue. */
-    public function reschedule(Defense $defense, CarbonInterface $at, string $venue, User $actor, ?string $kind = null): Defense
+    public function reschedule(Defense $defense, CarbonInterface $at, string $venue, User $actor, ?string $kind = null, bool $checkPanel = true): Defense
     {
-        return DB::transaction(function () use ($defense, $at, $venue, $actor, $kind) {
+        return DB::transaction(function () use ($defense, $at, $venue, $actor, $kind, $checkPanel) {
             $defense = Defense::query()->lockForUpdate()->findOrFail($defense->id);
 
             $changes = ['scheduled_at' => $at, 'venue' => trim($venue)];
@@ -100,7 +100,7 @@ class PanelService
             }
 
             // Everyone already on the panel must be free at the new time (a person cannot sit on two defenses at once).
-            foreach ($defense->panel()->with('user')->get() as $seat) {
+            foreach ($checkPanel ? $defense->panel()->with('user')->get() : [] as $seat) {
                 if ($other = $this->conflictFor($seat->user, $at, $defense->id)) {
                     throw new RuleViolation($seat->user->name.' is already on '.$this->describe($other).' at that time.');
                 }

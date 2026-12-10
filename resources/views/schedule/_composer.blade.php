@@ -1,4 +1,5 @@
-{{-- The coordinator's "New defense" popup, opened from the calendar (click or drag an empty slot) or the New defense button.
+{{-- The coordinator's defense card, opened from the calendar: on an empty slot or a dragged team it schedules a new defense,
+     on an existing defense it edits it (time, venue, kind, team, panel) or archives it.
      One panel picker: search, tick people, star the chair. Availability for the chosen time comes from panels.availability. --}}
 @php
     $reopen = $errors->has('panel') && old('venue');
@@ -14,14 +15,15 @@
         'members' => array_map('intval', array_filter((array) old('members', []))),
         'minutes' => $minutes,
         'url' => route('panels.availability'),
+        'csrf' => csrf_token(),
         'need' => \App\Services\PanelService::MIN_MEMBERS,
         'max' => \App\Services\PanelService::MAX_PANEL,
     ];
 @endphp
 
 <div x-data="defenseComposer(@js($seed))" x-init="init()" @open-composer.window="show($event.detail)" @keydown.escape.window="close()" @resize.window="place()">
-    <div x-show="open" x-cloak class="fixed inset-0 z-[75]" @click="close()"></div>
-    <form x-show="open" x-cloak x-ref="card" x-transition.opacity.duration.100ms method="POST" action="{{ route('panels.store') }}" role="dialog" aria-label="New defense" :style="`left:${left}px; top:${top}px`" class="fixed z-[80] max-h-[calc(100dvh-1rem)] w-[26rem] max-w-[calc(100vw-1rem)] overflow-y-auto rounded-3xl bg-surface-container-lowest p-space-md shadow-2xl ring-1 ring-outline-variant/40">
+    <div x-show="open" x-cloak class="fixed inset-0 z-[75]"  @click="close()"></div>
+    <form x-show="open" x-cloak x-ref="card" x-transition.opacity.duration.100ms method="POST" action="{{ route('panels.store') }}" @submit="submit($event)" role="dialog" :aria-label="edit ? 'Edit defense' : 'New defense'" :style="`left:${left}px; top:${top}px`" class="fixed z-[80] max-h-[calc(100dvh-1rem)] w-[26rem] max-w-[calc(100vw-1rem)] overflow-y-auto rounded-3xl bg-surface-container-lowest p-space-md shadow-2xl ring-1 ring-outline-variant/40">
         @csrf
         <input type="hidden" name="return" value="schedule">
         <input type="hidden" name="chair" :value="chair ?? ''">
@@ -34,16 +36,18 @@
         </div>
 
         {{-- Like Google's "Add title": the team is the title of a defense. --}}
-        <select name="team_id" x-model.number="team" @change="pickKind()" aria-label="Team" class="mt-1 w-full border-0 border-b-2 border-primary bg-transparent px-1 pb-1 pt-0 font-heading text-[22px] text-on-surface focus:outline-none focus:ring-0" :class="team ? '' : 'text-outline'">
+        <p x-show="edit && edit.teamLabel" class="mt-1 border-b-2 border-primary px-1 pb-1 font-heading text-[22px] text-on-surface" x-text="edit?.teamLabel"></p>
+        <select x-show="!(edit && edit.teamLabel)" name="team_id" x-model.number="team" @change="pickKind()" aria-label="Team" class="mt-1 w-full border-0 border-b-2 border-primary bg-transparent px-1 pb-1 pt-0 font-heading text-[22px] text-on-surface focus:outline-none focus:ring-0" :class="team ? '' : 'text-outline'">
             <option value="">Add team</option>
-            <template x-for="t in teams" :key="t.id"><option :value="t.id" :selected="t.id === team" x-text="'Team ' + t.alias + (t.project ? ' · ' + t.project : '')"></option></template>
+            <template x-for="t in teamOptions()" :key="t.id"><option :value="t.id" :selected="t.id === team" x-text="'Team ' + t.alias + (t.project ? ' · ' + t.project : '')"></option></template>
         </select>
 
+        <div x-show="error" x-cloak role="alert" class="mt-space-sm rounded-lg bg-error-container px-space-md py-space-sm font-body-md text-body-md text-on-error-container" x-text="error"></div>
         @if ($errors->any())<div role="alert" class="mt-space-sm rounded-lg bg-error-container px-space-md py-space-sm font-body-md text-body-md text-on-error-container">@foreach ($errors->all() as $e)<p>{{ $e }}</p>@endforeach</div>@endif
 
         <div class="mt-space-sm flex flex-wrap gap-1" role="radiogroup" aria-label="Kind">
             @foreach ($kinds as $k => $label)
-                <button type="button" role="radio" :aria-checked="kind === '{{ $k }}'" @click="kind = '{{ $k }}'" class="rounded-lg px-3 py-1.5 font-label-md text-label-md transition-colors" :class="kind === '{{ $k }}' ? 'bg-primary-fixed font-semibold text-on-primary-fixed' : 'text-secondary hover:bg-surface-container'">{{ $label }}</button>
+                <button type="button" role="radio" :aria-checked="kind === '{{ $k }}'" @click="if (!(edit && edit.locked)) kind = '{{ $k }}'" :disabled="edit && edit.locked" class="rounded-lg px-3 py-1.5 font-label-md text-label-md transition-colors" :class="kind === '{{ $k }}' ? 'bg-primary-fixed font-semibold text-on-primary-fixed' : 'text-secondary hover:bg-surface-container'">{{ $label }}</button>
             @endforeach
         </div>
 
@@ -102,31 +106,61 @@
             </div>
         </div>
 
-        <div class="sticky bottom-0 -mx-space-md -mb-space-md mt-space-sm flex items-center justify-end gap-space-sm bg-surface-container-lowest px-space-md pb-space-md pt-space-xs">
-            <a href="{{ route('panels.index') }}" class="rounded-full px-space-md py-2 font-label-md text-label-md font-semibold text-primary hover:bg-primary-fixed/40">More options</a>
-            <button class="rounded-full bg-primary px-space-lg py-2 font-label-md text-label-md font-semibold text-on-primary shadow-sm transition-opacity hover:opacity-90">Save</button>
+        <div class="sticky bottom-0 -mx-space-md -mb-space-md mt-space-sm flex items-center justify-between gap-space-sm bg-surface-container-lowest px-space-md pb-space-md pt-space-xs">
+            <button type="button" x-show="edit" x-cloak @click="archive()" class="rounded-full px-space-md py-2 font-label-md text-label-md font-semibold text-error hover:bg-error-container/50" x-text="archiving ? 'Confirm archive' : 'Archive'" title="Keeps its panel and scores, and the team can be scheduled again"></button>
+            <span x-show="!edit"></span>
+            <button class="rounded-full bg-primary px-space-lg py-2 font-label-md text-label-md font-semibold text-on-primary shadow-sm transition-opacity hover:opacity-90 disabled:opacity-50" :disabled="saving">Save</button>
         </div>
     </form>
 </div>
 
 <script>
     window.defenseComposer = (seed) => ({
-            ...seed, q: '', people: [], venueBusy: null, loading: false, timer: null, left: 16, top: 16, anchor: null, panelOpen: false,
+            ...seed, q: '', people: [], venueBusy: null, loading: false, timer: null, left: 16, top: 16, anchor: null, panelOpen: false, edit: null, error: '', saving: false, archiving: false,
             init() { this.$watch('panelOpen', () => this.$nextTick(() => this.place())); if (this.open && this.at) { this.open = true; this.load(); this.$nextTick(() => this.place()); } },
             /** Open next to where the coordinator clicked (or centred when opened from the Create button). */
             show(d) {
-                this.at = d.at || '';
-                this.team = d.team || null;
-                this.pickKind();
+                this.error = ''; this.archiving = false; this.q = '';
+                this.edit = d.edit ?? null;
+                if (this.edit) {
+                    Object.assign(this, { at: this.edit.at, team: this.edit.team, kind: this.edit.kind, venue: this.edit.venue ?? '', chair: this.edit.chair, members: [...this.edit.members], panelOpen: true });
+                } else {
+                    Object.assign(this, { at: d.at || '', team: d.team || null, venue: this.venue, chair: null, members: [], panelOpen: false });
+                    this.pickKind();
+                }
                 this.anchor = d.x === undefined ? null : { x: d.x, y: d.y };
                 this.open = true;
                 this.load();
                 this.$nextTick(() => this.place());
             },
             /** A team that already has a proposal hearing gets the next kind it lacks. */
+            /** Teams that can still take this kind of defense; an existing slot only offers teams without one of its kind. */
+            teamOptions() {
+                const kind = this.edit ? this.edit.kind : null;
+                return kind ? this.teams.filter((t) => !t.done.includes(kind)) : this.teams;
+            },
+            async submit(ev) {
+                if (!this.edit) return;
+                ev.preventDefault();
+                this.saving = true; this.error = '';
+                try {
+                    const res = await fetch(this.edit.url, { method: 'PATCH', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': this.csrf }, body: JSON.stringify({ kind: this.kind, scheduled_at: this.at, venue: this.venue, team_id: this.team || null, chair: this.chair, members: this.members }) });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok) { this.error = data.message || Object.values(data.errors || {})[0]?.[0] || 'The defense could not be saved.'; return; }
+                    window.location.reload();
+                } finally { this.saving = false; }
+            },
+            /** Two clicks: the first asks, the second archives (a real form post, so the page comes back with its message). */
+            archive() {
+                if (!this.archiving) { this.archiving = true; return; }
+                const f = document.createElement('form');
+                f.method = 'POST'; f.action = this.edit.archive;
+                for (const [k, v] of [['_token', this.csrf], ['_method', 'DELETE']]) { const i = document.createElement('input'); i.type = 'hidden'; i.name = k; i.value = v; f.append(i); }
+                document.body.append(f); f.submit();
+            },
             pickKind() {
                 const t = this.teams.find((x) => x.id === this.team);
-                if (t) this.kind = this.kindKeys.find((k) => !t.done.includes(k)) ?? this.kind;
+                if (t && !this.edit) this.kind = this.kindKeys.find((k) => !t.done.includes(k)) ?? this.kind;
             },
             panelSummary() {
                 if (!this.chair && this.members.length === 0) return 'Add panel';
@@ -158,7 +192,7 @@
                 if (!this.at) return;
                 this.loading = true;
                 try {
-                    const res = await fetch(this.url + '?' + new URLSearchParams({ at: this.at, venue: this.venue }), { headers: { Accept: 'application/json' } });
+                    const res = await fetch(this.url + '?' + new URLSearchParams({ at: this.at, venue: this.venue, ...(this.edit ? { ignore: this.edit.id } : {}) }), { headers: { Accept: 'application/json' } });
                     if (res.ok) {
                         const data = await res.json();
                         this.people = data.people;

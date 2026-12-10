@@ -5,7 +5,6 @@
         ['label' => 'Overview',          'icon' => 'dashboard',           'route' => 'dashboard'],
         ['label' => 'Projects',          'icon' => 'folder',              'route' => 'projects.index', 'match' => 'projects.*', 'permission' => 'projects.view'],
         ['label' => 'Assign Advisers',   'icon' => 'supervisor_account',  'route' => 'advisers.index', 'permission' => 'advisers.assign'],
-        ['label' => 'Panel Assignments', 'icon' => 'group',               'route' => 'panels.index', 'match' => 'panels.*', 'permission' => 'panels.manage'],
         ['label' => 'Defense Schedules', 'icon' => 'calendar_today',      'route' => 'schedule.index', 'permission' => 'schedule.view'],
         ['label' => 'Evaluations',       'icon' => 'assignment_turned_in','route' => 'evaluations.index', 'match' => 'evaluations.*', 'permission' => 'evaluations.view'],
         ['label' => 'Evaluation Criteria', 'icon' => 'rule', 'route' => 'criteria.index', 'match' => 'criteria.*', 'permission' => 'criteria.manage'],

@@ -21,22 +21,10 @@ test('a defense counts as past once its slot is over', function () {
     expect($running->hasPassed())->toBeFalse();
 });
 
-test('panel assignments keep past defenses apart, after the active ones', function () {
-    $html = $this->actingAs($this->coordinator)->get('/panel-assignments')->assertOk()->assertSee('1 past defense')->assertSee('Show past defenses')->getContent();
-
-    expect(strpos($html, 'Hall A'))->toBeLessThan(strpos($html, 'Hall B'));
-    expect(Defense::count())->toBe(2);
-});
-
 test('evaluations keep past defenses apart and nothing is removed', function () {
     $panelist = $this->past->panel()->first()->user;
     $this->actingAs($this->coordinator)->get('/evaluations')->assertOk()->assertSee('1 past defense');
     expect($this->past->fresh())->not->toBeNull()->and($this->past->fresh()->deleted_at)->toBeNull();
-});
-
-test('with no past defenses there is no past section', function () {
-    $this->past->forceDelete();
-    $this->actingAs($this->coordinator)->get('/panel-assignments')->assertOk()->assertDontSee('Show past defenses');
 });
 
 test('a panelist keeps a team whose defense passed under past defenses, and sees the others as usual', function () {

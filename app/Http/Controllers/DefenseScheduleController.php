@@ -58,8 +58,17 @@ class DefenseScheduleController extends Controller
                     'panel' => $d->panel->map(fn ($m) => ['name' => $m->user->name, 'role' => $m->roleLabel(), 'me' => $m->user_id === $user->id])->values()->all(),
                     'complete' => $complete,
                     'past' => $past,
-                    'url' => $manage ? route('panels.index') : null,
+                    'url' => null,
                     'moveUrl' => $manage && ! $past ? route('panels.move', $d) : null,
+                    // What the coordinator's edit card needs to open on this defense.
+                    'edit' => $manage && ! $past ? [
+                        'id' => $d->id, 'team' => $d->team_id, 'teamLabel' => $d->team ? 'Team '.$d->team->alias : null, 'kind' => $d->kind, 'kindLabel' => $d->kindLabel(),
+                        'at' => $d->scheduled_at->format('Y-m-d\TH:i'), 'venue' => $d->venue,
+                        'chair' => $d->panel->firstWhere('role', 'chair')?->user_id,
+                        'members' => $d->panel->where('role', 'member')->pluck('user_id')->values()->all(),
+                        'locked' => $d->scores()->exists() || $d->rubric !== null,
+                        'url' => route('panels.edit', $d), 'archive' => route('panels.archive', $d),
+                    ] : null,
                 ],
             ];
         })->values();
