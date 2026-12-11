@@ -102,3 +102,25 @@ test('an upcoming hearing is counted down, and the week, documents and diagrams 
         ->assertSeeText('5')->assertSeeText('days to go')->assertSee('Hall A')
         ->assertSee('No journal entry yet')->assertSee('0')->assertSee('uploaded')->assertSee('1 diagram');
 });
+
+test('a student reads the issued evaluation sheet and revision comments, read-only, and nothing before the verdict', function () {
+    $team = teamWith($this->term, 3);
+    $student = $team->activeMembers()->first()->user;
+    $outsider = User::factory()->create();
+
+    $this->actingAs($student)->get(route('student.evaluation.index'))->assertOk()->assertSee('No evaluation yet');
+
+    $defense = \App\Models\Defense::create(['team_id' => $team->id, 'kind' => 'final', 'scheduled_at' => now()->subDay(), 'venue' => 'Hall A']);
+    $author = User::factory()->faculty()->create(['name' => 'Chair C']);
+    $defense->findings()->create(['raised_by' => $author->id, 'characteristic' => 'Security', 'finding' => 'Passwords are stored in plain text.', 'severity' => 'major', 'corrective_action' => 'Hash them.', 'status' => 'open']);
+    $this->actingAs($student)->get(route('student.evaluation.show', $defense))->assertForbidden();   // no verdict yet
+
+    foreach ($team->activeMembers as $m) {
+        \App\Models\Grade::create(['defense_id' => $defense->id, 'team_member_id' => $m->id, 'kind' => 'final', 'components' => ['output' => 55, 'oral' => 10, 'skills' => 10], 'total' => 75, 'verdict' => 'Accepted', 'issued_by' => $author->id, 'issued_at' => now()]);
+    }
+    $this->actingAs($student)->get(route('student.evaluation.index'))->assertRedirect(route('student.evaluation.show', $defense));
+    $this->actingAs($student)->get(route('student.evaluation.show', $defense))->assertOk()
+        ->assertSee('EVALUATION FOR CAPSTONE FINAL DEFENSE')->assertSee('Panel total')->assertSee('Passwords are stored in plain text.')->assertSee('Hash them.')
+        ->assertDontSee('Request a revision')->assertDontSee('Issue verdict')->assertDontSee('All evaluations');
+    $this->actingAs($outsider)->get(route('student.evaluation.show', $defense))->assertForbidden();
+});

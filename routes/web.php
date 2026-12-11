@@ -62,6 +62,8 @@ Route::middleware(['auth', 'verified', 'role:student'])->prefix('student')->name
     Route::get('/', StudentDashboardController::class)->name('dashboard');
 
     Route::get('team', [TeamController::class, 'show'])->name('team.show');
+    Route::get('evaluation', [\App\Http\Controllers\Student\EvaluationViewController::class, 'index'])->name('evaluation.index');
+    Route::get('evaluation/{defense}', [\App\Http\Controllers\Student\EvaluationViewController::class, 'show'])->name('evaluation.show');
 
     Route::get('defenses/{defense}/form', [EvaluationController::class, 'studentForm'])->name('defense.form');
 

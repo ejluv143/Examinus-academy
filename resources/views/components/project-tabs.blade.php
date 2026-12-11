@@ -29,13 +29,15 @@
                 <div class="relative mt-space-md flex flex-wrap items-center gap-x-space-md gap-y-space-xs">
                     <h2 class="min-w-0 max-w-full font-heading text-[30px] font-semibold leading-tight tracking-tight">{{ $project->title ?: 'Untitled proposal' }}</h2>
                     <span class="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 font-label-md text-label-md font-semibold"><span class="h-2 w-2 rounded-full bg-white"></span>{{ $project->status->label() }}</span>
+                    @php $evalOn = request()->routeIs('student.evaluation.*'); @endphp
+                    <a href="{{ route('student.evaluation.index') }}" @if ($evalOn) aria-current="page" @endif class="ml-auto inline-flex items-center gap-1.5 rounded-full px-4 py-2 font-label-md text-label-md font-semibold transition {{ $evalOn ? 'bg-white text-primary shadow-md' : 'bg-white/15 text-on-primary hover:bg-white/25' }}"><span class="material-symbols-outlined text-[18px]" @if ($evalOn) style="font-variation-settings: 'FILL' 1" @endif>grading</span>Evaluation</a>
                 </div>
             </div>
-            {{-- A dock of pills; wraps instead of scrolling --}}
-            <nav aria-label="Project" class="flex flex-wrap gap-1.5 p-space-sm">
+            {{-- A dock of pills: one row that spreads across the card; scrolls sideways on narrow screens instead of orphaning a tab --}}
+            <nav aria-label="Project" class="flex flex-nowrap justify-between gap-1 overflow-x-auto p-space-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 @foreach ($tabs as [$label, $icon, $route, $match])
                     @php $on = request()->routeIs($match); @endphp
-                    <a href="{{ route($route) }}" @if ($on) aria-current="page" @endif class="inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 font-label-md text-label-md transition {{ $on ? 'bg-primary font-semibold text-on-primary shadow-md' : 'text-secondary hover:bg-surface-container hover:text-on-surface' }}"><span class="material-symbols-outlined text-[18px]" @if ($on) style="font-variation-settings: 'FILL' 1" @endif>{{ $icon }}</span>{{ $label }}</a>
+                    <a href="{{ route($route) }}" @if ($on) aria-current="page" @endif class="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-2 font-label-md text-label-md transition {{ $on ? 'bg-primary font-semibold text-on-primary shadow-md' : 'text-secondary hover:bg-surface-container hover:text-on-surface' }}"><span class="material-symbols-outlined text-[18px]" @if ($on) style="font-variation-settings: 'FILL' 1" @endif>{{ $icon }}</span>{{ $label }}</a>
                 @endforeach
             </nav>
         </div>

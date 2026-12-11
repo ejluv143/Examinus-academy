@@ -58,6 +58,8 @@ Registration with a school email, then the student's own dashboard, team and pro
 |---|---|---|
 | ![Student dashboard](docs/images/student-dashboard.jpg) **Dashboard.** A themed hero with the road and progress ring, then tiles for the hearing, journal, documents, result and team. Default, light and dark themes each have their own look (the same hero style is on My Team and Projects). | ![My Team](docs/images/student-team.jpg) **My Team.** Join code, roles and open seats. | ![Proposal](docs/images/student-proposal.jpg) **Proposal.** Draft, choose an adviser and submit. |
 
+After a defense verdict is issued, the student's **Evaluation** tab on the project page shows the same read-only evaluation sheet the coordinator sees, including the panel's revision comments. Nothing is shown before the verdict.
+
 ## Contents
 
 - [Description](#description) · [Badges](#badges) · [Visuals](#visuals)
@@ -342,6 +344,7 @@ A feature test covers a panelist entering a score for every criterion on the for
 - **Loading and motion:** a thin bar at the top for every page change, form submit and data request, a skeleton if a page is slow, and a spinner on the pressed button. Pages, lists and banners ease in, and the theme fades when switched. All motion stops for people who ask their system to reduce motion.
 - **Confirmations** (log out, remove a photo or an AI connection, revoke a token, leave a diagram with unsaved changes) all use one in-app card instead of the browser's own boxes. Every text box has a visible edge, so fields never melt into the card behind them in the dark theme.
 - **Log out** asks "Log out of Examinus Academy?" before signing you out.
+- **Top bar and profile:** the top bar uses rounded icon and account buttons with a gradient ring on the term and account chips, and the account menu shows your name and email. The profile page is laid out as cards.
 - **Other tabs:** logging out in one tab signs out the other open tabs too (BroadcastChannel); guest pages ignore it.
 - **Theme and view switch:** the Default, Light and Dark theme menu and the Adviser / Panel / Coordinator view switch are in the sidebar and open outside it. Page banners, chips and cards follow all three themes.
 - **Messages:** round Messages and Notifications buttons in the top bar; opening a chat from the tray docks a small Messenger-style window at the bottom right (minimize to a round photo, close, open in Messages), with no calls.
