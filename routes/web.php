@@ -176,8 +176,6 @@ Route::middleware(['auth', 'verified', 'permission:advisers.assign'])->group(fun
 Route::middleware(['auth', 'verified', 'permission:approvals.manage'])->group(function () {
     Route::get('approvals', [ApprovalController::class, 'index'])->name('approvals.index');
     Route::get('approvals/{defense}', [ApprovalController::class, 'show'])->name('approvals.show');
-    Route::post('approvals/{defense}/sign', [ApprovalController::class, 'sign'])->name('approvals.sign');
-    Route::post('approvals/{defense}/unsign', [ApprovalController::class, 'unsign'])->name('approvals.unsign');
     Route::post('approvals/{defense}/complete', [ApprovalController::class, 'complete'])->name('approvals.complete');
 });
 

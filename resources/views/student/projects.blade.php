@@ -2,18 +2,25 @@
     <x-slot name="title">Projects</x-slot>
 
     <div class="mx-auto w-full max-w-6xl px-space-lg py-space-xl" x-data="{ creating: false, score: false }">
-        <div class="flex flex-wrap items-end justify-between gap-space-md">
-            <div>
-                <div class="font-label-sm text-label-sm uppercase tracking-[0.14em] text-outline">{{ $term?->label ?? 'No term is open yet' }}</div>
-                <h1 class="mt-space-sm font-heading text-[28px] font-semibold leading-[1.2] tracking-tight text-on-surface">Projects</h1>
-                <p class="mt-space-xs max-w-2xl font-body-md text-body-md text-secondary">Your team's projects. Open one to work on its proposal, submissions, documents and more.</p>
+        <section class="hero relative overflow-hidden rounded-2xl p-space-md text-on-surface shadow-sm ring-1 ring-outline-variant/40">
+            <div class="pointer-events-none absolute -right-20 -top-20 h-56 w-56 rounded-full opacity-25 blur-3xl bg-primary-container"></div>
+            <div class="pointer-events-none absolute -bottom-24 left-1/3 h-56 w-56 rounded-full opacity-15 blur-3xl bg-tertiary-container"></div>
+            <div class="relative flex flex-wrap items-center justify-between gap-space-md">
+                <div>
+                    <div class="flex flex-wrap items-center gap-x-space-sm font-label-sm text-label-sm uppercase tracking-[0.16em] text-outline"><span>{{ $term?->label ?? 'No term is open yet' }}</span><span class="h-px w-6 bg-outline-variant"></span><span>{{ $team ? 'Team '.$team->alias : 'No team' }}</span></div>
+                    <h1 class="mt-1 font-heading text-[26px] font-semibold leading-[1.15] tracking-tight"><span style="background: linear-gradient(90deg, var(--color-primary), var(--color-tertiary-container)); -webkit-background-clip:text; background-clip:text; color:transparent">Projects</span></h1>
+                    <p class="mt-1 max-w-2xl font-body-md text-body-md text-secondary">Your team's projects. Open one to work on its proposal, submissions, documents and more.</p>
+                </div>
+                @if ($team)
+                    <div class="flex items-center gap-space-sm">
+                        <div class="rounded-2xl bg-surface-container-lowest px-space-md py-1.5 text-center ring-1 ring-outline-variant/50"><div class="font-heading text-[22px] font-semibold leading-none text-on-surface">{{ $projects->count() }}</div><div class="font-label-sm text-[10px] uppercase tracking-[0.12em] text-outline">{{ str('project')->plural($projects->count()) }}</div></div>
+                        <button type="button" @click="creating = ! creating" :aria-expanded="creating" class="inline-flex items-center gap-1.5 rounded-full bg-on-surface px-space-md py-2 font-label-md text-label-md font-semibold text-surface shadow-md transition hover:opacity-90">
+                            <span class="material-symbols-outlined text-[20px]">add</span>New project
+                        </button>
+                    </div>
+                @endif
             </div>
-            @if ($team)
-                <button type="button" @click="creating = ! creating" :aria-expanded="creating" class="inline-flex items-center gap-1.5 rounded-full bg-primary px-space-lg py-2.5 font-label-md text-label-md font-semibold text-on-primary shadow-sm hover:opacity-90">
-                    <span class="material-symbols-outlined text-[20px]">add</span>New project
-                </button>
-            @endif
-        </div>
+        </section>
 
         @if (! $team)
             <div class="mt-space-xl rounded-2xl bg-surface-container-low p-space-lg ring-1 ring-outline-variant/40">
@@ -92,17 +99,25 @@
 
             <ul class="mt-space-lg grid grid-cols-1 gap-space-md md:grid-cols-2 xl:grid-cols-3">
                 @forelse ($projects as $project)
-                    <li class="flex h-full flex-col rounded-2xl bg-surface-container-lowest p-space-md shadow-sm ring-1 ring-outline-variant/40 transition hover:shadow-md hover:ring-primary/40">
+                    <li class="group/card flex h-full flex-col overflow-hidden rounded-3xl bg-surface-container-lowest shadow-sm ring-1 ring-outline-variant/40 transition hover:-translate-y-0.5 hover:shadow-lg hover:ring-primary/40">
                         <a href="{{ route('student.project.show') }}" class="group block flex-1">
-                            <div class="flex items-start justify-between gap-space-sm">
-                                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary-fixed text-primary"><span class="material-symbols-outlined text-[22px]">folder_open</span></span>
-                                <span class="rounded-full bg-surface-container px-2.5 py-1 font-label-sm text-label-sm font-semibold text-secondary">{{ $project->status->label() }}</span>
+                            <div class="relative px-space-md pb-space-sm pt-space-md" style="background: linear-gradient(135deg, var(--color-primary-fixed) 0%, var(--color-surface-container-lowest) 90%)">
+                                <div class="flex items-start justify-between gap-space-sm">
+                                    <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-white shadow-md" style="background: linear-gradient(135deg,#6366f1,#ec4899)"><span class="material-symbols-outlined text-[24px]">folder_open</span></span>
+                                    <span class="inline-flex items-center gap-1.5 rounded-full bg-surface-container-lowest px-2.5 py-1 font-label-sm text-label-sm font-semibold text-secondary ring-1 ring-outline-variant/50"><span class="h-1.5 w-1.5 rounded-full bg-primary"></span>{{ $project->status->label() }}</span>
+                                </div>
                             </div>
-                            <h2 class="mt-space-sm truncate font-title-md text-[18px] font-semibold text-on-surface group-hover:text-primary">{{ $project->title ?: 'Untitled proposal' }}</h2>
-                            <p class="mt-0.5 font-body-sm text-body-sm text-secondary">Team {{ $team->alias }}@if ($project->category) · {{ $project->category }}@endif</p>
+                            <div class="px-space-md pb-space-sm">
+                                <h2 class="truncate font-title-md text-[18px] font-semibold text-on-surface group-hover:text-primary">{{ $project->title ?: 'Untitled proposal' }}</h2>
+                                <div class="mt-1 flex flex-wrap items-center gap-1.5 font-body-sm text-body-sm text-secondary">
+                                    <span class="rounded-full bg-surface-container px-2 py-0.5">Team {{ $team->alias }}</span>
+                                    @if ($project->category)<span class="rounded-full bg-surface-container px-2 py-0.5">{{ $project->category }}</span>@endif
+                                    @if ($project->code)<span class="rounded-full bg-primary-fixed px-2 py-0.5 font-data-tabular text-data-tabular font-semibold text-on-primary-fixed-variant">{{ $project->code }}</span>@endif
+                                </div>
+                            </div>
                         </a>
-                        <div class="mt-space-md flex items-center justify-between gap-space-sm border-t border-outline-variant/30 pt-space-sm">
-                            <a href="{{ route('student.project.show') }}" class="inline-flex items-center gap-1 font-label-md text-label-md font-semibold text-primary hover:underline">Open project<span class="material-symbols-outlined text-[18px]">arrow_forward</span></a>
+                        <div class="flex items-center justify-between gap-space-sm border-t border-outline-variant/30 px-space-md py-space-sm">
+                            <a href="{{ route('student.project.show') }}" class="inline-flex items-center gap-1 font-label-md text-label-md font-semibold text-primary hover:underline">Open project<span class="material-symbols-outlined text-[18px] transition-transform group-hover/card:translate-x-0.5">arrow_forward</span></a>
                             <button type="button" @click="score = true" class="inline-flex items-center gap-1.5 rounded-full bg-surface-container-low px-3 py-1.5 font-label-md text-label-md font-semibold text-on-surface transition hover:bg-primary-fixed hover:text-primary"><span class="material-symbols-outlined text-[18px]">grading</span>View score @if ($grades->isNotEmpty())<span class="rounded-full bg-primary px-1.5 font-label-sm text-label-sm text-on-primary">{{ $grades->count() }}</span>@endif</button>
                         </div>
                     </li>

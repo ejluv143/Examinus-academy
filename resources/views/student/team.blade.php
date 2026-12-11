@@ -4,18 +4,26 @@
     <x-slot name="title">My Team</x-slot>
 
     <div class="mx-auto w-full max-w-6xl px-space-lg py-space-xl" x-data="teamApp(@js($prefillCode))" x-init="load()">
-        <div class="flex flex-wrap items-center gap-x-space-sm gap-y-space-xs font-label-sm text-label-sm uppercase tracking-[0.14em] text-outline"><span>{{ $term?->label ?? 'No term is open yet' }}</span><span class="h-px w-6 bg-outline-variant"></span><span>Team</span></div>
-
-        <div class="mt-space-sm">
-            <h1 class="font-heading text-[28px] font-semibold leading-[1.2] tracking-tight text-on-surface">
-                <template x-if="team"><span>My team, <span class="text-primary" x-text="team.alias"></span></span></template>
-                <template x-if="! team"><span>My team</span></template>
-            </h1>
-            <p class="mt-space-xs max-w-2xl font-body-md text-body-md text-secondary">
-                <span x-show="team" x-cloak x-text="team ? (team.memberCount >= team.minToPropose ? 'You have enough members to propose. Fill the other seats whenever you like.' : 'You need ' + (team.minToPropose - team.memberCount) + ' more ' + (team.minToPropose - team.memberCount === 1 ? 'member' : 'members') + ' before the team can propose.') : ''"></span>
-                <span x-show="! team">A team has up to {{ Team::MAX_MEMBERS }} students and each takes one role.</span>
-            </p>
-        </div>
+        <section class="relative overflow-hidden rounded-2xl p-space-md hero text-on-surface shadow-sm ring-1 ring-outline-variant/40">
+            <div class="pointer-events-none absolute -right-20 -top-20 h-56 w-56 rounded-full opacity-25 blur-3xl bg-primary-container"></div>
+            <div class="pointer-events-none absolute -bottom-24 left-1/3 h-56 w-56 rounded-full opacity-15 blur-3xl bg-tertiary-container"></div>
+            <div class="relative flex flex-wrap items-center justify-between gap-space-md">
+                <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-x-space-sm font-label-sm text-label-sm uppercase tracking-[0.16em] text-outline"><span>{{ $term?->label ?? 'No term is open yet' }}</span><span class="h-px w-6 bg-outline-variant"></span><span>Team</span></div>
+                    <h1 class="mt-1 font-heading text-[26px] font-semibold leading-[1.15] tracking-tight">
+                        <template x-if="team"><span>My team, <span style="background: linear-gradient(90deg, var(--color-primary), var(--color-tertiary-container)); -webkit-background-clip:text; background-clip:text; color:transparent" x-text="team.alias"></span></span></template>
+                        <template x-if="! team"><span>My team</span></template>
+                    </h1>
+                    <p class="mt-1 max-w-2xl font-body-md text-body-md text-secondary">
+                        <span x-show="team" x-cloak x-text="team ? (team.memberCount >= team.minToPropose ? 'You have enough members to propose. Fill the other seats whenever you like.' : 'You need ' + (team.minToPropose - team.memberCount) + ' more ' + (team.minToPropose - team.memberCount === 1 ? 'member' : 'members') + ' before the team can propose.') : ''"></span>
+                        <span x-show="! team">A team has up to {{ Team::MAX_MEMBERS }} students and each takes one role.</span>
+                    </p>
+                </div>
+                <div x-show="team" x-cloak class="flex items-center gap-space-sm rounded-2xl bg-surface-container-lowest px-space-md py-space-xs ring-1 ring-outline-variant/50">
+                    <div class="text-right"><div class="font-label-sm text-[10px] uppercase tracking-[0.14em] text-outline">Join code</div><div class="font-data-tabular text-[22px] font-bold tracking-[0.25em] text-primary" x-text="team?.joinCode"></div></div>
+                </div>
+            </div>
+        </section>
 
         <div x-show="status" x-cloak class="mt-space-lg rounded-lg bg-secondary-container px-space-md py-space-sm font-body-md text-body-md text-on-secondary-container" x-text="status"></div>
         <div x-show="error" x-cloak role="alert" class="mt-space-lg rounded-lg bg-error-container px-space-md py-space-sm font-body-md text-body-md text-on-error-container" x-text="error"></div>
@@ -64,44 +72,44 @@
             <template x-if="team">
                 <div>
                     {{-- Five seats, one per role --}}
-                    <section class="mt-space-xl" aria-label="Seats">
+                    <section class="mt-space-lg" aria-label="Seats">
                         <div class="flex items-baseline justify-between">
                             <h2 class="font-heading text-[18px] font-semibold text-on-surface">Seats</h2>
-                            <span class="font-data-tabular text-data-tabular text-secondary" x-text="team.memberCount + ' of ' + team.maxMembers + ' filled'"></span>
+                            <span class="rounded-full bg-primary-fixed px-3 py-0.5 font-data-tabular text-data-tabular font-semibold text-on-primary-fixed-variant" x-text="team.memberCount + ' of ' + team.maxMembers + ' filled'"></span>
                         </div>
                         <div class="mt-space-sm flex gap-[3px]" aria-hidden="true">
                             <template x-for="i in team.maxMembers" :key="'bar' + i"><span class="relative h-1.5 flex-1 rounded-full" :class="i <= team.memberCount ? 'bg-primary' : 'bg-surface-container-high'"><span x-show="i === team.minToPropose" class="absolute -right-px top-[-3px] h-3 w-0.5 rounded bg-on-surface/60"></span></span></template>
                         </div>
                         <p class="mt-1 font-body-sm text-body-sm text-outline" x-text="'The mark is where the team can propose (' + team.minToPropose + ' members).'"></p>
 
-                        <ul class="mt-space-lg grid grid-cols-2 gap-space-lg md:grid-cols-3 lg:grid-cols-5">
+                        <ul class="mt-space-md grid grid-cols-2 gap-space-sm md:grid-cols-3 lg:grid-cols-5">
                             <template x-for="r in roles" :key="r.value">
-                                <li x-data="{ m: null }" x-effect="m = team.members.find(x => x.role === r.value) ?? null" class="text-center">
+                                <li x-data="{ m: null }" x-effect="m = team.members.find(x => x.role === r.value) ?? null" class="rounded-2xl p-space-sm text-center transition hover:-translate-y-0.5" :class="m ? 'bg-surface-container-lowest ring-1 ring-outline-variant/40 hover:shadow-lg' : 'border border-dashed border-outline-variant'">
                                     <template x-if="m">
                                         <div>
-                                            <span class="mx-auto flex h-16 w-16 items-center justify-center rounded-full font-heading text-[22px] font-semibold" :class="m.id === team.me.id ? 'bg-primary text-on-primary ring-4 ring-primary/20' : 'bg-primary-fixed text-on-primary-fixed-variant'" x-text="m.user.name.charAt(0).toUpperCase()"></span>
-                                            <div class="mt-space-sm font-label-md text-label-md font-semibold text-on-surface" x-text="m.user.name + (m.id === team.me.id ? ' (you)' : '')"></div>
+                                            <span class="mx-auto flex h-12 w-12 items-center justify-center rounded-full font-heading text-[18px] font-semibold text-white" :class="m.id === team.me.id ? 'ring-4 ring-primary/25' : ''" style="background: linear-gradient(135deg,#6366f1,#ec4899)" x-text="m.user.name.charAt(0).toUpperCase()"></span>
+                                            <div class="mt-space-xs truncate font-label-md text-label-md font-semibold text-on-surface" x-text="m.user.name + (m.id === team.me.id ? ' (you)' : '')"></div>
                                         </div>
                                     </template>
                                     <template x-if="! m">
                                         <div>
-                                            <span class="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-dashed border-outline-variant text-outline"><span class="material-symbols-outlined">add</span></span>
-                                            <div class="mt-space-sm font-label-md text-label-md text-outline">Open seat</div>
+                                            <span class="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-dashed border-outline-variant text-outline"><span class="material-symbols-outlined">add</span></span>
+                                            <div class="mt-space-xs font-label-md text-label-md text-outline">Open seat</div>
                                         </div>
                                     </template>
-                                    <div class="mt-0.5 font-label-sm text-label-sm uppercase tracking-[0.1em]" :class="m ? 'text-primary' : 'text-outline'" x-text="r.label"></div>
-                                    <p class="mx-auto mt-1 max-w-[12rem] font-body-sm text-[12px] leading-snug text-secondary" x-text="r.summary"></p>
+                                    <div class="mx-auto mt-1 inline-block rounded-full px-2 py-0.5 font-label-sm text-[10px] uppercase tracking-[0.08em]" :class="m ? 'bg-primary-fixed text-on-primary-fixed-variant' : 'bg-surface-container text-outline'" x-text="r.label"></div>
+                                    <p class="mx-auto mt-1 max-w-[12rem] font-body-sm text-[11px] leading-snug text-secondary" x-text="r.summary"></p>
                                 </li>
                             </template>
                         </ul>
                     </section>
 
-                    <div class="mt-space-xl grid grid-cols-1 gap-x-space-xl gap-y-space-lg border-t border-outline-variant/40 pt-space-lg md:grid-cols-12">
+                    <div class="mt-space-lg grid grid-cols-1 gap-space-md md:grid-cols-12">
                         {{-- Invite --}}
-                        <section class="md:col-span-6">
+                        <section class="rounded-3xl bg-surface-container-lowest p-space-md ring-1 ring-outline-variant/40 md:col-span-6">
                             <h2 class="font-heading text-[18px] font-semibold text-on-surface">Invite teammates</h2>
                             <p class="mt-1 font-body-sm text-body-sm text-secondary">Share the code or the link. It works only this term.</p>
-                            <div class="mt-space-md font-data-tabular text-[32px] font-bold tracking-[0.3em] text-primary" x-text="team.joinCode" aria-label="Join code"></div>
+                            <div class="mt-space-sm rounded-2xl bg-primary-fixed/50 py-space-sm text-center font-data-tabular text-[28px] font-bold tracking-[0.3em] text-primary" x-text="team.joinCode" aria-label="Join code"></div>
                             <div class="mt-space-sm flex flex-col gap-space-xs sm:flex-row">
                                 <input id="invite-url" readonly :value="inviteUrl()" aria-label="Invite link" onfocus="this.select()" class="min-w-0 flex-1 rounded-lg border-0 bg-surface-container-low px-space-sm py-space-xs font-body-sm text-body-sm text-on-surface">
                                 <button type="button" @click="copy()" class="rounded-lg bg-surface-container px-space-md py-space-xs font-label-md text-label-md font-medium text-on-surface transition-colors hover:bg-surface-container-high" x-text="copied ? 'Copied' : 'Copy link'"></button>
@@ -109,7 +117,7 @@
                         </section>
 
                         {{-- My role and leaving --}}
-                        <section class="space-y-space-lg md:col-span-6 md:border-l md:border-outline-variant/40 md:pl-space-xl">
+                        <section class="space-y-space-lg rounded-3xl bg-surface-container-lowest p-space-md ring-1 ring-outline-variant/40 md:col-span-6">
                             <form @submit.prevent="changeRole()">
                                 <h2 class="font-heading text-[18px] font-semibold text-on-surface">My role</h2>
                                 <div class="mt-space-sm flex flex-col gap-space-xs sm:flex-row">
