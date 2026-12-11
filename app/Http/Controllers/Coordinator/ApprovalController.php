@@ -49,20 +49,6 @@ class ApprovalController extends Controller
         ]);
     }
 
-    public function sign(Request $request, Defense $defense): RedirectResponse
-    {
-        $data = $request->validate(['signatory' => ['required', 'string'], 'signer_name' => ['nullable', 'string', 'max:120'], 'signed_on' => ['required', 'date_format:Y-m-d']]);
-
-        return $this->attempt(fn () => $this->approvals->sign($defense, $data['signatory'], $data['signer_name'] ?? null, $data['signed_on'], $request->user()), 'Signature recorded.');
-    }
-
-    public function unsign(Request $request, Defense $defense): RedirectResponse
-    {
-        $data = $request->validate(['signatory' => ['required', 'string']]);
-
-        return $this->attempt(fn () => $this->approvals->unsign($defense, $data['signatory'], $request->user()), 'Signature removed.');
-    }
-
     public function complete(Request $request, Defense $defense): RedirectResponse
     {
         return $this->attempt(fn () => $this->approvals->complete($defense, $request->user()), 'Approval completed. The team sees it as approved.');

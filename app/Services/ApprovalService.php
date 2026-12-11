@@ -4,13 +4,10 @@ namespace App\Services;
 
 use App\Exceptions\RuleViolation;
 use App\Models\Approval;
-use App\Models\ApprovalSignature;
 use App\Models\Defense;
 use App\Models\DocumentVersion;
 use App\Models\Event;
 use App\Models\User;
-use Carbon\Carbon;
-use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -75,62 +72,14 @@ class ApprovalService
         $scan = $defense->team->project?->documents()->where('deliverable', $scanCode)->first()?->versions()->first();
         $open = $defense->findings->where('status', 'open')->count();
         $complete = $defense->approval !== null;
-        $ready = $reason === null && $signed === count($chain) && $scan !== null && $open === 0 && ! $complete;
+        $ready = $reason === null && $scan !== null && $open === 0 && ! $complete;
 
         return [
             'eligible' => $reason === null, 'reason' => $reason, 'signed' => $signed, 'total' => count($chain), 'scan' => $scan, 'scanCode' => $scanCode,
             'open' => $open, 'ready' => $ready, 'complete' => $complete,
             'revisions' => $verdicts->contains('Approved with Revisions') || $defense->findings->isNotEmpty(),
-            'state' => $complete ? 'Approved' : ($reason !== null ? 'Not eligible' : ($ready ? 'Ready to complete' : ($open > 0 ? 'Revisions open' : 'Awaiting signatures'))),
+            'state' => $complete ? 'Approved' : ($reason !== null ? 'Not eligible' : ($ready ? 'Ready to complete' : ($open > 0 ? 'Revisions open' : 'Awaiting signed scan'))),
         ];
-    }
-
-    public function sign(Defense $defense, string $signatory, ?string $typedName, string|CarbonInterface $signedOn, User $actor): ApprovalSignature
-    {
-        return DB::transaction(function () use ($defense, $signatory, $typedName, $signedOn, $actor) {
-            $defense = Defense::query()->lockForUpdate()->findOrFail($defense->id);
-            $state = $this->state($defense);
-
-            if (! $state['eligible']) {
-                throw new RuleViolation($state['reason']);
-            }
-            if ($state['complete']) {
-                throw new RuleViolation('The approval is complete, so signatures can no longer change.');
-            }
-
-            $entry = collect($this->chain($defense))->firstWhere('key', $signatory) ?? throw new RuleViolation('Unknown signatory.');
-            $name = $entry['typed'] ? trim((string) $typedName) : $entry['name'];
-            if (blank($name)) {
-                throw new RuleViolation($entry['typed'] ? 'Enter the name of the '.$entry['label'].'.' : 'There is nobody to sign as '.$entry['label'].' yet.');
-            }
-
-            $date = Carbon::parse($signedOn)->startOfDay();
-            if ($date->gt(now()) || $date->lt($defense->scheduled_at->copy()->startOfDay())) {
-                throw new RuleViolation('The signing date must be between the day of the defense and today.');
-            }
-
-            $signature = ApprovalSignature::updateOrCreate(['defense_id' => $defense->id, 'signatory' => $signatory], ['signer_name' => $name, 'signed_on' => $date->toDateString(), 'recorded_by' => $actor->id]);
-            Event::record('approval.signed', $defense, $actor, null, ['signatory' => $entry['label'], 'name' => $name, 'signed_on' => $date->toDateString()]);
-
-            return $signature;
-        });
-    }
-
-    public function unsign(Defense $defense, string $signatory, User $actor): void
-    {
-        DB::transaction(function () use ($defense, $signatory, $actor) {
-            $defense = Defense::query()->lockForUpdate()->findOrFail($defense->id);
-
-            if ($defense->approval()->exists()) {
-                throw new RuleViolation('The approval is complete, so signatures can no longer change.');
-            }
-
-            $signature = $defense->signatures()->where('signatory', $signatory)->first();
-            if ($signature) {
-                $signature->delete();
-                Event::record('approval.unsigned', $defense, $actor, ['signatory' => $signatory, 'name' => $signature->signer_name], null);
-            }
-        });
     }
 
     /** Close the approval once everything is in. It is final. */
@@ -145,9 +94,6 @@ class ApprovalService
             }
             if (! $state['eligible']) {
                 throw new RuleViolation($state['reason']);
-            }
-            if ($state['signed'] < $state['total']) {
-                throw new RuleViolation('Not every signature is recorded yet ('.$state['signed'].' of '.$state['total'].').');
             }
             if ($state['scan'] === null) {
                 throw new RuleViolation('The team has not uploaded the signed approval sheet ('.$state['scanCode'].') yet.');

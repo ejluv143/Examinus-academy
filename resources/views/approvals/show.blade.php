@@ -1,5 +1,4 @@
 @php
-    $groups = collect($chain)->groupBy('group');
     $complete = $state['complete'];
 @endphp
 
@@ -31,40 +30,6 @@
         </section>
 
         @if ($state['eligible'])
-            {{-- Signatures --}}
-            <section class="mt-space-xl">
-                <div class="flex items-baseline justify-between"><h2 class="font-headline-sm text-headline-sm text-on-surface">Signatures</h2><span class="font-data-tabular text-data-tabular text-secondary">{{ $state['signed'] }} of {{ $state['total'] }} recorded</span></div>
-                @foreach ($groups as $group => $entries)
-                    <div class="mt-space-md">
-                        <div class="font-label-sm text-label-sm uppercase tracking-wider text-outline">{{ $group }}</div>
-                        <ul class="mt-1 divide-y divide-outline-variant/40 border-y border-outline-variant/40">
-                            @foreach ($entries as $e)
-                                @php $sig = $e['signature']; @endphp
-                                <li class="flex flex-col gap-space-xs py-space-sm md:flex-row md:items-center md:justify-between">
-                                    <div>
-                                        <div class="font-label-md text-label-md font-semibold text-on-surface">{{ $e['label'] }}</div>
-                                        <div class="font-body-sm text-body-sm text-secondary">{{ $sig ? $sig->signer_name : ($e['name'] ?? 'Not assigned yet') }}</div>
-                                    </div>
-                                    @if ($sig)
-                                        <div class="flex items-center gap-space-md"><span class="inline-flex items-center gap-1 font-label-md text-label-md text-emerald-700"><span class="material-symbols-outlined text-[18px]">check_circle</span>Signed {{ $sig->signed_on->format('M j, Y') }}</span>
-                                            @unless ($complete)<form method="POST" action="{{ route('approvals.unsign', $defense) }}">@csrf<input type="hidden" name="signatory" value="{{ $e['key'] }}"><button class="font-label-md text-label-md font-medium text-error hover:underline">Undo</button></form>@endunless</div>
-                                    @elseif (! $complete)
-                                        <form method="POST" action="{{ route('approvals.sign', $defense) }}" class="flex flex-wrap items-center gap-space-xs">
-                                            @csrf <input type="hidden" name="signatory" value="{{ $e['key'] }}">
-                                            @if ($e['typed'])<label class="sr-only" for="n-{{ $e['key'] }}">Name of the {{ $e['label'] }}</label><input id="n-{{ $e['key'] }}" name="signer_name" required maxlength="120" placeholder="Name" class="w-44 rounded-lg border-0 bg-surface-container-low px-space-sm py-space-xs font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary">@endif
-                                            <label class="sr-only" for="d-{{ $e['key'] }}">Date signed</label><input id="d-{{ $e['key'] }}" type="date" name="signed_on" required min="{{ $defense->scheduled_at->toDateString() }}" max="{{ now()->toDateString() }}" value="{{ now()->toDateString() }}" class="rounded-lg border-0 bg-surface-container-low px-space-sm py-space-xs font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary">
-                                            <button @disabled(! $e['typed'] && ! $e['name']) class="rounded-lg bg-surface-container px-space-md py-space-xs font-label-md text-label-md font-medium text-on-surface transition-colors hover:bg-surface-container-high disabled:opacity-50">Record signature</button>
-                                        </form>
-                                    @else
-                                        <span class="font-label-md text-label-md text-outline">Not signed</span>
-                                    @endif
-                                </li>
-                            @endforeach
-                        </ul>
-                    </div>
-                @endforeach
-            </section>
-
             {{-- The signed scan --}}
             <section class="mt-space-xl">
                 <h2 class="font-headline-sm text-headline-sm text-on-surface">Signed scan ({{ $state['scanCode'] }})</h2>
@@ -97,11 +62,11 @@
             {{-- Complete --}}
             <section class="mt-space-xl">
                 @if ($complete)
-                    <div class="rounded-xl bg-emerald-50 p-space-md ring-1 ring-emerald-200"><p class="font-body-md text-body-md text-emerald-900"><span class="font-semibold">Approved.</span> Completed {{ $defense->approval->completed_at->format('M j, Y g:i A') }} by {{ $defense->approval->completer->name }}. The signatures are final.</p></div>
+                    <div class="rounded-xl bg-emerald-50 p-space-md ring-1 ring-emerald-200"><p class="font-body-md text-body-md text-emerald-900"><span class="font-semibold">Approved.</span> Completed {{ $defense->approval->completed_at->format('M j, Y g:i A') }} by {{ $defense->approval->completer->name }}.</p></div>
                 @else
                     <form method="POST" action="{{ route('approvals.complete', $defense) }}" class="rounded-xl p-space-md {{ $state['ready'] ? 'bg-primary-fixed/40 ring-1 ring-primary/20' : 'bg-surface-container-low' }}">
                         @csrf
-                        <p class="font-body-md text-body-md {{ $state['ready'] ? 'text-on-surface' : 'text-secondary' }}">{{ $state['ready'] ? 'Every signature is recorded, the signed scan is uploaded and the revisions are cleared. Completing the approval is final.' : 'To complete the approval: '.collect([$state['signed'] < $state['total'] ? 'record the missing signatures' : null, $state['scan'] ? null : 'wait for the signed scan', $state['open'] ? 'verify the open revisions' : null])->filter()->implode(', ').'.' }}</p>
+                        <p class="font-body-md text-body-md {{ $state['ready'] ? 'text-on-surface' : 'text-secondary' }}">{{ $state['ready'] ? 'The signed scan is uploaded and the revisions are cleared. Completing the approval is final.' : 'To complete the approval: '.collect([$state['scan'] ? null : 'wait for the signed scan', $state['open'] ? 'verify the open revisions' : null])->filter()->implode(', ').'.' }}</p>
                         <button @disabled(! $state['ready']) class="mt-space-xs rounded-lg bg-inverse-surface px-space-lg py-space-sm font-label-md text-label-md font-medium text-inverse-on-surface transition-colors hover:bg-on-surface disabled:cursor-not-allowed disabled:opacity-40">Complete approval</button>
                     </form>
                 @endif

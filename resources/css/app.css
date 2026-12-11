@@ -634,3 +634,22 @@ header.bg-gradient-to-br a.bg-white:hover, header.bg-gradient-to-br button.bg-wh
 .academy-mini .fc-day-today:hover .fc-daygrid-day-number { background: var(--color-primary); }
 .academy-calendar .fc-draft { background: #0b8fe0; border-color: #0b8fe0; color: #fff; box-shadow: 0 4px 12px rgb(0 0 0 / 0.25); pointer-events: none; }
 .academy-calendar .fc-past { background: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--color-outline-variant) 35%, transparent) 6px 7px); opacity: 0.9; }
+
+/* Hero cards (student dashboard and team). Light: a pale wash. Dark: the dark palette does it on its own.
+   Default theme: the deep indigo banner that goes with its navy sidebar, so the text colours are put back inside it. */
+.hero { background: linear-gradient(135deg, var(--color-primary-fixed) 0%, var(--color-surface-container-lowest) 55%, var(--color-surface-container-low) 100%); }
+:root:not([data-theme="light"]):not(.dark) .hero {
+    background: radial-gradient(120% 140% at 0% 0%, #3b3fd9 0%, #1f2370 45%, #0f1238 100%);
+    --color-on-surface: #ffffff;
+    --color-surface: #0f1238;                      /* text of the white button */
+    --color-secondary: rgb(255 255 255 / 0.78);
+    --color-outline: rgb(255 255 255 / 0.6);
+    --color-outline-variant: rgb(255 255 255 / 0.22);
+    --color-surface-container-lowest: #14174d;     /* ring centre, code chip */
+    --color-surface-container-high: rgb(255 255 255 / 0.14);
+    --color-primary: #67e8f9;
+    --color-primary-container: #67e8f9;
+    --color-on-primary: #0b1c30;
+    --color-tertiary-container: #f9a8d4;
+    box-shadow: 0 8px 24px rgb(15 18 56 / 0.35);
+}
