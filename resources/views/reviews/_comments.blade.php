@@ -6,6 +6,7 @@
 @endif
     <div class="flex items-baseline justify-between gap-space-sm"><h2 class="font-headline-sm text-headline-sm text-on-surface">Comments</h2><span class="flex items-center gap-space-xs"><span class="font-data-tabular text-data-tabular text-secondary">{{ $openCount }} open · {{ $threads->count() - $openCount }} resolved</span>@if ($floating)<button type="button" @click="showComments = false" aria-label="Hide comments" class="flex h-7 w-7 items-center justify-center rounded-md text-secondary hover:bg-surface-container"><span class="material-symbols-outlined text-[18px]">close</span></button>@endif</span></div>
     <a href="{{ route('reviews.print', $version) }}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 font-label-md text-label-md font-semibold text-primary hover:underline"><span class="material-symbols-outlined text-[18px]">print</span>Print comments</a>
+    <a href="{{ route('reviews.print', $version) }}?download=1" class="ml-space-sm inline-flex items-center gap-1 font-label-md text-label-md font-semibold text-primary hover:underline"><span class="material-symbols-outlined text-[18px]">download</span>Download comments</a>
 
     @if ($version->isPdf() && auth()->user()->hasRole(\App\Enums\UserRole::Faculty))
         <div x-data="{ busy: false, error: null, items: null, info: null, answer: '', prompt: null, chat: false,

@@ -101,6 +101,7 @@ Route::middleware(['auth', 'verified', 'role:student'])->prefix('student')->name
     Route::delete('instruments/{instrument}', [InstrumentController::class, 'destroy'])->name('instruments.destroy');
 
     Route::get('submissions', [SubmissionController::class, 'index'])->name('submissions.index');
+    Route::get('submissions/comments', [SubmissionController::class, 'downloadAllComments'])->name('submissions.comments.all');
     Route::get('submissions/files/{version}', [SubmissionController::class, 'download'])->name('submissions.download');
     Route::get('submissions/files/{version}/comments', [SubmissionController::class, 'printComments'])->name('submissions.comments');
     Route::delete('submissions/files/{version}', [SubmissionController::class, 'destroy'])->name('submissions.destroy');

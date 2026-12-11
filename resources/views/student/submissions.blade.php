@@ -6,6 +6,7 @@
         <div class="font-label-sm text-label-sm uppercase tracking-[0.14em] text-outline">Team {{ $team->alias }}@if ($project->code) · <span class="font-data-tabular normal-case tracking-normal text-primary">{{ $project->code }}</span>@endif</div>
         <h1 class="mt-space-xs font-heading text-[28px] font-semibold leading-[1.2] tracking-tight text-on-surface">Submissions</h1>
         <p class="mt-space-xs max-w-2xl font-body-md text-body-md text-secondary">Upload your files here. Uploading again replaces what your adviser sees with the new file.</p>
+        <a x-show="loaded && hasComments()" x-cloak href="{{ route('student.submissions.comments.all') }}" class="mt-space-sm inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 font-label-md text-label-md font-semibold text-on-primary shadow-sm transition hover:opacity-90"><span class="material-symbols-outlined text-[18px]">download</span>Download all comments (PDF)</a>
 
         <div x-show="status" x-cloak class="mt-space-lg rounded-lg bg-secondary-container px-space-md py-space-sm font-body-md text-body-md text-on-secondary-container" x-text="status"></div>
         <div x-show="error" x-cloak role="alert" class="mt-space-lg rounded-lg bg-error-container px-space-md py-space-sm font-body-md text-body-md text-on-error-container" x-text="error"></div>
@@ -58,6 +59,7 @@
                         <details class="mt-space-sm">
                             <summary class="cursor-pointer font-label-md text-label-md font-semibold text-primary" x-text="d.versions[0].comments.length + (d.versions[0].comments.length === 1 ? ' comment from your reviewer' : ' comments from your reviewers')"></summary>
                             <a :href="'/student/submissions/files/' + d.versions[0].id + '/comments'" target="_blank" rel="noopener" class="mt-space-xs inline-block font-label-md text-label-md font-semibold text-primary hover:underline">Print comments</a>
+                            <a :href="'/student/submissions/files/' + d.versions[0].id + '/comments?download=1'" class="mt-space-xs ml-space-sm inline-flex items-center gap-1 font-label-md text-label-md font-semibold text-primary hover:underline"><span class="material-symbols-outlined text-[18px]">download</span>Download comments</a>
                             <ul class="mt-space-xs space-y-space-sm">
                                 <template x-for="c in d.versions[0].comments" :key="c.id">
                                     <li class="rounded-lg bg-surface-container-low p-space-sm">
@@ -90,6 +92,7 @@
         function submissionsApp(maxMb) {
             return {
                 maxMb, deliverables: [], files: {}, notes: {}, open: null, busy: null, loaded: false, status: '', error: '', openComments: {}, replies: {}, replying: null,
+                hasComments() { return this.deliverables.some(d => d.versions.length && d.versions[0].comments.length); },
                 async load() {
                     try {
                         this.deliverables = (await gql('{ deliverables { code title stage kind format extensions isUpload locked lockedReason status statusLabel reviewNote versions { ' + UPLOAD_FIELDS + ' } } }')).deliverables;

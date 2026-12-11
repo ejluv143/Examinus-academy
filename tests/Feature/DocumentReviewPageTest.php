@@ -326,6 +326,29 @@ test('the team can print what the reviewers wrote, other teams cannot', function
     $this->actingAs($stranger)->get(route('student.submissions.comments', $version))->assertForbidden();
 });
 
+test('the team can download the reviewers\' comments as a PDF file, other teams cannot', function () {
+    $version = uploadFor($this->member);
+    $this->actingAs($this->adviser)->post(route('reviews.comment', $version), ['body' => 'Rewrite chapter two', 'page' => 12]);
+    $stranger = teamWith($this->term, 2)->activeMembers()->first()->user;
+
+    $res = $this->actingAs($this->member)->get(route('student.submissions.comments', $version).'?download=1');
+    $res->assertOk()->assertHeader('content-type', 'application/pdf');
+    expect($res->headers->get('content-disposition'))->toContain('attachment')->toContain('.pdf');
+    expect(substr($res->getContent(), 0, 4))->toBe('%PDF');
+    $this->actingAs($stranger)->get(route('student.submissions.comments', $version).'?download=1')->assertForbidden();
+});
+
+test('the team downloads the comments on all of its files as one PDF', function () {
+    $version = uploadFor($this->member);
+    $this->actingAs($this->adviser)->post(route('reviews.comment', $version), ['body' => 'Rewrite chapter two', 'page' => 12]);
+    $this->actingAs($this->adviser)->post(route('reviews.comment', $version), ['body' => 'Cite your sources', 'page' => 3]);
+
+    $res = $this->actingAs($this->member)->get(route('student.submissions.comments.all'));
+    $res->assertOk()->assertHeader('content-type', 'application/pdf');
+    expect($res->headers->get('content-disposition'))->toContain('attachment')->toContain('.pdf');
+    expect(substr($res->getContent(), 0, 4))->toBe('%PDF');
+});
+
 test('the comment box posts on Enter and the workspace links to the printed report', function () {
     $version = uploadFor($this->member);
 

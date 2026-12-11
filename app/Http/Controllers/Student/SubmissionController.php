@@ -41,21 +41,47 @@ class SubmissionController extends Controller
         return Storage::disk('local')->download($version->path, $version->downloadName());
     }
 
-    /** Everything the reviewers wrote on this file, as a printable report. */
+    /** Everything the reviewers wrote on this file, as a printable report, or as a PDF download. */
     public function printComments(Request $request, DocumentVersion $version)
     {
         $this->authorize('view', $version);
 
         $version->load(['document.project.team']);
+        $team = $version->document->project->team;
+
+        if ($request->boolean('download')) {
+            $section = ['document' => $version->document, 'version' => $version, 'comments' => $version->printableComments()];
+
+            return $this->commentsPdf($team, collect([$section]), 'All reviewers', $version->document->deliverable->value);
+        }
 
         return view('reviews.print', [
             'version' => $version,
             'document' => $version->document,
-            'team' => $version->document->project->team,
+            'team' => $team,
             'comments' => $version->printableComments(),
             'own' => false,
             'viewer' => $request->user(),
         ]);
+    }
+
+    /** The reviewers' comments on every file the team has uploaded, as one PDF (each file's current version). */
+    public function downloadAllComments(Request $request, ProjectService $projects)
+    {
+        $term = Term::viewing();
+        $team = $term ? $request->user()->currentTeam($term) : null;
+        abort_unless($team, 404);
+
+        $project = $projects->forTeam($team);
+        $this->authorize('view', $project);
+
+        $sections = $project->documents()->with('versions')->get()
+            ->sortBy(fn ($d) => $d->deliverable->value, SORT_NATURAL)
+            ->map(fn ($d) => ['document' => $d, 'version' => $d->versions->first(), 'comments' => $d->versions->first()?->printableComments() ?? collect()])
+            ->filter(fn ($sec) => $sec['version'] && $sec['comments']->isNotEmpty())
+            ->values();
+
+        return $this->commentsPdf($team, $sections, 'All reviewers', 'all');
     }
 
     /** The uploader removes one version; the other versions stay. */
