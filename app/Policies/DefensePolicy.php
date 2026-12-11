@@ -37,4 +37,13 @@ class DefensePolicy
             && $defense->team !== null
             && $defense->team->activeMembers()->where('user_id', $user->id)->exists();
     }
+
+    /** A student reads, never edits, the evaluation of their own team's defense once the verdict is issued. */
+    public function viewResults(User $user, Defense $defense): bool
+    {
+        return $user->hasRole(UserRole::Student)
+            && $defense->team !== null
+            && $defense->team->activeMembers()->where('user_id', $user->id)->exists()
+            && $defense->grades()->exists();
+    }
 }

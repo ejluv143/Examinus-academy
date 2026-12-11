@@ -10,13 +10,13 @@
     $usePaper = $defense->kind === 'final';
 @endphp
     <div class="mx-auto w-full max-w-5xl px-space-lg py-space-xl">
-        @unless ($embed ?? false)
+        @unless (($embed ?? false) || ($studentView ?? false))
         <a href="{{ route('evaluations.index') }}" class="inline-flex items-center gap-1 font-label-md text-label-md text-secondary hover:text-primary"><span class="material-symbols-outlined text-[18px]">arrow_back</span>All evaluations</a>
         @endunless
 
         @if ($usePaper)
         <div class="mt-space-md flex flex-wrap items-center justify-between gap-space-sm">
-            <a href="{{ route('evaluations.form', array_filter(['defense' => $defense, 'panelist' => $panelist->user_id ?? null])) }}" target="_blank" class="inline-flex items-center gap-1 rounded-lg bg-surface-container-lowest px-space-md py-space-xs font-label-md text-label-md font-medium text-primary ring-1 ring-outline-variant/60 hover:bg-surface-container"><span class="material-symbols-outlined text-[18px]">download</span>Download form (PDF)</a>
+            <a href="{{ (($studentView ?? false) ? route('student.defense.form', $defense) : route('evaluations.form', array_filter(['defense' => $defense, 'panelist' => $panelist->user_id ?? null]))) }}" target="_blank" class="inline-flex items-center gap-1 rounded-lg bg-surface-container-lowest px-space-md py-space-xs font-label-md text-label-md font-medium text-primary ring-1 ring-outline-variant/60 hover:bg-surface-container"><span class="material-symbols-outlined text-[18px]">download</span>Download form (PDF)</a>
             <span class="inline-flex items-center gap-2 rounded-full px-3 py-1 font-label-md text-label-md font-semibold ring-1 ring-outline-variant/60"><span class="h-2 w-2 rounded-full {{ $issued ? 'bg-emerald-500' : ($summary['ready'] ? 'bg-blue-500' : 'bg-amber-500') }}"></span>{{ $issued ? 'Verdict issued' : ($summary['ready'] ? 'Ready to issue' : 'In progress') }}</span>
         </div>
 
@@ -27,7 +27,7 @@
                 <h1 class="mt-0.5 font-heading text-[28px] font-semibold leading-tight tracking-tight text-on-surface">Team {{ $team->alias }}</h1>
                 <p class="font-body-md text-body-md text-secondary">{{ $defense->kindLabel() }} · {{ $defense->scheduled_at->format('M j, Y · g:i A') }} · {{ $defense->venue }}</p>
             </div>
-            @if ($defense->kind === 'final')<a href="{{ route('evaluations.form', array_filter(['defense' => $defense, 'panelist' => $panelist->user_id ?? null])) }}" target="_blank" class="inline-flex items-center gap-1 self-start rounded-lg bg-surface-container-lowest px-space-md py-space-xs font-label-md text-label-md font-medium text-on-surface ring-1 ring-outline-variant/60 transition-colors hover:bg-surface-container md:self-end"><span class="material-symbols-outlined text-[18px]">download</span>Download form (PDF)</a>@endif
+            @if ($defense->kind === 'final')<a href="{{ (($studentView ?? false) ? route('student.defense.form', $defense) : route('evaluations.form', array_filter(['defense' => $defense, 'panelist' => $panelist->user_id ?? null]))) }}" target="_blank" class="inline-flex items-center gap-1 self-start rounded-lg bg-surface-container-lowest px-space-md py-space-xs font-label-md text-label-md font-medium text-on-surface ring-1 ring-outline-variant/60 transition-colors hover:bg-surface-container md:self-end"><span class="material-symbols-outlined text-[18px]">download</span>Download form (PDF)</a>@endif
             <span class="inline-flex items-center gap-2 self-start rounded-full px-3 py-1 font-label-md text-label-md font-semibold ring-1 ring-outline-variant/60 md:self-end"><span class="h-2 w-2 rounded-full {{ $issued ? 'bg-emerald-500' : ($summary['ready'] ? 'bg-blue-500' : 'bg-amber-500') }}"></span>{{ $issued ? 'Verdict issued' : ($summary['ready'] ? 'Ready to issue' : 'In progress') }}</span>
         </div>
 
@@ -39,7 +39,7 @@
         {{-- A coordinator reviews: the panel's total, or each panelist's own filled-in form. Nothing here can be changed. --}}
         @if ($review ?? false)
             @php
-                $tab = fn ($id) => route('evaluations.show', array_filter(['defense' => $defense, 'panelist' => $id, 'embed' => request()->boolean('embed') ? 1 : null]));
+                $tab = fn ($id) => ($studentView ?? false) ? route('student.evaluation.show', array_filter(['defense' => $defense, 'panelist' => $id])) : route('evaluations.show', array_filter(['defense' => $defense, 'panelist' => $id, 'embed' => request()->boolean('embed') ? 1 : null]));
                 $chip = fn ($on) => 'inline-flex items-center gap-2 rounded-full px-3 py-1.5 font-label-md text-label-md font-semibold ring-1 transition-colors '.($on ? 'bg-primary-container text-on-primary ring-primary-container' : 'bg-surface-container-lowest text-on-surface ring-outline-variant/60 hover:bg-surface-container-low');
             @endphp
             <nav aria-label="Panel evaluations" class="mt-space-lg">

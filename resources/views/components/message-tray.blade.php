@@ -8,7 +8,7 @@
 
 {{-- The messages icon: an unread count and a short list of the latest chats. On the chat page itself it is just a link. --}}
 @if ($onChatPage)
-    <a href="{{ route('chat.index') }}" aria-label="Messages" title="Messages" aria-current="page" class="relative flex h-10 w-10 items-center justify-center rounded-full bg-surface-container-high text-on-surface transition-colors hover:bg-surface-container-highest">
+    <a href="{{ route('chat.index') }}" aria-label="Messages" title="Messages" aria-current="page" class="relative flex h-10 w-10 items-center justify-center rounded-2xl bg-surface-container-low text-on-surface ring-1 ring-outline-variant/50 transition hover:ring-primary/50">
         <svg viewBox="0 0 24 24" class="h-[22px] w-[22px]" fill="currentColor" aria-hidden="true"><path d="M12 2C6.36 2 2 6.13 2 11.7c0 2.91 1.19 5.43 3.14 7.17.16.14.26.35.27.57l.05 1.78c.02.57.6.94 1.12.71l1.98-.87c.17-.07.36-.09.53-.04.91.25 1.87.38 2.91.38 5.64 0 10-4.13 10-9.7S17.64 2 12 2zm6.01 7.46-2.94 4.66c-.47.74-1.47.93-2.17.4l-2.34-1.75a.6.6 0 0 0-.72 0l-3.16 2.4c-.42.32-.97-.19-.69-.64l2.94-4.66c.47-.74 1.47-.93 2.17-.4l2.34 1.75c.21.16.5.16.72 0l3.16-2.4c.42-.32.97.19.69.64z"/></svg>
     </a>
 @else
@@ -19,7 +19,7 @@
                    ago(t) { const m = Math.round((Date.now() - new Date(t)) / 60000); return m < 1 ? 'now' : m < 60 ? m + ' min' : m < 1440 ? Math.round(m / 60) + ' h' : new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); } }"
          x-init="setInterval(() => { count(); if (open) load(); }, 15000)">
         <button type="button" @click="open = ! open; if (open) { load(); count(); }" :aria-expanded="open" aria-haspopup="true"
-                :aria-label="unread > 0 ? 'Messages, ' + unread + ' unread' : 'Messages'" class="relative flex h-10 w-10 items-center justify-center rounded-full bg-surface-container-high text-on-surface transition-colors hover:bg-surface-container-highest">
+                :aria-label="unread > 0 ? 'Messages, ' + unread + ' unread' : 'Messages'" class="relative flex h-10 w-10 items-center justify-center rounded-2xl bg-surface-container-low text-on-surface ring-1 ring-outline-variant/50 transition hover:ring-primary/50">
             <svg viewBox="0 0 24 24" class="h-[22px] w-[22px]" fill="currentColor" aria-hidden="true"><path d="M12 2C6.36 2 2 6.13 2 11.7c0 2.91 1.19 5.43 3.14 7.17.16.14.26.35.27.57l.05 1.78c.02.57.6.94 1.12.71l1.98-.87c.17-.07.36-.09.53-.04.91.25 1.87.38 2.91.38 5.64 0 10-4.13 10-9.7S17.64 2 12 2zm6.01 7.46-2.94 4.66c-.47.74-1.47.93-2.17.4l-2.34-1.75a.6.6 0 0 0-.72 0l-3.16 2.4c-.42.32-.97-.19-.69-.64l2.94-4.66c.47-.74 1.47-.93 2.17-.4l2.34 1.75c.21.16.5.16.72 0l3.16-2.4c.42-.32.97.19.69.64z"/></svg>
             <span x-show="unread > 0" x-cloak x-text="unread > 99 ? '99+' : unread" class="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-error px-1 font-label-sm text-[10px] font-bold text-on-error"></span>
         </button>

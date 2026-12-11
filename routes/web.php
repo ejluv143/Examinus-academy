@@ -25,6 +25,7 @@ use App\Http\Controllers\Student\ConsultationController as StudentConsultationCo
 use App\Http\Controllers\Student\DashboardController as StudentDashboardController;
 use App\Http\Controllers\Student\DiagramController;
 use App\Http\Controllers\Student\DocumentController as StudentDocumentController;
+use App\Http\Controllers\Student\EvaluationViewController;
 use App\Http\Controllers\Student\InstrumentController;
 use App\Http\Controllers\Student\JournalController;
 use App\Http\Controllers\Student\PeerEvaluationController;
@@ -62,6 +63,8 @@ Route::middleware(['auth', 'verified', 'role:student'])->prefix('student')->name
     Route::get('/', StudentDashboardController::class)->name('dashboard');
 
     Route::get('team', [TeamController::class, 'show'])->name('team.show');
+    Route::get('evaluation', [EvaluationViewController::class, 'index'])->name('evaluation.index');
+    Route::get('evaluation/{defense}', [EvaluationViewController::class, 'show'])->name('evaluation.show');
 
     Route::get('defenses/{defense}/form', [EvaluationController::class, 'studentForm'])->name('defense.form');
 

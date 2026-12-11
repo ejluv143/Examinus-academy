@@ -1,9 +1,9 @@
-<header x-show="! fullscreen" class="fixed left-0 right-0 top-0 z-40 flex h-16 items-center justify-between bg-surface-container-lowest/90 px-space-md shadow-[0_1px_8px_rgba(0,0,0,0.04)] backdrop-blur-xl transition-[left] duration-200 lg:px-space-lg" :class="collapsed ? 'lg:left-0' : 'lg:left-64'">
+<header x-show="! fullscreen" class="fixed left-0 right-0 top-0 z-40 flex h-16 items-center justify-between bg-surface-container-lowest/80 px-space-md backdrop-blur-xl transition-[left] duration-200 lg:px-space-lg" :class="collapsed ? 'lg:left-0' : 'lg:left-64'">
     <div class="flex flex-1 items-center gap-space-sm">
-        <button type="button" class="rounded-lg p-space-xs text-on-surface-variant hover:bg-surface-container" @click="toggleMenu()" :aria-label="collapsed ? 'Show menu' : 'Hide menu'" :title="collapsed ? 'Show menu' : 'Hide menu'">
+        <button type="button" class="flex h-10 w-10 items-center justify-center rounded-xl text-on-surface-variant ring-1 ring-transparent transition hover:bg-surface-container-low hover:ring-outline-variant/50" @click="toggleMenu()" :aria-label="collapsed ? 'Show menu' : 'Hide menu'" :title="collapsed ? 'Show menu' : 'Hide menu'">
             <span class="material-symbols-outlined">menu</span>
         </button>
-        <button type="button" class="hidden rounded-lg p-space-xs text-on-surface-variant hover:bg-surface-container sm:block" @click="toggleFullscreen()" :aria-label="fullscreen ? 'Exit full screen' : 'Full screen'" :title="fullscreen ? 'Exit full screen' : 'Full screen'">
+        <button type="button" class="hidden h-10 w-10 items-center justify-center rounded-xl text-on-surface-variant ring-1 ring-transparent transition hover:bg-surface-container-low hover:ring-outline-variant/50 sm:flex" @click="toggleFullscreen()" :aria-label="fullscreen ? 'Exit full screen' : 'Full screen'" :title="fullscreen ? 'Exit full screen' : 'Full screen'">
             <span class="material-symbols-outlined" x-text="fullscreen ? 'fullscreen_exit' : 'fullscreen'">fullscreen</span>
         </button>
     </div>
@@ -15,18 +15,18 @@
             $termChoices = \App\Models\Term::query()->when($isStudent, fn ($q) => $q->where('is_current', true))->orderByDesc('school_year')->orderByDesc('semester')->orderBy('track')->get();
         @endphp
         @if ($termChoices->count() < 2 && $isStudent || $termChoices->isEmpty())
-            <div class="hidden items-center gap-space-xs rounded-lg bg-surface-container px-space-sm py-space-xs text-on-surface-variant xl:flex">
-                <span class="material-symbols-outlined text-[18px] text-primary">event</span>
-                <span class="font-data-tabular text-data-tabular">{{ $viewingTerm?->label ?? config('academy.term_label') }}</span>
+            <div class="hidden items-center gap-space-xs rounded-full bg-surface-container-low py-1 pl-1 pr-space-sm text-on-surface ring-1 ring-outline-variant/50 xl:flex">
+                <span class="flex h-7 w-7 items-center justify-center rounded-full text-white" style="background: linear-gradient(135deg,#6366f1,#ec4899)"><span class="material-symbols-outlined text-[16px]">event</span></span>
+                <span class="font-data-tabular text-data-tabular font-semibold">{{ $viewingTerm?->label ?? config('academy.term_label') }}</span>
             </div>
         @else
             <div class="relative hidden sm:block" x-data="{ open: false }" @click.outside="open = false" @keydown.escape.window="open = false">
-                <button type="button" class="flex items-center gap-space-xs rounded-full bg-primary-container/30 px-space-sm py-space-xs font-label-md text-label-md font-semibold text-primary hover:bg-primary-container/50" @click="open = ! open" :aria-expanded="open" aria-haspopup="listbox" title="Choose which term to look at">
-                    <span class="material-symbols-outlined text-[18px]">calendar_month</span>
+                <button type="button" class="flex items-center gap-space-xs rounded-full bg-surface-container-low py-1 pl-1 pr-space-sm font-label-md text-label-md font-semibold text-on-surface ring-1 ring-outline-variant/50 transition hover:ring-primary/50" @click="open = ! open" :aria-expanded="open" aria-haspopup="listbox" title="Choose which term to look at">
+                    <span class="flex h-7 w-7 items-center justify-center rounded-full text-white" style="background: linear-gradient(135deg,#6366f1,#ec4899)"><span class="material-symbols-outlined text-[16px]">calendar_month</span></span>
                     <span>{{ $viewingTerm?->fullLabel() ?? config('academy.term_label') }}</span>
-                    <span class="material-symbols-outlined text-[18px]">expand_more</span>
+                    <span class="material-symbols-outlined text-[18px] text-outline">expand_more</span>
                 </button>
-                <ul x-show="open" x-cloak x-transition.opacity class="absolute right-0 z-50 mt-1 max-h-80 w-64 overflow-auto rounded-xl bg-surface-container-lowest p-1 shadow-lg ring-1 ring-outline-variant/40" role="listbox">
+                <ul x-show="open" x-cloak x-transition.opacity class="absolute right-0 z-50 mt-2 max-h-80 w-64 overflow-auto rounded-2xl bg-surface-container-lowest p-1 shadow-lg ring-1 ring-outline-variant/40" role="listbox">
                     @foreach ($termChoices as $t)
                         <li>
                             <form method="POST" action="{{ route('term.select') }}">@csrf
@@ -49,7 +49,7 @@
         <x-notification-bell />
 
         <div class="relative" x-data="{ open: false }" @click.outside="open = false">
-            <button type="button" class="flex items-center gap-space-sm rounded-lg pl-space-xs hover:bg-surface-container" @click="open = ! open">
+            <button type="button" class="flex items-center gap-space-sm rounded-full bg-surface-container-low py-1 pl-1 pr-space-sm ring-1 ring-outline-variant/50 transition hover:ring-primary/50 lg:pr-space-md" @click="open = ! open" :aria-expanded="open" aria-haspopup="menu">
                 <x-avatar :user="auth()->user()" size="h-8 w-8" />
                 <span class="hidden flex-col text-left lg:flex">
                     <span class="font-label-md text-label-md font-semibold text-on-surface">{{ auth()->user()->name }}</span>
@@ -58,13 +58,20 @@
                 <span class="material-symbols-outlined hidden text-[18px] text-outline lg:inline">expand_more</span>
             </button>
 
-            <div x-show="open" x-cloak x-transition class="absolute right-0 mt-2 w-48 rounded-lg bg-surface-container-lowest py-space-xs shadow-lg ring-1 ring-outline-variant/40">
-                <a href="{{ route('profile') }}" class="block px-space-md py-space-sm font-body-md text-body-md text-on-surface hover:bg-surface-container-low">Profile</a>
-                <a href="{{ route('settings') }}" class="block px-space-md py-space-sm font-body-md text-body-md text-on-surface hover:bg-surface-container-low">Settings</a>
-                <button type="button" @click="open = false; $dispatch('confirm-logout')" class="block w-full px-space-md py-space-sm text-left font-body-md text-body-md text-on-surface hover:bg-surface-container-low">Log out</button>
+            <div x-show="open" x-cloak x-transition class="absolute right-0 mt-2 w-64 overflow-hidden rounded-2xl bg-surface-container-lowest shadow-xl ring-1 ring-outline-variant/40" role="menu">
+                <div class="flex items-center gap-space-sm border-b border-outline-variant/30 px-space-md py-space-sm" style="background: linear-gradient(135deg, var(--color-primary-fixed), var(--color-surface-container-lowest))">
+                    <x-avatar :user="auth()->user()" size="h-10 w-10" />
+                    <div class="min-w-0"><div class="truncate font-label-md text-label-md font-semibold text-on-surface">{{ auth()->user()->name }}</div><div class="truncate font-label-sm text-label-sm text-secondary">{{ auth()->user()->email }}</div></div>
+                </div>
+                <div class="p-1">
+                    <a href="{{ route('profile') }}" role="menuitem" class="flex items-center gap-space-sm rounded-xl px-space-sm py-space-xs font-body-md text-body-md text-on-surface hover:bg-surface-container-low"><span class="material-symbols-outlined text-[20px] text-outline">person</span>Profile</a>
+                    <a href="{{ route('settings') }}" role="menuitem" class="flex items-center gap-space-sm rounded-xl px-space-sm py-space-xs font-body-md text-body-md text-on-surface hover:bg-surface-container-low"><span class="material-symbols-outlined text-[20px] text-outline">settings</span>Settings</a>
+                    <button type="button" role="menuitem" @click="open = false; $dispatch('confirm-logout')" class="flex w-full items-center gap-space-sm rounded-xl px-space-sm py-space-xs text-left font-body-md text-body-md text-error hover:bg-error-container/40"><span class="material-symbols-outlined text-[20px]">logout</span>Log out</button>
+                </div>
             </div>
         </div>
     </div>
+    <span class="pointer-events-none absolute inset-x-0 bottom-0 h-px" style="background: linear-gradient(90deg, transparent, var(--color-primary-container), #ec4899, transparent); opacity:.35"></span>
 </header>
 
 {{-- Asks before signing out. The button in the account menu opens it; Esc, Cancel or a click outside closes it. --}}
