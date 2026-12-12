@@ -81,14 +81,22 @@ class DocumentReviewController extends Controller
         $own = FacultyMode::isPanel($request->user());
         $version->load(['document.project.team']);
 
-        return view('reviews.print', [
+        $data = [
             'version' => $version,
             'document' => $version->document,
             'team' => $version->document->project->team,
             'comments' => $version->printableComments($own ? $request->user()->id : null),
             'own' => $own,
             'viewer' => $request->user(),
-        ]);
+        ];
+
+        if ($request->boolean('download')) {
+            $section = ['document' => $version->document, 'version' => $version, 'comments' => $data['comments']];
+
+            return $this->commentsPdf($data['team'], collect([$section]), $own ? 'Comments by '.$request->user()->name : 'All reviewers', $version->document->deliverable->value);
+        }
+
+        return view('reviews.print', $data);
     }
 
     /** The PDF itself, shown inside the workspace. Only PDFs, only after the policy check. */
