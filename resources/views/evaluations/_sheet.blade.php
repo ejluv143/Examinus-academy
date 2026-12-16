@@ -9,15 +9,30 @@
     // A final defense is laid out like the official form whether its parts use the form's items or the coordinator's criteria.
     $usePaper = $defense->kind === 'final';
 @endphp
-    <div class="mx-auto w-full max-w-5xl px-space-lg py-space-xl">
+    <div class="mx-auto w-full {{ ($studentView ?? false) ? 'max-w-6xl' : 'max-w-5xl' }} px-space-lg py-space-xl">
         @unless (($embed ?? false) || ($studentView ?? false))
         <a href="{{ route('evaluations.index') }}" class="inline-flex items-center gap-1 font-label-md text-label-md text-secondary hover:text-primary"><span class="material-symbols-outlined text-[18px]">arrow_back</span>All evaluations</a>
         @endunless
 
         @if ($usePaper)
+        @php $formUrl = ($studentView ?? false) ? route('student.defense.form', $defense) : route('evaluations.form', array_filter(['defense' => $defense, 'panelist' => $panelist->user_id ?? null])); @endphp
+        @if (($studentView ?? false) && ! empty($myResult))
+            {{-- The outcome first, so the student does not scroll through the form to find it --}}
+            <div class="mt-space-md grid grid-cols-2 gap-space-sm rounded-2xl bg-surface-container-lowest p-space-md ring-1 ring-outline-variant/40 md:grid-cols-4">
+                <div><div class="font-label-sm text-label-sm uppercase tracking-wider text-outline">Verdict</div><div class="mt-1"><span class="rounded-full px-3 py-1 font-label-md text-label-md font-semibold {{ $verdictTone($myResult['verdict']) }}">{{ $myResult['verdict'] }}</span></div></div>
+                <div><div class="font-label-sm text-label-sm uppercase tracking-wider text-outline">Your total</div><div class="font-heading text-[24px] font-semibold leading-tight text-on-surface">{{ $fmt($myResult['total']) }}<span class="text-[14px] font-normal text-secondary"> / 100</span></div></div>
+                <div><div class="font-label-sm text-label-sm uppercase tracking-wider text-outline">Defense</div><div class="font-label-md text-label-md font-semibold text-on-surface">{{ $defense->scheduled_at->format('M j, Y') }}</div><div class="font-body-sm text-body-sm text-secondary">{{ $defense->venue }}</div></div>
+                <div><div class="font-label-sm text-label-sm uppercase tracking-wider text-outline">Revision comments</div><div class="font-label-md text-label-md font-semibold text-on-surface">{{ $myResult['comments'] }} {{ \Illuminate\Support\Str::plural('comment', $myResult['comments']) }}</div><div class="font-body-sm text-body-sm text-secondary">{{ $myResult['open'] }} still open</div></div>
+            </div>
+        @endif
         <div class="mt-space-md flex flex-wrap items-center justify-between gap-space-sm">
-            <a href="{{ (($studentView ?? false) ? route('student.defense.form', $defense) : route('evaluations.form', array_filter(['defense' => $defense, 'panelist' => $panelist->user_id ?? null]))) }}" target="_blank" class="inline-flex items-center gap-1 rounded-lg bg-surface-container-lowest px-space-md py-space-xs font-label-md text-label-md font-medium text-primary ring-1 ring-outline-variant/60 hover:bg-surface-container"><span class="material-symbols-outlined text-[18px]">download</span>Download form (PDF)</a>
             <span class="inline-flex items-center gap-2 rounded-full px-3 py-1 font-label-md text-label-md font-semibold ring-1 ring-outline-variant/60"><span class="h-2 w-2 rounded-full {{ $issued ? 'bg-emerald-500' : ($summary['ready'] ? 'bg-blue-500' : 'bg-amber-500') }}"></span>{{ $issued ? 'Verdict issued' : ($summary['ready'] ? 'Ready to issue' : 'In progress') }}</span>
+            <div class="flex flex-wrap items-center gap-space-xs">
+                @if ($studentView ?? false)
+                    <a href="{{ route('student.panel-comments') }}" target="_blank" class="inline-flex items-center gap-1 rounded-lg bg-surface-container-lowest px-space-md py-space-xs font-label-md text-label-md font-medium text-primary ring-1 ring-outline-variant/60 hover:bg-surface-container"><span class="material-symbols-outlined text-[18px]">forum</span>Panel comments</a>
+                @endif
+                <a href="{{ $formUrl }}" target="_blank" class="inline-flex items-center gap-1 rounded-lg bg-primary px-space-md py-space-xs font-label-md text-label-md font-medium text-on-primary hover:opacity-90"><span class="material-symbols-outlined text-[18px]">download</span>Download form (PDF)</a>
+            </div>
         </div>
 
         @else
@@ -40,22 +55,23 @@
         @if ($review ?? false)
             @php
                 $tab = fn ($id) => ($studentView ?? false) ? route('student.evaluation.show', array_filter(['defense' => $defense, 'panelist' => $id])) : route('evaluations.show', array_filter(['defense' => $defense, 'panelist' => $id, 'embed' => request()->boolean('embed') ? 1 : null]));
-                $chip = fn ($on) => 'inline-flex items-center gap-2 rounded-full px-3 py-1.5 font-label-md text-label-md font-semibold ring-1 transition-colors '.($on ? 'bg-primary-container text-on-primary ring-primary-container' : 'bg-surface-container-lowest text-on-surface ring-outline-variant/60 hover:bg-surface-container-low');
+                $chip = fn ($on) => 'inline-flex items-center gap-2 rounded-full px-3 py-1.5 font-label-md text-label-md font-semibold transition-colors '.($on ? 'bg-primary text-on-primary shadow-sm' : 'text-on-surface hover:bg-surface-container');
+                $allFinished = $scorers->isNotEmpty() && $scorers->every(fn ($s) => ($progress[$s->user_id]['of'] ?? 0) > 0 && $progress[$s->user_id]['done'] === $progress[$s->user_id]['of']);
             @endphp
             <nav aria-label="Panel evaluations" class="mt-space-lg">
-                <div class="flex flex-wrap items-center gap-space-xs">
+                <div class="inline-flex max-w-full flex-wrap items-center gap-1 rounded-full bg-surface-container-low p-1 ring-1 ring-outline-variant/40">
                     <a href="{{ $tab(null) }}" class="{{ $chip(empty($panelist)) }}" @if (empty($panelist)) aria-current="page" @endif>Panel total</a>
                     @foreach ($scorers as $s)
                         @php $p = $progress[$s->user_id] ?? ['done' => 0, 'of' => 0]; $finished = $p['of'] > 0 && $p['done'] === $p['of']; @endphp
                         <a href="{{ $tab($s->user_id) }}" class="{{ $chip(($panelist->user_id ?? null) === $s->user_id) }}" @if (($panelist->user_id ?? null) === $s->user_id) aria-current="page" @endif>
                             {{ $s->user->name }}
-                            <span class="font-normal opacity-80">{{ $s->roleLabel() }}</span>
-                            <span class="rounded-full px-1.5 text-[11px] {{ $finished ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900' }}">{{ $finished ? 'Finished' : 'Scored '.$p['done'].'/'.$p['of'] }}</span>
+                            <span class="font-normal opacity-80">({{ $s->roleLabel() }})</span>
+                            @if ($finished)<span class="material-symbols-outlined text-[16px] {{ ($panelist->user_id ?? null) === $s->user_id ? '' : 'text-emerald-600' }}" title="Finished" aria-label="Finished" style="font-variation-settings: 'FILL' 1">check_circle</span>@else<span class="rounded-full bg-amber-100 px-1.5 text-[11px] text-amber-900">{{ $p['done'] }}/{{ $p['of'] }}</span>@endif
                         </a>
                     @endforeach
                 </div>
                 <p class="mt-space-xs font-body-sm text-body-sm text-outline">
-                    @if ($panelist ?? null) {{ $panelist->user->name }}'s own evaluation, as they entered it. Read-only. @else The panel's combined total. Pick a panelist to read their own evaluation form. Read-only. @endif
+                    @if ($panelist ?? null) {{ $panelist->user->name }}'s own evaluation, as they entered it. Read-only. @else The panel's combined total. Pick a panelist to read their own form. Read-only.@if ($allFinished) All {{ $scorers->count() }} panelists finished.@endif @endif
                 </p>
             </nav>
         @endif

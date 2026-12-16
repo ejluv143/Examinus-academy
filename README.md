@@ -58,9 +58,9 @@ Registration with a school email, then the student's own dashboard, team and pro
 |---|---|---|
 | ![Student dashboard](docs/images/student-dashboard.jpg) **Dashboard.** A themed hero with the road and progress ring, then tiles for the hearing, journal, documents, result and team. Default, light and dark themes each have their own look (the same hero style is on My Team and Projects). | ![My Team](docs/images/student-team.jpg) **My Team.** Join code, roles and open seats. | ![Proposal](docs/images/student-proposal.jpg) **Proposal.** Draft, choose an adviser and submit. |
 
-After a defense verdict is issued, the student's **Evaluation** tab on the project page shows the same read-only evaluation sheet the coordinator sees, including the panel's revision comments. Nothing is shown before the verdict.
+The project header shows the current section and a **Project sections** menu of cards, grouped Work and Progress; Evaluation is one of them. After a defense verdict is issued, the **Evaluation** section shows a result summary card (verdict, total, defense date and venue, revision-comment counts) above the same read-only evaluation sheet the coordinator sees, including the panel's revision comments. Nothing is shown before the verdict.
 
-The **Panel comments** button in the project header opens every reviewer comment on the team's files together with the score sheet's revision comments, as a printable page or a PDF laid out like the official evaluation form. Only the team's own project is shown.
+The **Panel comments** button on the Evaluation page opens every reviewer comment on the team's files together with the score sheet's revision comments, as a printable page or a PDF laid out like the official evaluation form. Only the team's own project is shown.
 
 ## Contents
 
