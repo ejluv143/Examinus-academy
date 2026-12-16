@@ -56,6 +56,21 @@
                                     @if ($child['soon'] ?? false)<span class="sb-sub-link cursor-not-allowed opacity-50" aria-disabled="true" title="Coming soon">{{ $child['label'] }} <em class="ml-1 text-[10px] not-italic uppercase">Soon</em></span>@else
                                     <a href="{{ route($child['route'], $child['params']) }}" @if ($on) aria-current="page" @endif @class(['sb-sub-link', 'is-active' => $on])>{{ $child['label'] }}</a>
                                     @endif
+                                @endforeach
+                            </div>
+                        </div>
+                    @elseif ($entry['soon'] ?? false)
+                        <div class="sb-link cursor-not-allowed opacity-50" aria-disabled="true" title="Coming soon"><span class="flex min-w-0 flex-1 flex-col pl-2 leading-tight"><span class="truncate">{{ $entry['label'] }}</span></span><span class="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider">Soon</span></div>
+                    @else
+                        @php $on = request()->is('student/assistant/'.$entry['params']['tool'].'*'); @endphp
+                        <a href="{{ route($entry['route'], $entry['params']) }}" @if ($on) aria-current="page" @endif @class(['sb-link', 'is-active' => $on])>
+                            <span class="flex min-w-0 flex-1 flex-col pl-2 leading-tight"><span class="truncate">{{ $entry['label'] }}</span>@if ($entry['help'] ?? null)<span class="text-[12px] font-normal opacity-70">{{ $entry['help'] }}</span>@endif</span>
+                            <span class="material-symbols-outlined text-[18px] opacity-70">chevron_right</span>
+                        </a>
+                    @endif
+                @endforeach
+            </nav>
+        @endif
     </div>
 
     {{-- The theme button sits just above the person's card; its menu opens upward. --}}

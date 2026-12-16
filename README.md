@@ -215,7 +215,7 @@ The student screens share one layout. The dashboard also loads before a team has
 
 ### Research assistant
 
-The sidebar's **Research assistant** section groups the student's research tools. Four work now; the other five (Chapter Audit, Blind Spots, Find Sources, Argument Map and Defense Practice) are shown disabled as **Soon** and have no page yet.
+The sidebar's **Research assistant** section groups the student's research tools. Four work now; the other five (Chapter Audit, Blind Spots, Find Sources, Argument Map and Defense Practice) are shown disabled as **Soon** and have no page yet, so they are not links.
 
 - **Research Compass** (`/student/assistant/compass`): searches papers on OpenAlex by topic and shows the results with years, authors, keywords and topics. A student can save papers to a library and reopen past searches. Searches count against a daily limit (`COMPASS_DAILY_LIMIT`, default 10 a day), shown to the student as a percentage. An optional `OPENALEX_API_KEY` in `.env` raises the budget. A failed search is not saved or counted.
 - **Scope Check** (`/student/assistant/scope`): reads an uploaded PDF or Word proposal and compares its aims against the plan by word matching. It uses no AI, and the file is not kept; only the result is.
