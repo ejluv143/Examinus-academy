@@ -194,6 +194,7 @@ php artisan academy:term 2026-2027 1
 | Projects | `/student/projects` | The team's projects as cards (title, status, Open project, **View score** for the student's own results) and a New project card that asks for a title and Capstone or System defense (saving a second project comes later). Opening a project shows a header and tabs for its Proposal, Submissions, Forms, Documents, Consultations, Journal, Peer review and Diagrams; these pages are no longer in the sidebar |
 | Proposal | `/student/proposal` | Fill in the title, client, scope and limitations, and submit (the coordinator assigns the adviser) | A capstone proposal does not ask for Technology to use (framework, database, IoT); a system defense proposal does.
 | Submissions | `/student/submissions` | Upload deliverables in a simple list grouped by stage and chapter, without the D codes, and open each one's version history. A student can delete a single version they uploaded. To write a deliverable in the app, use My Documents and send it in from there. Read the adviser's and panel's comments on each version and reply to them.. Reviewers' comments can be downloaded for each file, or for all files at once as one PDF. A system defense project hands in one document only, the System Defense Document (PDF), and never sees the capstone list |
+| Research assistant | `/student/assistant/{tool}` | Four working tools under **Research assistant** in the sidebar: Research Compass, Scope Check, Citation Check and Reference Watch. See [Research assistant](#research-assistant) |
 | Test & Research Forms | `/student/instruments` | Start the Functional Test Case Form, the Usability Test or Appendix E (ISO/IEC 25010) from the standard template and fill it in (it autosaves and works out the scores), or upload a PDF or Word file you already made. Print it in the standard layout, share it with your adviser, and read the adviser's score and remarks. An approved form is locked. See [Test and research forms](#test-and-research-forms) |
 | My Documents | `/student/documents` | Write documents in a Word-style editor ([WordCraft](https://github.com/storytold/wordcraft), embedded) or a simple text editor, keep drafts, download them as Word or PDF, or send a PDF in as a deliverable. A document that was sent in is locked (read-only, shown as "sent in as D4 v2"), so the adviser reviews exactly what was sent; to change it, make a copy to revise, or wait for the adviser to return it (which unlocks it and shows the adviser's note). Only the owner can see a document |
 | Diagrams | `/student/diagrams` | Write a Mermaid diagram or draw a flow on the visual canvas; the team's diagrams show on the project page and in the GraphQL API |
@@ -211,6 +212,17 @@ Rules from the guidelines, enforced by the code and covered by tests:
 - Every change is written to an append-only audit log (`events`).
 
 The student screens share one layout. The dashboard also loads before a team has submitted anything.
+
+### Research assistant
+
+The sidebar's **Research assistant** section groups the student's research tools. Four work now; the other five (Chapter Audit, Blind Spots, Find Sources, Argument Map and Defense Practice) are shown disabled as **Soon** and have no page yet, so they are not links.
+
+- **Research Compass** (`/student/assistant/compass`): searches papers on OpenAlex by topic and shows the results with years, authors, keywords and topics. A student can save papers to a library and reopen past searches. Searches count against a daily limit (`COMPASS_DAILY_LIMIT`, default 10 a day), shown to the student as a percentage. An optional `OPENALEX_API_KEY` in `.env` raises the budget. A failed search is not saved or counted.
+- **Scope Check** (`/student/assistant/scope`): reads an uploaded PDF or Word proposal and compares its aims against the plan by word matching. It uses no AI, and the file is not kept; only the result is.
+- **Citation Check** (`/student/assistant/citations`): takes references pasted or uploaded as a file and looks each one up on OpenAlex, marking found, differing and missing ones. The result can be downloaded as PDF or Word.
+- **Reference Watch** (`/student/assistant/references`): checks the student's kept sources for retractions (OpenAlex) and corrections or concerns (Crossref). The `reference-watch:run` command runs it weekly (Monday 06:00) for everyone who keeps sources. In production, a cron entry must run `php artisan schedule:run` every minute, or the weekly check never fires.
+
+After deploying, run `php artisan migrate` for the new research assistant tables.
 
 ### Test and research forms
 

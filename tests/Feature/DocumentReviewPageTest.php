@@ -1,15 +1,24 @@
 <?php
 
+use App\Models\CitationCheck;
 use App\Models\Comment;
+use App\Models\CompassSavedPaper;
+use App\Models\CompassSearch;
 use App\Models\Defense;
 use App\Models\DocumentVersion;
 use App\Models\Event;
 use App\Models\ProjectStaff;
+use App\Models\ReferenceAlert;
+use App\Models\ScopeCheck;
 use App\Models\StudentDocument;
 use App\Models\User;
+use App\Notifications\ReferenceWatchAlert;
 use App\Services\PanelService;
 use App\Services\ProjectService;
+use App\Support\AssistantTools;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 
 function uploadFor($user, string $code = 'D4', string $name = 'manuscript.pdf'): DocumentVersion
@@ -459,4 +468,194 @@ test('approving the final manuscript makes the team ready for a defense schedule
 
     expect($project->fresh()->readyForFinalDefense())->toBeTrue();
     $this->actingAs($this->coordinator)->get(route('projects.show', $this->team))->assertSee('Ready for defense schedule');
+});
+
+test('a student sees the research assistant in the sidebar and each tool opens its page', function () {
+    $this->actingAs($this->member)->get(route('student.dashboard'))->assertOk()
+        ->assertSee('Research assistant')->assertSee('Explore your topic')->assertSee('Research Compass')->assertSee('Check my sources')->assertSee('Citation Check')->assertSee('Reference Watch')->assertSee('Audit my chapters')->assertSee('Find contradictions')->assertSee('Practice my defense');
+    foreach (AssistantTools::LIVE as $tool) {
+        $this->actingAs($this->member)->get(route('student.assistant.show', $tool))->assertOk()->assertSee(['compass' => 'Show me the research', 'scope' => 'Drag your proposal here', 'citations' => 'Check my references', 'references' => 're-checked every week'][$tool]);
+    }
+    // Tools without a page are shown as "Soon" and cannot be opened.
+    foreach (array_diff(array_keys(AssistantTools::ALL), AssistantTools::LIVE) as $tool) {
+        $this->actingAs($this->member)->get('/student/assistant/'.$tool)->assertNotFound();
+    }
+    $this->actingAs($this->member)->get(route('student.dashboard'))->assertSee('Coming soon');
+    $this->actingAs($this->member)->get('/student/assistant/nope')->assertNotFound();
+    $this->actingAs($this->adviser)->get(route('student.assistant.show', 'compass'))->assertForbidden();
+});
+
+test('research compass saves a search with its answer on its own page, and stops after three a day', function () {
+    Http::fake(['api.openalex.org/*' => Http::response(['meta' => ['count' => 7645], 'group_by' => [['key' => '2024', 'count' => 2024], ['key' => '2025', 'count' => 300]], 'results' => [
+        ['id' => 'W1', 'title' => 'Social media and grades', 'publication_year' => 2024, 'cited_by_count' => 120, 'fwci' => 2.1, 'authorships' => [['author' => ['display_name' => 'A. Cruz']]], 'primary_location' => ['source' => ['display_name' => 'Journal X']], 'abstract_inverted_index' => ['We' => [0], 'studied' => [1], 'grades' => [2], 'at' => [3], 'two' => [4], 'schools.' => [5], 'Future' => [6], 'research' => [7], 'should' => [8], 'test' => [9], 'younger' => [10], 'children' => [11], 'too.' => [12]], 'primary_topic' => ['display_name' => 'Social media'], 'keywords' => [['display_name' => 'grades']], 'doi' => 'https://doi.org/10.1/x', 'referenced_works' => ['W2'], 'type' => 'article', 'open_access' => ['is_oa' => false]],
+        ['id' => 'W2', 'title' => 'Study habits', 'publication_year' => 2015, 'cited_by_count' => 900, 'authorships' => [], 'primary_location' => null, 'abstract_inverted_index' => null, 'primary_topic' => ['display_name' => 'Social media'], 'keywords' => [], 'doi' => null, 'referenced_works' => []],
+    ]])]);
+    config(['services.openalex.key' => 'test-key-123', 'academy.compass_limit' => 3]);
+    $page = route('student.assistant.show', 'compass');
+
+    $this->actingAs($this->member)->get($page)->assertOk()->assertSee('0% used')->assertDontSee('free topic searches left');
+    $res = $this->actingAs($this->member)->post(route('student.compass.search'), ['mode' => 'topic', 'q' => 'social media and grades']);
+    $search = CompassSearch::firstOrFail();
+    $res->assertRedirect(route('student.compass.searches.show', $search));
+    expect($search->total)->toBe(7645)->and($search->data['found'])->toBe(2)->and($search->data['read_first'])->not->toBeEmpty();
+
+    // The search page itself shows no answer, only the way back to it.
+    $this->actingAs($this->member)->get($page)->assertDontSee('The big picture')->assertSee('Your recent searches')->assertSee('33% used');
+    $this->actingAs($this->member)->get(route('student.compass.searches.show', $search))->assertOk()
+        ->assertSee('7,645 match this search')->assertSee('The big picture')->assertSee('Start with these three')->assertSee('Three questions to help you narrow your topic')->assertSee('Most cited by the others')->assertSee('Read the paper behind it');
+    expect(collect($search->data['questions'])->every(fn ($q) => $q['url']))->toBeTrue();
+    foreach (['papers', 'topics', 'future', 'graph', 'authors', 'years', 'keywords'] as $tab) {
+        $this->actingAs($this->member)->get(route('student.compass.searches.show', ['search' => $search, 'tab' => $tab]))->assertOk();
+    }
+    $this->actingAs($this->member)->get(route('student.compass.searches.index'))->assertSee('social media and grades');
+
+    // Papers to read: sort, filter by topic and free-to-read, and a library to save into.
+    $papers = fn (array $q = []) => $this->actingAs($this->member)->get(route('student.compass.searches.show', ['search' => $search, 'tab' => 'papers'] + $q));
+    $papers()->assertSee('Study habits')->assertSee('Save to library');
+    $this->actingAs($this->member)->get(route('student.compass.searches.show', ['search' => $search, 'tab' => 'future']))->assertOk()->assertSee('Future research the authors suggest')->assertSee('“Future research should test younger children too.”', false)->assertSee('Save the paper to my library');
+    $tabPage = fn (string $t) => $this->actingAs($this->member)->get(route('student.compass.searches.show', ['search' => $search, 'tab' => $t]));
+    $tabPage('graph')->assertSee('Which of these papers cite each other')->assertSee('1 citations between the 2 papers')->assertSee('Hover a paper to light up its connections')->assertSee('Solid: one paper cites the other. Dashed: the two papers cite 3 or more of the same sources.');
+    $tabPage('keywords')->assertSee('How your keywords combine')->assertSee('Show thin areas');
+    $tabPage('years')->assertSee('Papers per year')->assertSee('2,024');
+    $tabPage('authors')->assertSee('No author appears on more than one of these papers.');
+    expect($search->data['graph']['edge_count'])->toBe(1)->and($search->data['terms'])->toContain('social');
+    $papers(['author' => 'A. Cruz'])->assertSee('Social media and grades')->assertDontSee('Study habits');
+    // "Read the paper behind it" opens that paper in Papers to read, on its own page of the list, ignoring any filters.
+    $this->actingAs($this->member)->get(route('student.compass.searches.show', $search))->assertSee('tab=papers&amp;open=', false);
+    $papers(['open' => 0, 'topic' => 'Nothing here'])->assertSee('id="paper-0"', false)->assertSee('Social media and grades')->assertDontSee('No papers match these filters.');
+    $papers(['open' => 99])->assertOk();
+    // A search saved with the older, plain map still draws, without the hover.
+    $old = $search->data;
+    $old['graph']['edges'] = collect($old['graph']['edges'])->map(fn ($e) => $e['p'])->all();
+    $search->update(['data' => $old]);
+    $tabPage('graph')->assertOk()->assertSee('saved before the map could be explored')->assertSee('1 citations between');
+    $papers(['sort' => 'new'])->assertOk();
+    $this->actingAs($this->member)->get(route('student.compass.searches.show', ['search' => $search, 'tab' => 'topics']))->assertOk()->assertSee('What the 2 papers are mainly about')->assertSee('No single topic has 3 or more papers.');
+    $papers(['topic' => 'Nothing here'])->assertSee('No papers match these filters.');
+    $papers(['free' => 1])->assertSee('No papers match these filters.');
+    $this->actingAs($this->member)->post(route('student.compass.save', $search), ['paper' => 'W2'])->assertRedirect();
+    $this->actingAs($this->member)->post(route('student.compass.save', $search), ['paper' => 'W2']);
+    expect(CompassSavedPaper::count())->toBe(1);
+    $papers()->assertSee('In your library')->assertSee('Remove from library');
+    $this->actingAs($this->member)->post(route('student.compass.save', $search), ['paper' => 'W999'])->assertNotFound();
+    Http::assertSent(fn ($r) => ! str_contains($r->url(), $this->member->email));
+
+    // Only its owner can open or remove it.
+    $stranger = teamWith($this->term, 2)->activeMembers()->first()->user;
+    $this->actingAs($stranger)->get(route('student.compass.searches.show', $search))->assertNotFound();
+    $this->actingAs($stranger)->delete(route('student.compass.searches.destroy', $search))->assertNotFound();
+    $this->actingAs($stranger)->post(route('student.compass.save', $search), ['paper' => 'W1'])->assertNotFound();
+    $this->actingAs($stranger)->delete(route('student.compass.unsave', CompassSavedPaper::firstOrFail()))->assertNotFound();
+
+    // Removing today's search hides it but keeps it counted, so the limit cannot be reset by deleting.
+    $this->actingAs($this->member)->delete(route('student.compass.searches.destroy', $search))->assertRedirect(route('student.compass.searches.index'));
+    $this->actingAs($this->member)->get(route('student.compass.searches.index'))->assertDontSee('social media and grades');
+    $this->actingAs($this->member)->get($page)->assertSee('33% used');
+
+    $this->actingAs($this->member)->post(route('student.compass.search'), ['mode' => 'topic', 'q' => 'second search text']);
+    $this->actingAs($this->member)->post(route('student.compass.search'), ['mode' => 'topic', 'q' => 'third search text']);
+    $this->actingAs($this->member)->post(route('student.compass.search'), ['mode' => 'topic', 'q' => 'fourth search text'])->assertSessionHasErrors('q');
+    $this->actingAs($this->member)->get($page)->assertSee('100% used')->assertSee('All used. Resets at midnight.');
+    // A claim check has its own count and its own simple page.
+    $this->actingAs($this->member)->post(route('student.compass.search'), ['mode' => 'claim', 'q' => 'sleep lowers grades'])->assertSessionHasNoErrors();
+    $claim = CompassSearch::where('mode', 'claim')->firstOrFail();
+    $this->actingAs($this->member)->get(route('student.compass.searches.show', $claim))->assertOk()->assertSee('do not say whether the claim is true');
+    $this->actingAs($this->member)->post(route('student.compass.search'), ['mode' => 'claim', 'q' => 'hi'])->assertSessionHasErrors('q');
+    $this->actingAs($this->adviser)->post(route('student.compass.search'), ['mode' => 'topic', 'q' => 'something here'])->assertForbidden();
+});
+
+test('a failed paper search is not saved or counted against the daily limit', function () {
+    Http::fake(['api.openalex.org/*' => Http::response([], 500)]);
+    $this->actingAs($this->member)->post(route('student.compass.search'), ['mode' => 'topic', 'q' => 'social media and grades'])->assertSessionHasErrors('q');
+    expect(CompassSearch::count())->toBe(0);
+    $this->actingAs($this->member)->get(route('student.assistant.show', 'compass'))->assertSee('0% used');
+});
+
+test('scope check reads an uploaded proposal, shows aims against the plan, and keeps only the result', function () {
+    $paras = ['CHAPTER 1', 'Statement of the Problem', '1. To determine how accurately face recognition records student attendance in classrooms.', '2. To measure the satisfaction of teachers with the notification dashboard.', 'Methodology', 'The researchers will build the face recognition attendance prototype and test its accuracy in three classrooms using a camera for every session of the term. Interviews with the principal will describe budget approvals and procurement of the purchasing office.', 'Scope and Limitations'];
+    $xml = '<?xml version="1.0"?><w:document xmlns:w="x"><w:body>'.collect($paras)->map(fn ($p) => '<w:p><w:r><w:t>'.$p.'</w:t></w:r></w:p>')->implode('').'</w:body></w:document>';
+    $tmp = tempnam(sys_get_temp_dir(), 'sc').'.docx';
+    $zip = new ZipArchive;
+    $zip->open($tmp, ZipArchive::CREATE | ZipArchive::OVERWRITE);
+    $zip->addFromString('word/document.xml', $xml);
+    $zip->close();
+    $file = new UploadedFile($tmp, 'proposal.docx', null, null, true);
+
+    $page = route('student.assistant.show', 'scope');
+    $this->actingAs($this->member)->get($page)->assertOk()->assertSee('Drag your proposal here');
+    $this->actingAs($this->member)->post(route('student.scope.store'), ['proposal' => $file])->assertRedirect();
+    $check = ScopeCheck::firstOrFail();
+    expect($check->data['aims'])->toHaveCount(2)->and($check->data['aims'][0]['status'])->toBe('planned')->and($check->data['aims'][1]['status'])->not->toBe('planned');
+
+    $this->actingAs($this->member)->get(route('student.scope.show', $check))->assertOk()->assertSee('Each aim, against your plan')->assertSee('face recognition');
+    $this->actingAs($this->member)->get($page)->assertSee('proposal.docx');
+    $this->actingAs(User::factory()->create())->get(route('student.scope.show', $check))->assertNotFound();
+    $this->actingAs($this->member)->post(route('student.scope.store'), ['proposal' => UploadedFile::fake()->create('x.txt', 5)])->assertSessionHasErrors('proposal');
+    $this->actingAs($this->member)->delete(route('student.scope.destroy', $check))->assertRedirect($page);
+    expect(ScopeCheck::count())->toBe(0);
+});
+
+test('citation check looks each reference up, marks found, differing and missing ones, and keeps only the result', function () {
+    Http::fake(function ($request) {
+        $q = $request['search'] ?? '';
+        if (str_contains($q, 'Deep learning')) {
+            return Http::response(['results' => [['id' => 'W1', 'title' => 'Deep learning', 'publication_year' => 2015, 'doi' => 'https://doi.org/10.1038/nature14539', 'authorships' => [['author' => ['display_name' => 'Yann LeCun']]], 'primary_location' => ['source' => ['display_name' => 'Nature']], 'cited_by_count' => 9000]]]);
+        }
+        if (str_contains($q, 'Attention')) {
+            return Http::response(['results' => [['id' => 'W2', 'title' => 'Attention is all you need', 'publication_year' => 2017, 'authorships' => [['author' => ['display_name' => 'Ashish Vaswani']]], 'cited_by_count' => 5]]]);
+        }
+
+        return Http::response(['results' => []]);
+    });
+    $list = "LeCun, Y., Bengio, Y., & Hinton, G. (2015). Deep learning. Nature, 521(7553), 436-444.\n\nVaswani, A. (2012). Attention is all you need. NeurIPS.\n\nNobody, X. (2020). A completely invented study of purple elephants. Journal of Nothing.";
+
+    $this->actingAs($this->member)->get(route('student.assistant.show', 'citations'))->assertOk()->assertSee('Check my references');
+    $this->actingAs($this->member)->post(route('student.citations.store'), ['list' => $list])->assertRedirect();
+    $check = CitationCheck::firstOrFail();
+    expect(collect($check->data['refs'])->pluck('status')->all())->toBe(['found', 'check', 'missing'])->and($check->data['counts']['found'])->toBe(1);
+
+    $this->actingAs($this->member)->get(route('student.citations.show', $check))->assertOk()->assertSee('Found, details match')->assertSee('Your reference says 2012, the record says 2017.')->assertSee('Not found');
+    $this->actingAs($this->member)->get(route('student.citations.show', $check))->assertSee('Download this result')->assertSee('Copy the record');
+    $pdf = $this->actingAs($this->member)->get(route('student.citations.download', [$check, 'pdf']));
+    $pdf->assertOk()->assertHeader('content-type', 'application/pdf');
+    expect(substr($pdf->getContent(), 0, 4))->toBe('%PDF');
+    $docx = $this->actingAs($this->member)->get(route('student.citations.download', [$check, 'docx', 'only' => 1]));
+    $docx->assertOk();
+    expect(substr($docx->getContent(), 0, 2))->toBe('PK');
+    $this->actingAs(User::factory()->create())->get(route('student.citations.download', [$check, 'pdf']))->assertNotFound();
+    $this->actingAs(User::factory()->create())->get(route('student.citations.show', $check))->assertNotFound();
+    $this->actingAs($this->member)->post(route('student.citations.store'), ['list' => ''])->assertSessionHasErrors('list');
+    $this->actingAs($this->member)->delete(route('student.citations.destroy', $check))->assertRedirect(route('student.assistant.show', 'citations'));
+    expect(CitationCheck::count())->toBe(0);
+});
+
+test('reference watch finds a retracted or corrected source once, lets the student dismiss it, and mails only if allowed', function () {
+    Notification::fake();
+    CompassSavedPaper::create(['user_id' => $this->member->id, 'openalex_id' => 'W111', 'title' => 'A retracted trial', 'year' => 2020, 'authors' => 'X', 'url' => 'https://doi.org/10.1000/retracted']);
+    CompassSavedPaper::create(['user_id' => $this->member->id, 'openalex_id' => 'W222', 'title' => 'A fine paper', 'year' => 2021, 'authors' => 'Y', 'url' => 'https://doi.org/10.2000/fine']);
+    Http::fake([
+        'api.openalex.org/*' => Http::response(['results' => [['id' => 'https://openalex.org/W111', 'doi' => 'https://doi.org/10.1000/retracted', 'is_retracted' => true], ['id' => 'https://openalex.org/W222', 'doi' => 'https://doi.org/10.2000/fine', 'is_retracted' => false]]]),
+        'api.crossref.org/*10.2000*' => Http::response(['message' => ['updated-by' => [['type' => 'correction', 'label' => 'Correction', 'updated' => ['date-time' => '2024-03-06T00:00:00Z']]]]]),
+        'api.crossref.org/*' => Http::response(['message' => []]),
+    ]);
+    $page = route('student.assistant.show', 'references');
+
+    $this->actingAs($this->member)->get($page)->assertOk()->assertSee('re-checked every week')->assertSee('2 papers');
+    $this->actingAs($this->member)->post(route('student.references.run'))->assertRedirect();
+    $alerts = ReferenceAlert::orderBy('kind')->get();
+    expect($alerts->pluck('kind')->all())->toBe(['corrected', 'retracted']);
+    Notification::assertSentTo($this->member, ReferenceWatchAlert::class);
+    $this->actingAs($this->member)->get($page)->assertSee('A retracted trial')->assertSee('Correction on record, 2024-03-06');
+
+    // Checking again is held back for an hour and never duplicates an alert.
+    $this->actingAs($this->member)->post(route('student.references.run'))->assertSessionHas('status');
+    expect(ReferenceAlert::count())->toBe(2);
+
+    $this->actingAs($this->member)->patch(route('student.references.dismiss', $alerts[1]))->assertRedirect();
+    $this->actingAs($this->member)->get($page)->assertSee('1 need attention');
+    $this->actingAs($this->member)->get($page.'?tab=dismissed')->assertSee('Bring it back');
+    $this->actingAs(User::factory()->create())->patch(route('student.references.dismiss', $alerts[0]))->assertNotFound();
+
+    $this->actingAs($this->member)->post(route('student.references.settings'), ['email' => '0'])->assertRedirect();
+    expect($this->member->fresh()->reference_watch_email)->toBeFalse();
 });

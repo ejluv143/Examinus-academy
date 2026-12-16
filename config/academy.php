@@ -7,6 +7,9 @@ return [
     // Times on consultations and exports are shown in this time zone (they are stored in UTC).
     'timezone' => env('ACADEMY_TIMEZONE', 'Asia/Manila'),
 
+    // Research Compass: free searches per student per day, for topic searches and for claim checks each. Students see a percentage, never this number.
+    'compass_limit' => (int) env('COMPASS_DAILY_LIMIT', 10),
+
     // Students must register with an address on this domain.
     'school_email_domain' => env('ACADEMY_SCHOOL_EMAIL_DOMAIN', 'sic.edu.ph'),
 

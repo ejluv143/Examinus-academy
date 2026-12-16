@@ -41,4 +41,7 @@ return [
         ],
     ],
 
+    // OpenAlex, the scholarly index behind Research Compass. The key is optional and raises the daily budget.
+    'openalex' => ['key' => env('OPENALEX_API_KEY')],
+
 ];

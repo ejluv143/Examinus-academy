@@ -21,6 +21,9 @@ use App\Http\Controllers\ModeController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ProfilePhotoController;
 use App\Http\Controllers\ProjectRegistryController;
+use App\Http\Controllers\Student\AssistantController;
+use App\Http\Controllers\Student\CitationCheckController;
+use App\Http\Controllers\Student\CompassController;
 use App\Http\Controllers\Student\ConsultationController as StudentConsultationController;
 use App\Http\Controllers\Student\DashboardController as StudentDashboardController;
 use App\Http\Controllers\Student\DiagramController;
@@ -32,10 +35,13 @@ use App\Http\Controllers\Student\PanelCommentsController;
 use App\Http\Controllers\Student\PeerEvaluationController;
 use App\Http\Controllers\Student\ProjectController;
 use App\Http\Controllers\Student\ProjectsController;
+use App\Http\Controllers\Student\ReferenceWatchController;
+use App\Http\Controllers\Student\ScopeCheckController;
 use App\Http\Controllers\Student\SubmissionController;
 use App\Http\Controllers\Student\TeamController;
 use App\Http\Controllers\SuperAdmin;
 use App\Http\Controllers\TermSelectionController;
+use App\Support\AssistantTools;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -62,6 +68,25 @@ Route::middleware(['auth', 'verified', 'role:student,faculty'])->prefix('message
 // Student area
 Route::middleware(['auth', 'verified', 'role:student'])->prefix('student')->name('student.')->group(function () {
     Route::get('/', StudentDashboardController::class)->name('dashboard');
+
+    Route::get('assistant/{tool}', [AssistantController::class, 'show'])->whereIn('tool', AssistantTools::LIVE)->name('assistant.show');
+
+    Route::get('assistant/compass/searches', [CompassController::class, 'index'])->name('compass.searches.index');
+    Route::get('assistant/compass/searches/{search}', [CompassController::class, 'open'])->name('compass.searches.show');
+    Route::post('assistant/compass/searches/{search}/save', [CompassController::class, 'save'])->name('compass.save');
+    Route::delete('assistant/compass/library/{saved}', [CompassController::class, 'unsave'])->name('compass.unsave');
+    Route::delete('assistant/compass/searches/{search}', [CompassController::class, 'destroy'])->name('compass.searches.destroy');
+    Route::post('assistant/citations', [CitationCheckController::class, 'store'])->middleware('throttle:10,1')->name('citations.store');
+    Route::get('assistant/citations/{check}', [CitationCheckController::class, 'open'])->whereNumber('check')->name('citations.show');
+    Route::get('assistant/citations/{check}/download/{format}', [CitationCheckController::class, 'download'])->whereNumber('check')->whereIn('format', ['pdf', 'docx'])->name('citations.download');
+    Route::delete('assistant/citations/{check}', [CitationCheckController::class, 'destroy'])->whereNumber('check')->name('citations.destroy');
+    Route::post('assistant/references/check', [ReferenceWatchController::class, 'run'])->middleware('throttle:6,1')->name('references.run');
+    Route::post('assistant/references/settings', [ReferenceWatchController::class, 'settings'])->name('references.settings');
+    Route::patch('assistant/references/alerts/{alert}', [ReferenceWatchController::class, 'dismiss'])->whereNumber('alert')->name('references.dismiss');
+    Route::post('assistant/scope', [ScopeCheckController::class, 'store'])->middleware('throttle:10,1')->name('scope.store');
+    Route::get('assistant/scope/{check}', [ScopeCheckController::class, 'open'])->whereNumber('check')->name('scope.show');
+    Route::delete('assistant/scope/{check}', [ScopeCheckController::class, 'destroy'])->whereNumber('check')->name('scope.destroy');
+    Route::post('assistant/compass', [CompassController::class, 'search'])->middleware('throttle:20,1')->name('compass.search');
 
     Route::get('team', [TeamController::class, 'show'])->name('team.show');
     Route::get('evaluation', [EvaluationViewController::class, 'index'])->name('evaluation.index');

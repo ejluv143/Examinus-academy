@@ -30,6 +30,8 @@ class User extends Authenticatable implements MustVerifyEmail
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'deactivated_at' => 'datetime',
+            'reference_watch_checked_at' => 'datetime',
+            'reference_watch_email' => 'boolean',
             'role' => UserRole::class,
             'extra_roles' => 'array',
         ];

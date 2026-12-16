@@ -653,3 +653,9 @@ header.bg-gradient-to-br a.bg-white:hover, header.bg-gradient-to-br button.bg-wh
     --color-tertiary-container: #f9a8d4;
     box-shadow: 0 8px 24px rgb(15 18 56 / 0.35);
 }
+
+/* Sidebar: the research assistant's sub-links, a thin rail with the active one marked */
+.sb-sub-list { margin: .125rem 0 .25rem 1.25rem; border-left: 2px solid var(--sb-line); display: flex; flex-direction: column; }
+.sb-sub-link { padding: .4rem .75rem; font-size: .875rem; color: var(--sb-text); border-left: 2px solid transparent; margin-left: -2px; transition: color .2s, border-color .2s; }
+.sb-sub-link:hover { color: var(--sb-text-strong); }
+.sb-sub-link.is-active { color: #fff; font-weight: 600; border-left-color: #ec5b9a; }

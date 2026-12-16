@@ -8,4 +8,20 @@
     ];
 @endphp
 
-<x-sidebar-shell :items="$items" section="Student" label="Student navigation" />
+@php
+    // The research assistant, in order: a tool with a group opens under that group's heading, the rest stand alone with a one-line help.
+    $helps = [];
+    $assistant = [];
+    foreach (\App\Support\AssistantTools::ALL as $key => [$title, , $group]) {
+        $leaf = ['label' => $title, 'help' => $helps[$key] ?? null, 'route' => 'student.assistant.show', 'params' => ['tool' => $key], 'soon' => ! in_array($key, \App\Support\AssistantTools::LIVE, true)];
+        if (! $group) {
+            $assistant[] = $leaf;
+        } elseif (($i = collect($assistant)->search(fn ($e) => ($e['label'] ?? null) === $group)) !== false) {
+            $assistant[$i]['children'][] = $leaf;
+        } else {
+            $assistant[] = ['label' => $group, 'children' => [$leaf]];
+        }
+    }
+@endphp
+
+<x-sidebar-shell :items="$items" section="Student" label="Student navigation" :assistant="$assistant" />
