@@ -62,7 +62,20 @@ class EvaluationViewController extends Controller
             'canScore' => false,
             'isPanelist' => false,
             'peer' => null,
+            'myResult' => $this->result($defense, $request),
         ]);
+    }
+
+    /** The student's own issued result, and how many revision comments the panel left on this defense. */
+    private function result(Defense $defense, Request $request): ?array
+    {
+        $grade = $defense->grades()->whereHas('member', fn ($q) => $q->where('user_id', $request->user()->id))->first();
+        if (! $grade) {
+            return null;
+        }
+        $findings = $defense->findings()->get();
+
+        return ['verdict' => $grade->verdict, 'total' => $grade->total, 'comments' => $findings->count(), 'open' => $findings->filter->isOpen()->count()];
     }
 
     private function team(Request $request)
