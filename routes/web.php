@@ -28,6 +28,7 @@ use App\Http\Controllers\Student\DocumentController as StudentDocumentController
 use App\Http\Controllers\Student\EvaluationViewController;
 use App\Http\Controllers\Student\InstrumentController;
 use App\Http\Controllers\Student\JournalController;
+use App\Http\Controllers\Student\PanelCommentsController;
 use App\Http\Controllers\Student\PeerEvaluationController;
 use App\Http\Controllers\Student\ProjectController;
 use App\Http\Controllers\Student\ProjectsController;
@@ -100,6 +101,7 @@ Route::middleware(['auth', 'verified', 'role:student'])->prefix('student')->name
     Route::post('instruments/{instrument}/share', [InstrumentController::class, 'share'])->name('instruments.share');
     Route::delete('instruments/{instrument}', [InstrumentController::class, 'destroy'])->name('instruments.destroy');
 
+    Route::get('panel-comments', PanelCommentsController::class)->name('panel-comments');
     Route::get('submissions', [SubmissionController::class, 'index'])->name('submissions.index');
     Route::get('submissions/comments', [SubmissionController::class, 'downloadAllComments'])->name('submissions.comments.all');
     Route::get('submissions/files/{version}', [SubmissionController::class, 'download'])->name('submissions.download');
