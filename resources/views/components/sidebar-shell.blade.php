@@ -1,4 +1,4 @@
-@props(['items', 'section', 'label' => 'Main navigation'])
+@props(['items', 'section', 'label' => 'Main navigation', 'assistant' => []])
 
 {{-- The shared sidebar frame: brand, grouped menu, and the signed-in person's card. Styles are the .sb-* rules in app.css. --}}
 <aside
@@ -35,6 +35,27 @@
                 </a>
             @endforeach
         </nav>
+
+        @if ($assistant)
+            {{-- Research assistant: a group opens to its tools; single tools carry a one-line help --}}
+            <p class="sb-section"><span>Research assistant</span></p>
+            <nav class="sb-nav" aria-label="Research assistant">
+                @foreach ($assistant as $entry)
+                    @if (isset($entry['children']) && collect($entry['children'])->every(fn ($c) => $c['soon'] ?? false))
+                        <div class="sb-link w-full cursor-not-allowed opacity-50" aria-disabled="true" title="Coming soon"><span class="flex-1 truncate pl-2">{{ $entry['label'] }}</span><span class="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider">Soon</span></div>
+                    @elseif (isset($entry['children']))
+                        @php $groupOn = collect($entry['children'])->contains(fn ($c) => request()->is('student/assistant/'.$c['params']['tool'].'*')); @endphp
+                        <div x-data="{ open: {{ $groupOn ? 'true' : 'false' }} }">
+                            <button type="button" @click="open = ! open" :aria-expanded="open" @class(['sb-link w-full text-left', 'is-active' => $groupOn])>
+                                <span class="flex-1 truncate pl-2">{{ $entry['label'] }}</span>
+                                <span class="material-symbols-outlined text-[18px] transition" :class="open && 'rotate-180'">expand_more</span>
+                            </button>
+                            <div x-show="open" x-cloak class="sb-sub-list">
+                                @foreach ($entry['children'] as $child)
+                                    @php $on = request()->is('student/assistant/'.$child['params']['tool'].'*'); @endphp
+                                    @if ($child['soon'] ?? false)<span class="sb-sub-link cursor-not-allowed opacity-50" aria-disabled="true" title="Coming soon">{{ $child['label'] }} <em class="ml-1 text-[10px] not-italic uppercase">Soon</em></span>@else
+                                    <a href="{{ route($child['route'], $child['params']) }}" @if ($on) aria-current="page" @endif @class(['sb-sub-link', 'is-active' => $on])>{{ $child['label'] }}</a>
+                                    @endif
     </div>
 
     {{-- The theme button sits just above the person's card; its menu opens upward. --}}
