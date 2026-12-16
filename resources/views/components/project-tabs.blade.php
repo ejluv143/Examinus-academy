@@ -30,7 +30,8 @@
                     <h2 class="min-w-0 max-w-full font-heading text-[30px] font-semibold leading-tight tracking-tight">{{ $project->title ?: 'Untitled proposal' }}</h2>
                     <span class="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 font-label-md text-label-md font-semibold"><span class="h-2 w-2 rounded-full bg-white"></span>{{ $project->status->label() }}</span>
                     @php $evalOn = request()->routeIs('student.evaluation.*'); @endphp
-                    <a href="{{ route('student.evaluation.index') }}" @if ($evalOn) aria-current="page" @endif class="ml-auto inline-flex items-center gap-1.5 rounded-full px-4 py-2 font-label-md text-label-md font-semibold transition {{ $evalOn ? 'bg-white text-primary shadow-md' : 'bg-white/15 text-on-primary hover:bg-white/25' }}"><span class="material-symbols-outlined text-[18px]" @if ($evalOn) style="font-variation-settings: 'FILL' 1" @endif>grading</span>Evaluation</a>
+                    <a href="{{ route('student.panel-comments') }}" target="_blank" class="ml-auto inline-flex items-center gap-1.5 rounded-full bg-white/15 px-4 py-2 font-label-md text-label-md font-semibold text-on-primary transition hover:bg-white/25"><span class="material-symbols-outlined text-[18px]">forum</span>Panel comments</a>
+                    <a href="{{ route('student.evaluation.index') }}" @if ($evalOn) aria-current="page" @endif class="inline-flex items-center gap-1.5 rounded-full px-4 py-2 font-label-md text-label-md font-semibold transition {{ $evalOn ? 'bg-white text-primary shadow-md' : 'bg-white/15 text-on-primary hover:bg-white/25' }}"><span class="material-symbols-outlined text-[18px]" @if ($evalOn) style="font-variation-settings: 'FILL' 1" @endif>grading</span>Evaluation</a>
                 </div>
             </div>
             {{-- A dock of pills: one row that spreads across the card; scrolls sideways on narrow screens instead of orphaning a tab --}}

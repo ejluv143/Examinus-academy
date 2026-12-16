@@ -60,6 +60,8 @@ Registration with a school email, then the student's own dashboard, team and pro
 
 After a defense verdict is issued, the student's **Evaluation** tab on the project page shows the same read-only evaluation sheet the coordinator sees, including the panel's revision comments. Nothing is shown before the verdict.
 
+The **Panel comments** button in the project header opens every reviewer comment on the team's files together with the score sheet's revision comments, as a printable page or a PDF laid out like the official evaluation form. Only the team's own project is shown.
+
 ## Contents
 
 - [Description](#description) · [Badges](#badges) · [Visuals](#visuals)

@@ -349,6 +349,20 @@ test('the team downloads the comments on all of its files as one PDF', function 
     expect(substr($res->getContent(), 0, 4))->toBe('%PDF');
 });
 
+test('the team prints or downloads the panel comments from the project header, other teams see none', function () {
+    $version = uploadFor($this->member);
+    $this->actingAs($this->adviser)->post(route('reviews.comment', $version), ['body' => 'Rewrite chapter two', 'page' => 12]);
+
+    $this->actingAs($this->member)->get(route('student.panel-comments'))->assertOk()
+        ->assertSee('Rewrite chapter two')->assertSee('SCORE SHEET COMMENTS');
+    $res = $this->actingAs($this->member)->get(route('student.panel-comments', ['download' => 1]));
+    $res->assertOk()->assertHeader('content-type', 'application/pdf');
+    expect(substr($res->getContent(), 0, 4))->toBe('%PDF');
+
+    $stranger = teamWith($this->term, 2)->activeMembers()->first()->user;
+    $this->actingAs($stranger)->get(route('student.panel-comments'))->assertOk()->assertDontSee('Rewrite chapter two');
+});
+
 test('the comment box posts on Enter and the workspace links to the printed report', function () {
     $version = uploadFor($this->member);
 
