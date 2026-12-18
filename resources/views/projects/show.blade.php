@@ -44,9 +44,9 @@
         @if ($fullView)
         {{-- The adviser and the coordinator work from tabs: one job at a time. --}}
         @php $firstStep = collect($milestones)->first(fn ($m) => $m['anchor'] !== 'proposal')['step'] ?? 2; @endphp
-        <div x-data="{ tab: sessionStorage.getItem('project-tab-{{ $team->id }}') || 'overview', step: {{ $firstStep }}, view: null, open(t, s = null) { this.tab = t; sessionStorage.setItem('project-tab-{{ $team->id }}', t); if (s) this.step = s; this.view = null; this.$nextTick(() => this.$refs.tabs.scrollIntoView({ behavior: 'smooth', block: 'start' })); } }" x-init="if (['proposal','files','forms','diagrams','journals'].includes(location.hash.slice(1))) tab = location.hash.slice(1)">
+        <div x-data="{ tab: sessionStorage.getItem('project-tab-{{ $team->id }}') || 'overview', step: {{ $firstStep }}, view: null, open(t, s = null) { this.tab = t; sessionStorage.setItem('project-tab-{{ $team->id }}', t); if (s) this.step = s; this.view = null; this.$nextTick(() => this.$refs.tabs.scrollIntoView({ behavior: 'smooth', block: 'start' })); } }" x-init="if (['proposal','files','forms','diagrams','journals','panel-comments'].includes(location.hash.slice(1))) tab = location.hash.slice(1)">
             <nav x-ref="tabs" class="sticky top-0 z-30 -mx-space-xs mt-space-lg flex gap-1 overflow-x-auto rounded-2xl bg-surface-container-lowest/90 p-1.5 shadow-sm ring-1 ring-outline-variant/40 backdrop-blur" aria-label="Project sections" role="tablist">
-                @foreach ([['overview', 'Overview', 'dashboard', 0], ['proposal', 'Proposal', 'description', $canDecide ? 1 : 0], ['files', 'Files', 'folder_open', $docsWaiting], ['forms', 'Forms', 'fact_check', $formsWaiting], ['diagrams', 'Diagrams', 'account_tree', 0], ['journals', 'Journals', 'edit_note', $journalsWaiting]] as [$key, $label, $icon, $count])
+                @foreach ([['overview', 'Overview', 'dashboard', 0], ['proposal', 'Proposal', 'description', $canDecide ? 1 : 0], ['files', 'Files', 'folder_open', $docsWaiting], ['forms', 'Forms', 'fact_check', $formsWaiting], ['diagrams', 'Diagrams', 'account_tree', 0], ['journals', 'Journals', 'edit_note', $journalsWaiting], ['panel-comments', 'Panel comments', 'forum', 0]] as [$key, $label, $icon, $count])
                     <button type="button" role="tab" @click="open('{{ $key }}')" :aria-selected="tab === '{{ $key }}'" :class="tab === '{{ $key }}' ? 'bg-primary text-on-primary shadow-sm' : 'text-on-surface hover:bg-surface-container'" class="inline-flex shrink-0 items-center gap-1.5 rounded-xl px-space-md py-space-xs font-label-md text-label-md font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
                         <span class="material-symbols-outlined text-[18px]">{{ $icon }}</span>{{ $label }}
                         @if ($count > 0)<span class="rounded-full px-1.5 text-[11px] font-bold leading-5" :class="tab === '{{ $key }}' ? 'bg-white/25 text-on-primary' : 'bg-amber-100 text-amber-900'">{{ $count }}</span>@endif
@@ -324,6 +324,19 @@
                         @endforeach
                     </ul>
                 @endif
+            </div>
+            {{-- Panel comments: every reviewer comment (files and issued score sheets) as the printable report, with Print and Download PDF. --}}
+            <div x-show="tab === 'panel-comments'" x-cloak role="tabpanel" class="mt-space-lg" aria-label="Panel comments">
+                <div class="flex flex-wrap items-center justify-between gap-space-sm">
+                    <p class="font-body-sm text-body-sm text-secondary">What the reviewers wrote on this team's files and score sheets, laid out like the official form.</p>
+                    <div class="flex flex-wrap gap-space-xs">
+                        <a href="{{ route('projects.panel-comments', $team) }}" target="_blank" class="inline-flex items-center gap-1 rounded-lg bg-surface-container-lowest px-space-md py-space-xs font-label-md text-label-md font-medium text-primary ring-1 ring-outline-variant/60 hover:bg-surface-container"><span class="material-symbols-outlined text-[18px]">print</span>Open to print</a>
+                        <a href="{{ route('projects.panel-comments', ['team' => $team, 'download' => 1]) }}" class="inline-flex items-center gap-1 rounded-lg bg-primary px-space-md py-space-xs font-label-md text-label-md font-medium text-on-primary hover:opacity-90"><span class="material-symbols-outlined text-[18px]">download</span>Download PDF</a>
+                    </div>
+                </div>
+                <div class="mt-space-sm overflow-hidden rounded-xl bg-white ring-1 ring-outline-variant/40" x-data="{ loaded: false }" x-effect="if (tab === 'panel-comments') loaded = true">
+                    <template x-if="loaded"><iframe src="{{ route('projects.panel-comments', ['team' => $team, 'embed' => 1]) }}" title="Panel comments" class="h-[80vh] w-full"></iframe></template>
+                </div>
             </div>
         </div>
         @else

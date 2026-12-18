@@ -372,6 +372,22 @@ test('the team prints or downloads the panel comments from the project header, o
     $this->actingAs($stranger)->get(route('student.panel-comments'))->assertOk()->assertDontSee('Rewrite chapter two');
 });
 
+test('a coordinator reads, prints and downloads the panel comments from the project page and the score sheet', function () {
+    $version = uploadFor($this->member);
+    $this->actingAs($this->adviser)->post(route('reviews.comment', $version), ['body' => 'Rewrite chapter two', 'page' => 12]);
+
+    $this->actingAs($this->coordinator)->get(route('projects.show', $this->team))->assertOk()->assertSee('Panel comments');
+    $this->actingAs($this->coordinator)->get(route('projects.panel-comments', $this->team))->assertOk()
+        ->assertSee('Rewrite chapter two')->assertSee('SCORE SHEET COMMENTS')->assertSee('Download PDF');
+    $res = $this->actingAs($this->coordinator)->get(route('projects.panel-comments', ['team' => $this->team, 'download' => 1]));
+    $res->assertOk()->assertHeader('content-type', 'application/pdf');
+    expect(substr($res->getContent(), 0, 4))->toBe('%PDF');
+
+    $defense = Defense::create(['team_id' => $this->team->id, 'kind' => 'proposal', 'scheduled_at' => now()->addDays(3), 'venue' => 'Hall A']);
+    $this->actingAs($this->coordinator)->get(route('evaluations.panel-comments', $defense))->assertOk()->assertSee('Rewrite chapter two');
+    $this->actingAs($this->coordinator)->get(route('evaluations.show', $defense))->assertOk()->assertSee('Comments (PDF)');
+});
+
 test('the comment box posts on Enter and the workspace links to the printed report', function () {
     $version = uploadFor($this->member);
 

@@ -30,6 +30,9 @@
             <div class="flex flex-wrap items-center gap-space-xs">
                 @if ($studentView ?? false)
                     <a href="{{ route('student.panel-comments') }}" target="_blank" class="inline-flex items-center gap-1 rounded-lg bg-surface-container-lowest px-space-md py-space-xs font-label-md text-label-md font-medium text-primary ring-1 ring-outline-variant/60 hover:bg-surface-container"><span class="material-symbols-outlined text-[18px]">forum</span>Panel comments</a>
+                @elseif ($review ?? false)
+                    <a href="{{ route('evaluations.panel-comments', $defense) }}" target="_blank" class="inline-flex items-center gap-1 rounded-lg bg-surface-container-lowest px-space-md py-space-xs font-label-md text-label-md font-medium text-primary ring-1 ring-outline-variant/60 hover:bg-surface-container"><span class="material-symbols-outlined text-[18px]">forum</span>Panel comments</a>
+                    <a href="{{ route('evaluations.panel-comments', ['defense' => $defense, 'download' => 1]) }}" class="inline-flex items-center gap-1 rounded-lg bg-surface-container-lowest px-space-md py-space-xs font-label-md text-label-md font-medium text-primary ring-1 ring-outline-variant/60 hover:bg-surface-container"><span class="material-symbols-outlined text-[18px]">download</span>Comments (PDF)</a>
                 @endif
                 <a href="{{ $formUrl }}" target="_blank" class="inline-flex items-center gap-1 rounded-lg bg-primary px-space-md py-space-xs font-label-md text-label-md font-medium text-on-primary hover:opacity-90"><span class="material-symbols-outlined text-[18px]">download</span>Download form (PDF)</a>
             </div>
@@ -43,6 +46,12 @@
                 <p class="font-body-md text-body-md text-secondary">{{ $defense->kindLabel() }} · {{ $defense->scheduled_at->format('M j, Y · g:i A') }} · {{ $defense->venue }}</p>
             </div>
             @if ($defense->kind === 'final')<a href="{{ (($studentView ?? false) ? route('student.defense.form', $defense) : route('evaluations.form', array_filter(['defense' => $defense, 'panelist' => $panelist->user_id ?? null]))) }}" target="_blank" class="inline-flex items-center gap-1 self-start rounded-lg bg-surface-container-lowest px-space-md py-space-xs font-label-md text-label-md font-medium text-on-surface ring-1 ring-outline-variant/60 transition-colors hover:bg-surface-container md:self-end"><span class="material-symbols-outlined text-[18px]">download</span>Download form (PDF)</a>@endif
+            @if (($review ?? false) && ! ($studentView ?? false))
+                <div class="flex flex-wrap items-center gap-space-xs self-start md:self-end">
+                    <a href="{{ route('evaluations.panel-comments', $defense) }}" target="_blank" class="inline-flex items-center gap-1 rounded-lg bg-surface-container-lowest px-space-md py-space-xs font-label-md text-label-md font-medium text-primary ring-1 ring-outline-variant/60 hover:bg-surface-container"><span class="material-symbols-outlined text-[18px]">forum</span>Panel comments</a>
+                    <a href="{{ route('evaluations.panel-comments', ['defense' => $defense, 'download' => 1]) }}" class="inline-flex items-center gap-1 rounded-lg bg-primary px-space-md py-space-xs font-label-md text-label-md font-medium text-on-primary hover:opacity-90"><span class="material-symbols-outlined text-[18px]">download</span>Comments (PDF)</a>
+                </div>
+            @endif
             <span class="inline-flex items-center gap-2 self-start rounded-full px-3 py-1 font-label-md text-label-md font-semibold ring-1 ring-outline-variant/60 md:self-end"><span class="h-2 w-2 rounded-full {{ $issued ? 'bg-emerald-500' : ($summary['ready'] ? 'bg-blue-500' : 'bg-amber-500') }}"></span>{{ $issued ? 'Verdict issued' : ($summary['ready'] ? 'Ready to issue' : 'In progress') }}</span>
         </div>
 
