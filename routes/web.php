@@ -138,6 +138,7 @@ Route::middleware(['auth', 'verified', 'permission:projects.view'])->prefix('pro
     Route::post('{team}/move', [ProjectRegistryController::class, 'move'])->name('move');
     Route::get('/', [ProjectRegistryController::class, 'index'])->name('index');
     Route::get('files/{version}', [ProjectRegistryController::class, 'download'])->name('download');
+    Route::get('{team}/panel-comments', [ProjectRegistryController::class, 'panelComments'])->name('panel-comments');
     Route::get('{team}', [ProjectRegistryController::class, 'show'])->name('show');
     Route::post('{team}/decision', [ProjectRegistryController::class, 'decide'])->middleware('role:faculty')->name('decide');
 });
@@ -167,6 +168,7 @@ Route::get('defense-schedules', DefenseScheduleController::class)
 Route::middleware(['auth', 'verified', 'permission:evaluations.view'])->prefix('evaluations')->name('evaluations.')->group(function () {
     Route::get('/', [EvaluationController::class, 'index'])->name('index');
     Route::get('{defense}/form', [EvaluationController::class, 'form'])->name('form');
+    Route::get('{defense}/panel-comments', [EvaluationController::class, 'panelComments'])->name('panel-comments');
     Route::get('{defense}', [EvaluationController::class, 'show'])->name('show');
     Route::post('{defense}/scores', [EvaluationController::class, 'save'])->name('save');
     Route::post('{defense}/verdict', [EvaluationController::class, 'issue'])->name('issue');

@@ -10,6 +10,7 @@ use App\Models\Term;
 use App\Services\FindingService;
 use App\Services\GradingService;
 use App\Services\PeerEvaluationService;
+use App\Services\ProjectService;
 use App\Support\FacultyMode;
 use App\Support\IsoQualityCriteria;
 use Illuminate\Http\RedirectResponse;
@@ -119,6 +120,23 @@ class EvaluationController extends Controller
             'summary' => ['students' => []],
             'values' => [],
             'back' => route('student.dashboard'),
+        ]);
+    }
+
+    /** Every reviewer comment for the defense's team (file comments and issued score-sheet findings): a printable page, or a PDF with ?download=1. */
+    public function panelComments(Request $request, Defense $defense, ProjectService $projects)
+    {
+        $this->authorize('evaluate', $defense);
+        $team = $defense->team()->with('term')->firstOrFail();
+        ['project' => $project, 'sections' => $sections, 'defenses' => $defenses] = $this->panelCommentsFor($team, $projects);
+
+        if ($request->boolean('download')) {
+            return $this->commentsPdf($team, $sections, 'All reviewers and score sheets', 'panel', $defenses);
+        }
+
+        return view('student.panel-comments', [
+            'team' => $team, 'project' => $project, 'sections' => $sections, 'defenses' => $defenses,
+            'downloadUrl' => route('evaluations.panel-comments', ['defense' => $defense, 'download' => 1]),
         ]);
     }
 

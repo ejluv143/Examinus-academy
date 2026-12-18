@@ -85,6 +85,24 @@ class ProjectRegistryController extends Controller
         ]);
     }
 
+    /** Every reviewer comment for the team, for the project page's Panel comments tab: a printable page, or a PDF with ?download=1. */
+    public function panelComments(Request $request, Team $team)
+    {
+        $this->authorize('view', $team);
+        $team->loadMissing('term');
+        ['project' => $project, 'sections' => $sections, 'defenses' => $defenses] = $this->panelCommentsFor($team, $this->projects);
+
+        if ($request->boolean('download')) {
+            return $this->commentsPdf($team, $sections, 'All reviewers and score sheets', 'panel', $defenses);
+        }
+
+        return view('student.panel-comments', [
+            'team' => $team, 'project' => $project, 'sections' => $sections, 'defenses' => $defenses,
+            'downloadUrl' => route('projects.panel-comments', ['team' => $team, 'download' => 1]),
+            'embed' => $request->boolean('embed'),
+        ]);
+    }
+
     /** Moving a team between terms (capstone or system defense) is the coordinator's call. */
     private function canMove(User $user): bool
     {

@@ -16,10 +16,10 @@
     </style>
 </head>
 <body>
-<div class="page">
+<div class="page" @if ($embed ?? false) style="padding-top:12px" @endif>
     <div class="bar">
         <button type="button" onclick="window.print()">Print</button>
-        <a href="{{ route('student.panel-comments', ['download' => 1]) }}">Download PDF</a>
+        <a href="{{ $downloadUrl ?? route('student.panel-comments', ['download' => 1]) }}">Download PDF</a>
     </div>
     @include('student._panel-comments-sheet', ['pdf' => false])
 </div>

@@ -296,6 +296,8 @@ Panelists see the documents and project page of each team whose defense they sit
 
 **Printed review comments.** **Print comments** opens `/document-reviews/{version}/print` with a Print or save as PDF button. A panelist in panel mode prints only their own comments; students, advisers and coordinators print everyone's. The report has no replies.
 
+**Panel comments for coordinators.** The same report students get (the comments on every uploaded file and the revision comments of each issued score sheet, laid out like the official form) is also on the coordinator's and adviser's side. The team's project page has a **Panel comments** tab (`/projects/{team}/panel-comments`) that shows it inline with **Open to print** and **Download PDF**, and every defense's evaluation page has **Panel comments** and **Comments (PDF)** buttons (`/evaluations/{defense}/panel-comments`, in the final, proposal and system layouts). `?download=1` returns the PDF on both. The code follows the Pint style the CI checks.
+
 These interactions change only what is on the screen. Nothing is saved until phase 1 and later phases land.
 
 ### Notifications
