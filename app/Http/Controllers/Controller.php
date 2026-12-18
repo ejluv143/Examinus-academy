@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Defense;
+use App\Models\Project;
 use App\Models\Team;
 use App\Services\ProjectService;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -19,7 +20,7 @@ abstract class Controller
      * Everything the reviewers wrote for a team: the latest file's comments per document, and the findings of each defense
      * score sheet that has an issued verdict.
      *
-     * @return array{project: \App\Models\Project, sections: Collection, defenses: Collection}
+     * @return array{project: Project, sections: Collection, defenses: Collection}
      */
     protected function panelCommentsFor(Team $team, ProjectService $projects): array
     {
