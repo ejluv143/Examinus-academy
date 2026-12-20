@@ -87,12 +87,28 @@
                             @endunless
                         </div>
                     </div>
-                    <form x-show="pw" x-cloak x-transition.duration.200ms method="POST" action="{{ route('super-admin.users.password', $u) }}" class="flex flex-wrap items-center gap-space-xs">
-                        @csrf @method('PUT')
-                        <label for="pw-{{ $u->id }}" class="sr-only">New password for {{ $u->name }}</label>
-                        <input id="pw-{{ $u->id }}" type="password" name="password" required autocomplete="new-password" placeholder="New password" class="min-w-64 rounded-lg border-0 bg-surface-container-low px-space-sm py-space-xs font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary">
-                        <button class="rounded-full bg-primary px-space-md py-1.5 font-label-md text-label-md font-semibold text-on-primary">Set password</button>
-                    </form>
+                    {{-- Floating card for setting a new password, with a show/hide eye. --}}
+                    <template x-teleport="body">
+                        <div x-show="pw" x-cloak x-transition.opacity.duration.150ms @keydown.escape.window="pw = false" class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-space-md" @click.self="pw = false" role="dialog" aria-modal="true" aria-labelledby="pw-title-{{ $u->id }}">
+                            <form x-data="{ show: false }" method="POST" action="{{ route('super-admin.users.password', $u) }}" class="w-full max-w-md rounded-2xl bg-surface-container-lowest p-space-lg shadow-2xl">
+                                @csrf @method('PUT')
+                                <h3 id="pw-title-{{ $u->id }}" class="font-headline-sm text-headline-sm text-on-surface">Reset password</h3>
+                                <p class="mt-1 font-body-sm text-body-sm text-secondary">Set a new password for {{ $u->name }} ({{ $u->email }}).</p>
+                                <label for="pw-{{ $u->id }}" class="sr-only">New password for {{ $u->name }}</label>
+                                <div class="relative mt-space-md">
+                                    <input id="pw-{{ $u->id }}" x-bind:type="show ? 'text' : 'password'" type="password" name="password" required autocomplete="new-password" placeholder="New password" class="w-full rounded-lg border-0 bg-surface-container-low py-space-xs pl-space-sm pr-11 font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary">
+                                    <button type="button" @click="show = ! show" x-bind:aria-label="show ? 'Hide password' : 'Show password'" x-bind:aria-pressed="show" class="absolute inset-y-0 right-0 flex items-center px-3 text-secondary hover:text-on-surface">
+                                        <svg x-show="! show" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M2.04 12.32a1 1 0 0 1 0-.64C3.42 8.2 7.36 5 12 5s8.58 3.2 9.96 6.68a1 1 0 0 1 0 .64C20.58 15.8 16.64 19 12 19s-8.58-3.2-9.96-6.68Z"/><circle cx="12" cy="12" r="3"/></svg>
+                                        <svg x-show="show" x-cloak class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3l18 18M10.58 10.58a2 2 0 0 0 2.84 2.84M9.88 5.09A9.7 9.7 0 0 1 12 5c4.64 0 8.58 3.2 9.96 6.68a1 1 0 0 1 0 .64 10.5 10.5 0 0 1-3.04 4.2M6.23 6.23A10.45 10.45 0 0 0 2.04 11.68a1 1 0 0 0 0 .64C3.42 15.8 7.36 19 12 19c1.7 0 3.3-.43 4.7-1.18"/></svg>
+                                    </button>
+                                </div>
+                                <div class="mt-space-md flex justify-end gap-space-xs">
+                                    <button type="button" @click="pw = false" class="rounded-full px-space-md py-1.5 font-label-md text-label-md font-semibold text-secondary hover:bg-surface-container">Cancel</button>
+                                    <button class="rounded-full bg-primary px-space-md py-1.5 font-label-md text-label-md font-semibold text-on-primary">Set password</button>
+                                </div>
+                            </form>
+                        </div>
+                    </template>
                 </li>
             @empty
                 <li class="py-space-md font-body-md text-body-md text-secondary">No accounts match.</li>
