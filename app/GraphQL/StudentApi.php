@@ -25,6 +25,7 @@ use App\Services\SubmissionService;
 use App\Services\TeamService;
 use App\Support\Markdown;
 use GraphQL\Error\Error;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
@@ -394,6 +395,15 @@ class StudentApi
             return $action();
         } catch (RuleViolation $e) {
             throw new Error($e->getMessage(), previous: $e);
+        } catch (QueryException $e) {
+            // Without this the page only says "Internal server error". Keep the real cause in the log.
+            report($e);
+
+            throw new Error(
+                (string) $e->getCode() === '22001'
+                    ? 'One of the fields is too long to save. Shorten the longest one and save again.'
+                    : 'We could not save your changes. Please try again in a moment. If it keeps happening, tell your adviser or coordinator.',
+            );
         }
     }
 

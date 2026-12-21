@@ -43,7 +43,7 @@
                     <div class="space-y-space-md md:col-span-8">
                         <div>
                             <label for="title" class="font-label-md text-[13px] font-medium text-on-surface">Project title</label><span x-show="flagged('Title')" x-cloak class="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">Revise this</span>
-                            <input id="title" x-model="form.title" maxlength="255" class="mt-1 w-full rounded-lg border-0 bg-surface-container-low px-space-sm py-space-sm font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-70">
+                            <input id="title" x-model="form.title" maxlength="500" class="mt-1 w-full rounded-lg border-0 bg-surface-container-low px-space-sm py-space-sm font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-70">
                         </div>
                         <div>
                             <label for="client" class="font-label-md text-[13px] font-medium text-on-surface">Client</label><span x-show="flagged('Client')" x-cloak class="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">Revise this</span>
