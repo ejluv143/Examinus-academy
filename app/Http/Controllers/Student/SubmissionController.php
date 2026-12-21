@@ -7,9 +7,9 @@ use App\Models\DocumentVersion;
 use App\Models\Term;
 use App\Services\ProjectService;
 use App\Services\SubmissionService;
+use App\Support\FileDownload;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * The submissions page and the private file download. The catalogue and uploads go through the
@@ -32,13 +32,13 @@ class SubmissionController extends Controller
         return view('student.submissions', ['project' => $project, 'team' => $team, 'maxMb' => round(config('academy.upload_max_kb') / 1024)]);
     }
 
-    public function download(DocumentVersion $version): StreamedResponse
+    public function download(Request $request, DocumentVersion $version): Response
     {
         $this->authorize('view', $version);
 
         abort_unless($version->fileExists(), 404);
 
-        return Storage::disk('local')->download($version->path, $version->downloadName());
+        return FileDownload::send($request, $version->path, $version->downloadName());
     }
 
     /** Everything the reviewers wrote on this file, as a printable report, or as a PDF download. */

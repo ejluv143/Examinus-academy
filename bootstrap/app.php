@@ -5,6 +5,7 @@ use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\EnsureUserHasPermission;
 use App\Http\Middleware\EnsureUserHasRole;
 use App\Http\Middleware\LogRequests;
+use App\Http\Middleware\PrivatePageCache;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -29,6 +30,9 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // A per-person (or per-address) baseline on every page and Livewire call; see App\Support\RateLimits.
         $middleware->appendToGroup('web', 'throttle:web');
+
+        // Signed-in pages: private, revalidated with an ETag (304 when unchanged).
+        $middleware->appendToGroup('web', PrivatePageCache::class);
 
         // One line per request for the super admin Logs page.
         $middleware->appendToGroup('web', LogRequests::class);

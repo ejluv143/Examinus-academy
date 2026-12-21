@@ -19,13 +19,13 @@ use App\Services\ConsultationService;
 use App\Services\ProjectService;
 use App\Services\TeamService;
 use App\Support\FacultyMode;
+use App\Support\FileDownload;
 use App\Support\InstrumentScores;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * The staff side of projects: the registry of the term's teams and one team's whole capstone.
@@ -279,12 +279,12 @@ class ProjectRegistryController extends Controller
         return back()->with('status', $data['decision'] === 'approve' ? 'Proposal approved.' : 'Sent back to the team for revision.');
     }
 
-    public function download(DocumentVersion $version): StreamedResponse
+    public function download(Request $request, DocumentVersion $version): Response
     {
         $this->authorize('view', $version);
         abort_unless($version->fileExists(), 404);
 
-        return Storage::disk('local')->download($version->path, $version->downloadName());
+        return FileDownload::send($request, $version->path, $version->downloadName());
     }
 
     /**

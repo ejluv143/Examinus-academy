@@ -7,6 +7,7 @@ use App\Models\Event;
 use App\Models\Instrument;
 use App\Models\Term;
 use App\Services\ProjectService;
+use App\Support\FileDownload;
 use App\Support\InstrumentScores;
 use App\Support\InstrumentTemplates;
 use Illuminate\Http\JsonResponse;
@@ -15,7 +16,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * The test and research forms: a team fills them in here, or uploads a finished file, and prints from here.
@@ -164,12 +165,12 @@ class InstrumentController extends Controller
         ]);
     }
 
-    public function file(Instrument $instrument): StreamedResponse
+    public function file(Request $request, Instrument $instrument): Response
     {
         $this->authorize('view', $instrument);
         abort_unless($instrument->isUpload() && $instrument->file_path && Storage::disk('local')->exists($instrument->file_path), 404);
 
-        return Storage::disk('local')->download($instrument->file_path, $instrument->original_name);
+        return FileDownload::send($request, $instrument->file_path, $instrument->original_name);
     }
 
     /** @return array<string, mixed> */
