@@ -210,6 +210,7 @@ test('after the verdict nothing can change', function () {
 });
 
 test('a proposal needs the adviser and peer parts too', function () {
+    legacyProposalParts();
     $proposal = Defense::create(['team_id' => $this->team->id, 'kind' => 'proposal', 'scheduled_at' => now()->addDays(2), 'venue' => 'Hall B']);
     $panel = panelFor($proposal, $this->coordinator);
     $ids = $this->team->activeMembers()->pluck('id');
@@ -280,6 +281,7 @@ test('the coordinator still sees every score and result', function () {
 });
 
 test('the adviser enters both the adviser and the peer part of a proposal', function () {
+    legacyProposalParts();
     $proposal = Defense::create(['team_id' => $this->team->id, 'kind' => 'proposal', 'scheduled_at' => now()->addDays(2), 'venue' => 'Hall C']);
 
     expect($this->service->partsFor($proposal, $this->adviser))->toBe(['adviser', 'peer'])->and($this->service->partsFor($proposal, $this->coordinator))->toBe([]);

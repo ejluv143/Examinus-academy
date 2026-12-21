@@ -1,4 +1,4 @@
-{{-- The official Capstone Final Defense Evaluation Form (SIC), laid out like the paper copy. --}}
+{{-- The official Capstone Final Defense Evaluation Form (SIC), also used for proposal hearings, laid out like the paper copy. --}}
 @php
     $students = $team->activeMembers->values();
     $project = $team->project;
@@ -34,7 +34,7 @@
         <img src="{{ asset('images/bsit-logo.png') }}" alt="School of Information Technology seal" class="h-16 w-16 object-contain">
     </div>
 
-    <h1 class="mt-4 text-center text-[15px] font-bold">EVALUATION FOR CAPSTONE FINAL DEFENSE</h1>
+    <h1 class="mt-4 text-center text-[15px] font-bold">EVALUATION FOR CAPSTONE {{ $defense->kind === 'proposal' ? 'PROPOSAL' : 'FINAL' }} DEFENSE</h1>
 
     <div class="mt-1 overflow-x-auto">
         <table class="w-full min-w-[36rem] border-collapse">

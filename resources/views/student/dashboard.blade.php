@@ -127,7 +127,7 @@
                             <div class="mt-1 font-heading text-[19px] font-semibold">{{ $hearing->scheduled_at->format('l, M j · g:i A') }}</div>
                             <div class="font-body-md text-body-md opacity-80">{{ $hearing->venue }}</div>
                             <div class="mt-space-xs font-body-sm text-body-sm opacity-75">@if ($hearing->panel->isEmpty())Panel to be announced @else Panel: {{ $hearing->panel->map(fn ($m) => $m->user->name)->implode(', ') }} @endif</div>
-                            @if ($hearing->kind === 'final')<a href="{{ route('student.defense.form', $hearing) }}" target="_blank" class="mt-space-sm inline-flex items-center gap-1 font-label-md text-label-md font-semibold underline underline-offset-2"><span class="material-symbols-outlined text-[18px]">download</span>Evaluation form (PDF)</a>@endif
+                            @if (in_array($hearing->kind, ['proposal', 'final'], true))<a href="{{ route('student.defense.form', $hearing) }}" target="_blank" class="mt-space-sm inline-flex items-center gap-1 font-label-md text-label-md font-semibold underline underline-offset-2"><span class="material-symbols-outlined text-[18px]">download</span>Evaluation form (PDF)</a>@endif
                         </div>
                     </div>
                 </section>

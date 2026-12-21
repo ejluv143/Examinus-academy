@@ -14,6 +14,7 @@ use App\Services\PeerEvaluationService;
 use App\Services\ProjectService;
 
 beforeEach(function () {
+    legacyProposalParts();
     $this->term = openTerm();
     $this->team = teamWith($this->term, 3);
     [$this->a, $this->b, $this->c] = $this->team->activeMembers()->with('user')->orderBy('id')->get()->all();

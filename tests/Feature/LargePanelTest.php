@@ -76,18 +76,19 @@ test('the approval sheet works without an adviser and gives each extra member a 
     expect($keys)->toBe(['itso_manager', 'research_facilitator', 'panel_chair', 'panel_member_1', 'panel_member_2', 'panel_member_3', 'panel_member_4', 'program_head']);
 });
 
-test('the final defense evaluation form opens with the defense details and is final only', function () {
+test('the final defense evaluation form opens with the defense details and also opens for a proposal', function () {
     $this->actingAs($this->coordinator)->get(route('evaluations.form', $this->defense))->assertOk()
         ->assertSee('EVALUATION FOR CAPSTONE FINAL DEFENSE')->assertSee('Hall A')->assertSee($this->team->activeMembers()->first()->user->name)
         ->assertSee('Formula for 60% Contribution')->assertSee('NOT ACCEPTED')->assertSee('Below 65');
 
     $proposal = Defense::create(['team_id' => $this->team->id, 'kind' => 'proposal', 'scheduled_at' => now()->addDay(), 'venue' => 'Hall B']);
-    $this->actingAs($this->coordinator)->get(route('evaluations.form', $proposal))->assertNotFound();
+    $this->actingAs($this->coordinator)->get(route('evaluations.form', $proposal))->assertOk()->assertSee('EVALUATION FOR CAPSTONE PROPOSAL DEFENSE');
     auth()->logout();
     $this->get(route('evaluations.form', $this->defense))->assertRedirect('/login');
 });
 
 test('the adviser can also sit on their own team\'s panel and keeps both sets of score parts and both signature lines', function () {
+    legacyProposalParts();
     $adviser = User::factory()->faculty()->create(['name' => 'Dr. Both']);
     ProjectStaff::create(['project_id' => app(ProjectService::class)->forTeam($this->team)->id, 'user_id' => $adviser->id, 'type' => 'adviser']);
     $proposal = Defense::create(['team_id' => $this->team->id, 'kind' => 'proposal', 'scheduled_at' => now()->addDays(3), 'venue' => 'Hall P']);

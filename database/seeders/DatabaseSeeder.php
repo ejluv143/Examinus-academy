@@ -69,6 +69,11 @@ class DatabaseSeeder extends Seeder
      */
     private function seedPeerCriteria(): void
     {
+        // A proposal is scored on the final defense's parts and has no peer part, so there is nothing to load.
+        if (! collect(config('grading.kinds.proposal.parts'))->contains('key', 'peer')) {
+            return;
+        }
+
         $criteria = app(CriteriaService::class);
 
         if ($criteria->for('proposal', 'peer')->isNotEmpty()

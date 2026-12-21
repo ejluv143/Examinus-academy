@@ -77,6 +77,7 @@ test('the seeder does not put a student back on the team they left', function ()
 });
 
 test('the seeder loads the peer evaluation criteria once and does not bring them back after they were removed', function () {
+    legacyProposalParts();
     $this->seed();
     $criteria = app(CriteriaService::class);
     expect($criteria->isUsable('proposal', 'peer'))->toBeTrue();
