@@ -64,7 +64,10 @@ new #[Layout('layouts.guest')] class extends Component
             <x-input-error :messages="$errors->get('email')" class="mt-2" />
         </div>
 
-        <div class="flex items-center justify-end mt-4">
+        <div class="flex items-center justify-between mt-4">
+            <a href="{{ route('login') }}" wire:navigate class="inline-flex items-center gap-1 font-label-md text-[13px] font-medium text-primary hover:underline">
+                <span class="material-symbols-outlined text-[18px]">arrow_back</span>{{ __('Back to log in') }}
+            </a>
             <x-primary-button>
                 {{ __('Email Password Reset Link') }}
             </x-primary-button>

@@ -151,6 +151,7 @@ After changing `composer.lock` or `package-lock.json`, set `vendorHash` and the 
 - **Storage outage:** if the bucket cannot be reached or refuses the request, the document review page shows "This file is no longer on the server." instead of a server error, and the log records the reason ("Could not check the document file in storage") on one line, with the exception chain listed under `chain` (Refs #144, #146).
 - **Panel score sheet:** a panel member's team page has a Score sheet card that opens the defense's score sheet inline (the same form as Evaluations, without the app menus). The final defense sheet follows the official Capstone Final Defense Evaluation Form: per-criterion points (output 25/25/10, oral 10/5/5, skills 20), part totals, the grand total and the verdict. The panel's document viewer fills the screen in full screen mode and opens PDFs without the thumbnail strip.
 - **Icons:** Material Symbols load from Google Fonts, so the pages need internet access for icons. Self-hosting is tracked as an issue.
+- **Back to log in:** the forgot-password page has a Back to log in link next to the Email Password Reset Link button.
 - **Show password:** the register and reset-password forms have an eye button on the password and confirm fields that shows or hides what you typed (`resources/views/components/password-input.blade.php`, the same toggle the sign-in page uses).
 
 ## Usage
