@@ -7,7 +7,7 @@
     };
     $fmt = fn ($n) => $n === null ? '—' : rtrim(rtrim(number_format($n, 2), '0'), '.');
     // Proposal and final defenses are laid out like the official form whether its parts use the form's items or the coordinator's criteria.
-    $usePaper = in_array($defense->kind, ['proposal', 'final'], true);
+    $usePaper = in_array($defense->kind, ['proposal', 'final'], true) && collect($profile['parts'])->contains('key', 'output');
 @endphp
     <div class="mx-auto w-full {{ ($studentView ?? false) ? 'max-w-6xl' : 'max-w-5xl' }} px-space-lg py-space-xl">
         @unless (($embed ?? false) || ($studentView ?? false))

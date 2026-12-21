@@ -110,6 +110,7 @@ test('a verdict that sends the team back does not lead to an approval sheet', fu
 });
 
 test('a proposal needs the Approved or Approved with Revisions verdict and uses D8', function () {
+    legacyProposalParts();
     $defense = issuedDefense($this, 'proposal');   // 55 + 28 + 9 = 92: Approved
 
     $state = $this->approvals->state($defense);

@@ -83,3 +83,16 @@ function teamWith(Term $term, int $size = 3): Team
 
     return $team->fresh();
 }
+
+/**
+ * Proposal hearings are scored on the final defense's parts. A few tests cover the old proposal parts (manuscript, adviser and
+ * peer) and the peer evaluation that hangs on them, so they put that profile back for the test.
+ */
+function legacyProposalParts(): void
+{
+    config(['grading.kinds.proposal.parts' => [
+        ['key' => 'manuscript', 'label' => 'Manuscript criteria and ratings', 'max' => 60, 'shared' => true, 'by' => 'panel'],
+        ['key' => 'adviser', 'label' => "Adviser's evaluation", 'max' => 30, 'shared' => false, 'by' => 'adviser'],
+        ['key' => 'peer', 'label' => 'Peer evaluation', 'max' => 10, 'shared' => false, 'by' => 'adviser'],
+    ]]);
+}

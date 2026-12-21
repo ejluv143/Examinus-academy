@@ -205,6 +205,7 @@ test('a defense scored before criteria existed stays on single scores', function
 });
 
 test('criteria apply to per-student parts too', function () {
+    legacyProposalParts();
     $proposal = Defense::create(['team_id' => $this->team->id, 'kind' => 'proposal', 'scheduled_at' => now()->addDays(2), 'venue' => 'Hall B']);
     $this->criteria->add('proposal', 'adviser', 'Initiative', 50, null, null, null, $this->coordinator);
     $this->criteria->add('proposal', 'adviser', 'Quality of work', 50, null, null, null, $this->coordinator);
@@ -375,7 +376,7 @@ test('a student on the team can download the blank evaluation form, with no pane
     $this->actingAs(User::factory()->student()->create())->get(route('student.defense.form', $this->final))->assertForbidden();
     $this->actingAs($this->panel[0])->get(route('student.defense.form', $this->final))->assertForbidden();
     $proposal = Defense::create(['team_id' => $this->team->id, 'kind' => 'proposal', 'scheduled_at' => now()->addDay(), 'venue' => 'Hall B']);
-    $this->actingAs($member->user)->get(route('student.defense.form', $proposal))->assertNotFound();
+    $this->actingAs($member->user)->get(route('student.defense.form', $proposal))->assertOk()->assertSee('EVALUATION FOR CAPSTONE PROPOSAL DEFENSE');
 });
 
 test('once every score is in, the official output table can still be filled in and its points replace that panelist\'s ratings', function () {
@@ -418,6 +419,7 @@ test('an adviser reads the panel results, read-only, with each panelist to pick'
 // ---- names and weights of a whole part ----------------------------------------------------------------
 
 test('the coordinator renames criteria and moves weight between them in one save', function () {
+    legacyProposalParts();
     $this->criteria->loadDefaults('proposal', 'peer', $this->coordinator);
     $criteria = $this->criteria->for('proposal', 'peer');
     $changes = $criteria->mapWithKeys(fn ($c) => [$c->id => ['label' => $c->label, 'weight' => $c->weight]])->all();
@@ -436,6 +438,7 @@ test('the coordinator renames criteria and moves weight between them in one save
 });
 
 test('names and weights of a part are saved together or not at all', function () {
+    legacyProposalParts();
     $this->criteria->loadDefaults('proposal', 'peer', $this->coordinator);
     $criteria = $this->criteria->for('proposal', 'peer');
     $changes = $criteria->mapWithKeys(fn ($c) => [$c->id => ['label' => $c->label, 'weight' => $c->weight]])->all();
