@@ -84,7 +84,7 @@ class EvaluationController extends Controller
     public function form(Request $request, Defense $defense)
     {
         $this->authorize('evaluate', $defense);
-        abort_unless($defense->kind === 'final', 404);
+        abort_unless(in_array($defense->kind, ['proposal', 'final'], true), 404);
         $defense->load(['team.term', 'team.project', 'team.activeMembers.user']);
         $panelist = $this->panelistOf($request, $defense);
 
@@ -94,9 +94,9 @@ class EvaluationController extends Controller
             'team' => $defense->team,
             'project' => $defense->team->project,
             'students' => $defense->team->activeMembers->values(),
-            'bands' => $this->grading->profile('final')['bands'],
+            'bands' => $this->grading->profile($defense->kind)['bands'],
             // The page's scores, so the printed form shows what the page shows: the viewer's own item scores and the panel's totals.
-            'profile' => $this->grading->profile('final'),
+            'profile' => $this->grading->profile($defense->kind),
             'summary' => $panelist ? $this->grading->summaryFor($defense, $panelist->user) : $this->grading->summary($defense),
             'values' => $this->grading->mine($defense, $panelist ? $panelist->user : $request->user()),
         ]);
@@ -105,10 +105,10 @@ class EvaluationController extends Controller
     /** The blank official form for the students on the team. Panel scores stay private until the coordinator releases the grades. */
     public function studentForm(Defense $defense)
     {
-        abort_unless($defense->kind === 'final', 404);
+        abort_unless(in_array($defense->kind, ['proposal', 'final'], true), 404);
         $this->authorize('downloadForm', $defense);
         $defense->load(['team.term', 'team.project', 'team.activeMembers.user']);
-        $profile = $this->grading->profile('final');
+        $profile = $this->grading->profile($defense->kind);
 
         return view('evaluations.form', [
             'defense' => $defense,

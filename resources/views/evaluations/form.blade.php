@@ -38,7 +38,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex">
-    <title>Evaluation for Capstone Final Defense · Team {{ $team->alias }}</title>
+    <title>Evaluation for Capstone {{ $defense->kind === 'proposal' ? 'Proposal' : 'Final' }} Defense · Team {{ $team->alias }}</title>
     <style>
         @page { size: A4; margin: 14mm 14mm 14mm; }
         * { box-sizing: border-box; }
@@ -97,7 +97,7 @@
             <img src="{{ asset('images/bsit-logo.png') }}" alt="School of Information Technology seal">
         </div>
 
-        <h1>EVALUATION FOR CAPSTONE FINAL DEFENSE</h1>
+        <h1>EVALUATION FOR CAPSTONE {{ $defense->kind === 'proposal' ? 'PROPOSAL' : 'FINAL' }} DEFENSE</h1>
 
         <table class="hdr">
             <tr>

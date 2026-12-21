@@ -6,8 +6,8 @@
         default => 'bg-error-container text-on-error-container',
     };
     $fmt = fn ($n) => $n === null ? '—' : rtrim(rtrim(number_format($n, 2), '0'), '.');
-    // A final defense is laid out like the official form whether its parts use the form's items or the coordinator's criteria.
-    $usePaper = $defense->kind === 'final';
+    // Proposal and final defenses are laid out like the official form whether its parts use the form's items or the coordinator's criteria.
+    $usePaper = in_array($defense->kind, ['proposal', 'final'], true);
 @endphp
     <div class="mx-auto w-full {{ ($studentView ?? false) ? 'max-w-6xl' : 'max-w-5xl' }} px-space-lg py-space-xl">
         @unless (($embed ?? false) || ($studentView ?? false))
@@ -45,7 +45,7 @@
                 <h1 class="mt-0.5 font-heading text-[28px] font-semibold leading-tight tracking-tight text-on-surface">Team {{ $team->alias }}</h1>
                 <p class="font-body-md text-body-md text-secondary">{{ $defense->kindLabel() }} · {{ $defense->scheduled_at->format('M j, Y · g:i A') }} · {{ $defense->venue }}</p>
             </div>
-            @if ($defense->kind === 'final')<a href="{{ (($studentView ?? false) ? route('student.defense.form', $defense) : route('evaluations.form', array_filter(['defense' => $defense, 'panelist' => $panelist->user_id ?? null]))) }}" target="_blank" class="inline-flex items-center gap-1 self-start rounded-lg bg-surface-container-lowest px-space-md py-space-xs font-label-md text-label-md font-medium text-on-surface ring-1 ring-outline-variant/60 transition-colors hover:bg-surface-container md:self-end"><span class="material-symbols-outlined text-[18px]">download</span>Download form (PDF)</a>@endif
+            @if ($usePaper)<a href="{{ (($studentView ?? false) ? route('student.defense.form', $defense) : route('evaluations.form', array_filter(['defense' => $defense, 'panelist' => $panelist->user_id ?? null]))) }}" target="_blank" class="inline-flex items-center gap-1 self-start rounded-lg bg-surface-container-lowest px-space-md py-space-xs font-label-md text-label-md font-medium text-on-surface ring-1 ring-outline-variant/60 transition-colors hover:bg-surface-container md:self-end"><span class="material-symbols-outlined text-[18px]">download</span>Download form (PDF)</a>@endif
             @if (($review ?? false) && ! ($studentView ?? false))
                 <div class="flex flex-wrap items-center gap-space-xs self-start md:self-end">
                     <a href="{{ route('evaluations.panel-comments', $defense) }}" target="_blank" class="inline-flex items-center gap-1 rounded-lg bg-surface-container-lowest px-space-md py-space-xs font-label-md text-label-md font-medium text-primary ring-1 ring-outline-variant/60 hover:bg-surface-container"><span class="material-symbols-outlined text-[18px]">forum</span>Panel comments</a>

@@ -71,8 +71,8 @@ class GradingService
             return $defense->rubric;
         }
 
-        // A final defense that has not started scoring uses the official paper form unless criteria are switched on.
-        if ($defense->kind === 'final' && ! config('grading.final_uses_criteria')) {
+        // A proposal or final defense that has not started scoring uses the official paper form unless criteria are switched on.
+        if (in_array($defense->kind, ['proposal', 'final'], true) && ! config('grading.final_uses_criteria')) {
             return [];
         }
 
