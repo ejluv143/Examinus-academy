@@ -152,6 +152,7 @@ After changing `composer.lock` or `package-lock.json`, set `vendorHash` and the 
 - **Panel score sheet:** a panel member's team page has a Score sheet card that opens the defense's score sheet inline (the same form as Evaluations, without the app menus). The final defense sheet follows the official Capstone Final Defense Evaluation Form: per-criterion points (output 25/25/10, oral 10/5/5, skills 20), part totals, the grand total and the verdict. The panel's document viewer fills the screen in full screen mode and opens PDFs without the thumbnail strip.
 - **Icons:** Material Symbols load from Google Fonts, so the pages need internet access for icons. Self-hosting is tracked as an issue.
 - **Back to log in:** the forgot-password page has a Back to log in link next to the Email Password Reset Link button.
+- **Long project titles:** a proposal title can be up to 500 characters (client and technology fields 255); before, anything over 191 failed to save with "Internal server error". A failed save now shows a plain message ("One of the fields is too long to save...") and the real error goes to the log.
 - **Show password:** the register and reset-password forms have an eye button on the password and confirm fields that shows or hides what you typed (`resources/views/components/password-input.blade.php`, the same toggle the sign-in page uses).
 
 ## Usage
