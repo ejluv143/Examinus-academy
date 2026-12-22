@@ -345,11 +345,11 @@
                         <ul class="mt-1 list-disc pl-5 font-body-md text-body-md text-secondary">@foreach (array_slice($summary['missing'], 0, 8) as $m)<li>{{ $m }}</li>@endforeach</ul>
                     </div>
                 @endif
-                @if ($summary['ready'] && $isChair)
+                @if ($isChair)
                     <form method="POST" action="{{ route('evaluations.issue', $defense) }}" class="mt-space-sm rounded-xl bg-primary-fixed/40 p-space-md ring-1 ring-primary/20">
                         @csrf
-                        <p class="font-body-md text-body-md text-on-surface">Everything is in. Issuing the verdict writes each student's grade and locks the scores. This cannot be undone.</p>
-                        <button class="mt-space-xs rounded-lg bg-inverse-surface px-space-lg py-space-sm font-label-md text-label-md font-medium text-inverse-on-surface transition-colors hover:bg-on-surface">Issue verdict</button>
+                        <p class="font-body-md text-body-md text-on-surface">{{ $summary['ready'] ? "Everything is in. Issuing the verdict writes each student's grade and locks the scores. This cannot be undone." : 'The verdict opens once every panelist has finished scoring.' }}</p>
+                        <button type="submit" @disabled(! $summary['ready']) @if (! $summary['ready']) title="Waiting for the panel to finish scoring" aria-disabled="true" @endif class="mt-space-xs rounded-lg bg-inverse-surface px-space-lg py-space-sm font-label-md text-label-md font-medium text-inverse-on-surface transition-colors hover:bg-on-surface disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-inverse-surface">Issue verdict</button>
                     </form>
                 @elseif ($summary['ready'])
                     <p class="mt-space-sm font-body-md text-body-md text-secondary">All scores are in. The panel chair issues the verdict.</p>

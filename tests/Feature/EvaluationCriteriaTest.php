@@ -291,7 +291,7 @@ test('an open critical finding blocks the verdict until it is verified', functio
 
     $summary = $this->grading->summary($this->final->fresh());
     expect($summary['ready'])->toBeFalse()->and(implode(' ', $summary['missing']))->toContain('Critical finding still open');
-    $this->actingAs($this->panel[0])->get(route('evaluations.show', $this->final))->assertSee('Critical finding still open')->assertDontSee('Issue verdict');
+    $this->actingAs($this->panel[0])->get(route('evaluations.show', $this->final))->assertSee('Critical finding still open')->assertSee('Issue verdict')->assertSee('aria-disabled="true"', false);
     $this->actingAs($this->panel[0])->post(route('evaluations.issue', $this->final))->assertSessionHasErrors('evaluation');
     expect(Grade::count())->toBe(0);
 

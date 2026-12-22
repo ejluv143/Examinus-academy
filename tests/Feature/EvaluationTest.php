@@ -173,7 +173,7 @@ test('the chair issues the verdict and every student gets a final grade', functi
     $panel = panelFor($this->final, $this->coordinator);
     scoreFinal($this->final, $panel, [50, 55, 60], [[15, 10, 5], [16, 10, 5], [17, 10, 5]], [[10, 10, 5], [12, 10, 5], [14, 10, 5]]);
 
-    $this->actingAs($panel['chair'])->get(route('evaluations.show', $this->final))->assertSee('Ready to issue')->assertSee('Issue verdict');
+    $this->actingAs($panel['chair'])->get(route('evaluations.show', $this->final))->assertSee('Ready to issue')->assertSee('Issue verdict')->assertDontSee('aria-disabled="true"', false);
     $this->actingAs($panel['chair'])->post(route('evaluations.issue', $this->final))->assertRedirect()->assertSessionHas('status');
 
     $grades = Grade::orderBy('id')->get();
@@ -188,6 +188,8 @@ test('only the chair can issue and only when everything is in', function () {
     $panel = panelFor($this->final, $this->coordinator);
 
     $this->actingAs($panel['chair'])->post(route('evaluations.issue', $this->final))->assertSessionHasErrors('evaluation');
+    $this->actingAs($panel['chair'])->get(route('evaluations.show', $this->final))->assertSee('Issue verdict')->assertSee('aria-disabled="true"', false);
+    $this->actingAs($panel['m1'])->get(route('evaluations.show', $this->final))->assertDontSee('Issue verdict');
     scoreFinal($this->final, $panel, [50, 55, 60], [[15, 10, 10], [16, 10, 10], [17, 10, 10]], [[10, 10, 10], [12, 10, 10], [14, 10, 10]]);
 
     $this->actingAs($panel['m1'])->post(route('evaluations.issue', $this->final))->assertSessionHasErrors('evaluation');
