@@ -34,7 +34,7 @@
         "@neon/config": "^1.18.1",
         "@neon/env": "^2.1.23",
         "@phosphor-icons/web": "^2.1.2",
-        "@xyflow/react": "^13.0.3",
+        "@xyflow/react": "^13.1.0",
         "flatpickr": "^4.6.13",
         "mermaid": "^12.4.1",
         "pdfjs-dist": "^6.5.438",
