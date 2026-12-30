@@ -89,6 +89,14 @@ class User extends Authenticatable implements MustVerifyEmail
         return $query->where(fn ($q) => $q->where('role', UserRole::Faculty->value)->orWhereJsonContains('extra_roles', 'faculty')->orWhereJsonContains('extra_roles', 'panel'));
     }
 
+    /** Two letters for a seat or a badge: "Dr. Sofia Al-Hassan" is SA. Titles that end in a dot are skipped. */
+    public function initials(): string
+    {
+        $words = preg_split('/\s+/', trim(preg_replace('/^(\p{L}+\.\s*)+/u', '', $this->name)) ?: $this->name);
+
+        return mb_strtoupper(mb_substr($words[0], 0, 1).(count($words) > 1 ? mb_substr(end($words), 0, 1) : ''));
+    }
+
     public function isStudent(): bool
     {
         return $this->role === UserRole::Student;

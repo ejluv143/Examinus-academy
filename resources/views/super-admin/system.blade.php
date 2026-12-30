@@ -2,15 +2,28 @@
     $db = $health['database']; $q = $health['queue']; $st = $health['storage']; $env = $health['environment'];
     $size = function (?int $b) { if ($b === null) return 'unknown'; foreach (['B', 'KB', 'MB', 'GB', 'TB'] as $i => $u) { if ($b < 1024 || $u === 'TB') return round($b, $i ? 1 : 0).' '.$u; $b /= 1024; } };
     $used = ($st['total_bytes'] && $st['free_bytes'] !== null) ? round(100 - $st['free_bytes'] / $st['total_bytes'] * 100) : null;
-    $pill = fn (bool $ok) => $ok ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800';
+    $pill = fn (bool $ok) => $ok ? 'text-secondary' : 'font-semibold text-error';
+    $broken = collect($checks)->where('ok', false)->count();
+    $largest = max(1, collect($db['tables'] ?? [])->max('bytes'));
 @endphp
 <x-app-layout>
     <x-slot name="title">System Health</x-slot>
 
-    <div class="mx-auto w-full max-w-6xl px-space-lg py-space-xl">
-        <div class="font-label-sm text-label-sm uppercase tracking-[0.14em] text-outline">Super Admin</div>
-        <h1 class="mt-space-sm font-heading text-[28px] font-semibold leading-tight tracking-tight text-on-surface">System <span class="text-primary">health</span></h1>
-        <p class="mt-1 max-w-2xl font-body-md text-body-md text-secondary">The database, the job queue, file storage and the server settings, checked when you open this page. The only thing here that does anything is the upload storage test below, which writes and deletes one small file.</p>
+    <div class="mx-auto w-full max-w-7xl px-space-md py-space-xl sm:px-space-lg">
+        <h1 class="font-heading text-[28px] font-semibold leading-tight tracking-tight text-on-surface">System health</h1>
+        <p class="mt-1 max-w-2xl font-body-md text-body-md text-secondary">Checked when you open this page. Reload to check again.</p>
+
+        <section aria-label="Result" class="mt-space-lg rounded-2xl bg-board p-space-md text-on-board sm:p-space-lg">
+            <h2 class="flex items-center gap-space-sm font-heading text-[24px] font-semibold leading-tight tracking-tight text-white sm:text-[30px]"><span class="material-symbols-outlined text-[32px] {{ $broken ? 'text-amber-300' : 'text-emerald-300' }}" aria-hidden="true">{{ $broken ? 'error' : 'check_circle' }}</span>{{ $broken ? $broken.' '.Str::plural('check', $broken).' '.($broken === 1 ? 'needs' : 'need').' attention' : 'Everything is working' }}</h2>
+            <dl class="mt-space-lg grid grid-cols-1 gap-space-xs sm:grid-cols-2 lg:grid-cols-4">
+                @foreach ($checks as $check)
+                    <div class="rounded-t-xl rounded-b-[4px] p-space-md {{ $check['ok'] ? 'bg-board-seat/60' : 'bg-amber-300 text-board' }}">
+                        <dt class="font-body-md text-body-md">{{ $check['label'] }}</dt>
+                        <dd class="mt-0.5 font-title-md text-[16px] font-semibold {{ $check['ok'] ? 'text-white' : '' }}">{{ $check['note'] }}</dd>
+                    </div>
+                @endforeach
+            </dl>
+        </section>
 
         @if ($env['warnings'])
             <div role="alert" class="mt-space-lg rounded-xl bg-amber-50 p-space-md font-body-md text-body-md text-amber-900 ring-1 ring-amber-200">@foreach ($env['warnings'] as $w)<p>{{ $w }}</p>@endforeach</div>
@@ -18,14 +31,14 @@
 
         {{-- Where uploaded files are kept, with a real test of it. --}}
         @php $check = session('storage_check'); @endphp
-        <section class="mt-space-xl rounded-xl bg-surface-container-low p-space-lg" aria-labelledby="upload-storage-h">
+        <section class="mt-space-xl rounded-2xl bg-surface-container-low p-space-md sm:p-space-lg" aria-labelledby="upload-storage-h">
             <div class="flex flex-col justify-between gap-space-sm sm:flex-row sm:items-start">
                 <div>
                     <h2 id="upload-storage-h" class="font-heading text-[18px] font-semibold text-on-surface">Upload storage</h2>
                     <p class="mt-1 max-w-xl font-body-md text-body-md text-secondary">Where students' files are kept. The test writes a tiny file, reads it back, then deletes it. If uploads are failing, this shows why.</p>
                 </div>
                 <form method="POST" action="{{ route('super-admin.system.storage') }}">@csrf
-                    <button class="rounded-lg bg-primary px-space-md py-space-sm font-label-md text-label-md font-semibold text-on-primary transition-colors hover:bg-primary-container">Run the storage test</button>
+                    <button class="rounded-lg bg-primary px-space-md py-2 font-label-md text-label-md font-medium text-on-primary hover:opacity-90">Run the storage test</button>
                 </form>
             </div>
             <dl class="mt-space-md grid grid-cols-1 gap-x-space-lg gap-y-1 font-body-md text-body-md sm:grid-cols-2">
@@ -47,11 +60,11 @@
 
         <div class="mt-space-xl grid grid-cols-1 gap-space-xl lg:grid-cols-2">
             <section>
-                <div class="flex items-center gap-space-sm"><h2 class="font-heading text-[18px] font-semibold text-on-surface">Database</h2><span class="rounded-full px-2 py-0.5 font-label-sm text-label-sm font-semibold {{ $pill($db['ok']) }}">{{ $db['ok'] ? 'Connected' : 'Down' }}</span></div>
+                <div class="flex items-baseline justify-between gap-space-sm"><h2 class="font-heading text-[18px] font-semibold text-on-surface">Database</h2><span class="font-body-md text-body-md {{ $pill($db['ok']) }}">{{ $db['ok'] ? 'Connected' : 'Down' }}</span></div>
                 @if ($db['ok'])
-                    <dl class="mt-space-sm divide-y divide-outline-variant/40 border-y border-outline-variant/40 font-body-md text-body-md">
+                    <dl class="mt-space-sm divide-y divide-outline-variant/40 font-body-md text-body-md">
                         @foreach ([['Engine', $db['driver'].($db['version'] ? ' '.$db['version'] : '')], ['Database', $db['name']], ['Response time', $db['latency_ms'].' ms'], ['Size', $db['size_mb'] !== null ? $db['size_mb'].' MB' : 'unknown'], ['Pending migrations', $db['pending_migrations'] ?? 'unknown']] as [$k, $v])
-                            <div class="flex justify-between py-space-sm"><dt class="text-secondary">{{ $k }}</dt><dd class="font-data-tabular text-data-tabular text-on-surface">{{ $v }}</dd></div>
+                            <div class="flex justify-between py-space-sm"><dt class="text-secondary">{{ $k }}</dt><dd class="text-right tabular-nums text-on-surface">{{ $v }}</dd></div>
                         @endforeach
                     </dl>
                     @if (($db['pending_migrations'] ?? 0) > 0)<p class="mt-space-xs font-body-sm text-body-sm text-rose-700">Run <code>php artisan migrate</code>: the database is behind the code.</p>@endif
@@ -61,8 +74,8 @@
             </section>
 
             <section>
-                <div class="flex items-center gap-space-sm"><h2 class="font-heading text-[18px] font-semibold text-on-surface">Queue</h2><span class="rounded-full px-2 py-0.5 font-label-sm text-label-sm font-semibold {{ $pill(($q['failed'] ?? 0) === 0) }}">{{ ($q['failed'] ?? 0) === 0 ? 'No failed jobs' : $q['failed'].' failed' }}</span></div>
-                <dl class="mt-space-sm divide-y divide-outline-variant/40 border-y border-outline-variant/40 font-body-md text-body-md">
+                <div class="flex items-baseline justify-between gap-space-sm"><h2 class="font-heading text-[18px] font-semibold text-on-surface">Queue</h2><span class="font-body-md text-body-md {{ $pill(($q['failed'] ?? 0) === 0) }}">{{ ($q['failed'] ?? 0) === 0 ? 'No failed jobs' : $q['failed'].' failed' }}</span></div>
+                <dl class="mt-space-sm divide-y divide-outline-variant/40 font-body-md text-body-md">
                     @foreach ([['Driver', $q['driver']], ['Waiting jobs', $q['pending'] ?? 'n/a'], ['Oldest waiting', $q['oldest_minutes'] !== null ? $q['oldest_minutes'].' min' : 'none'], ['Failed jobs', $q['failed'] ?? 'n/a']] as [$k, $v])
                         <div class="flex justify-between py-space-sm"><dt class="text-secondary">{{ $k }}</dt><dd class="font-data-tabular text-data-tabular text-on-surface">{{ $v }}</dd></div>
                     @endforeach
@@ -70,8 +83,8 @@
             </section>
 
             <section>
-                <div class="flex items-center gap-space-sm"><h2 class="font-heading text-[18px] font-semibold text-on-surface">Server disk</h2><span class="rounded-full px-2 py-0.5 font-label-sm text-label-sm font-semibold {{ $pill($st['writable'] && ($used === null || $used < 90)) }}">{{ ! $st['writable'] ? 'Not writable' : (($used ?? 0) >= 90 ? 'Almost full' : 'OK') }}</span></div>
-                <dl class="mt-space-sm divide-y divide-outline-variant/40 border-y border-outline-variant/40 font-body-md text-body-md">
+                <div class="flex items-baseline justify-between gap-space-sm"><h2 class="font-heading text-[18px] font-semibold text-on-surface">Server disk</h2><span class="font-body-md text-body-md {{ $pill($st['writable'] && ($used === null || $used < 90)) }}">{{ ! $st['writable'] ? 'Not writable' : (($used ?? 0) >= 90 ? 'Almost full' : 'OK') }}</span></div>
+                <dl class="mt-space-sm divide-y divide-outline-variant/40 font-body-md text-body-md">
                     @foreach ([['Uploaded files', $size($st['uploads_bytes'])], ['Disk free', $size($st['free_bytes'])], ['Disk size', $size($st['total_bytes'])], ['Disk used', $used !== null ? $used.'%' : 'unknown']] as [$k, $v])
                         <div class="flex justify-between py-space-sm"><dt class="text-secondary">{{ $k }}</dt><dd class="font-data-tabular text-data-tabular text-on-surface">{{ $v }}</dd></div>
                     @endforeach
@@ -80,7 +93,7 @@
 
             <section>
                 <h2 class="font-heading text-[18px] font-semibold text-on-surface">Environment</h2>
-                <dl class="mt-space-sm divide-y divide-outline-variant/40 border-y border-outline-variant/40 font-body-md text-body-md">
+                <dl class="mt-space-sm divide-y divide-outline-variant/40 font-body-md text-body-md">
                     @foreach ([['Environment', $env['name']], ['Debug mode', $env['debug'] ? 'on' : 'off'], ['Laravel', $env['laravel']], ['PHP', $env['php']], ['Cache', $env['cache']], ['Sessions', $env['session']], ['Mail', $env['mail']], ['Time zone', $env['timezone']]] as [$k, $v])
                         <div class="flex justify-between py-space-sm"><dt class="text-secondary">{{ $k }}</dt><dd class="font-data-tabular text-data-tabular text-on-surface">{{ $v }}</dd></div>
                     @endforeach
@@ -124,18 +137,18 @@
         @endif
 
         @if ($db['ok'] && $db['tables'])
-            <section class="mt-space-xl">
-                <h2 class="font-heading text-[18px] font-semibold text-on-surface">Tables</h2>
-                <p class="font-body-sm text-body-sm text-secondary">Row counts are estimates from the database.</p>
-                <table class="mt-space-sm w-full border-y border-outline-variant/40 font-body-md text-body-md">
-                    <thead><tr class="text-left font-label-md text-label-md text-secondary"><th class="py-space-xs">Table</th><th class="py-space-xs text-right">Rows</th><th class="py-space-xs text-right">Size</th></tr></thead>
+            <details class="group mt-space-xl">
+                <summary class="flex cursor-pointer list-none items-center gap-space-xs font-heading text-[18px] font-semibold text-on-surface"><span class="material-symbols-outlined transition-transform group-open:rotate-90" aria-hidden="true">chevron_right</span>{{ count($db['tables']) }} tables</summary>
+                <p class="mt-1 font-body-sm text-body-sm text-secondary">Largest first. Row counts are estimates from the database.</p>
+                <table class="mt-space-sm w-full font-body-md text-body-md">
+                    <thead><tr class="text-left font-label-md text-label-md text-secondary"><th class="py-space-xs font-medium">Table</th><th class="hidden w-1/3 sm:table-cell"><span class="sr-only">Share of the largest</span></th><th class="py-space-xs text-right font-medium">Rows</th><th class="py-space-xs text-right font-medium">Size</th></tr></thead>
                     <tbody class="divide-y divide-outline-variant/40">
                         @foreach ($db['tables'] as $t)
-                            <tr><td class="py-space-xs text-on-surface">{{ $t['name'] }}</td><td class="py-space-xs text-right font-data-tabular text-data-tabular text-secondary">{{ number_format($t['rows']) }}</td><td class="py-space-xs text-right font-data-tabular text-data-tabular text-secondary">{{ $size($t['bytes']) }}</td></tr>
+                            <tr><td class="break-all py-space-xs text-on-surface">{{ $t['name'] }}</td><td class="hidden sm:table-cell" aria-hidden="true"><span class="block h-2 rounded-full bg-primary-fixed-dim" style="width: {{ max(1, round($t['bytes'] / $largest * 100)) }}%"></span></td><td class="py-space-xs text-right tabular-nums text-secondary">{{ number_format($t['rows']) }}</td><td class="py-space-xs text-right tabular-nums text-secondary">{{ $size($t['bytes']) }}</td></tr>
                         @endforeach
                     </tbody>
                 </table>
-            </section>
+            </details>
         @endif
     </div>
 </x-app-layout>

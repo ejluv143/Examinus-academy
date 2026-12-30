@@ -10,29 +10,51 @@
 <x-app-layout>
     <x-slot name="title">Reports</x-slot>
 
-    <div class="mx-auto w-full max-w-6xl px-space-lg py-space-xl" x-data="{ at: 'results' }">
-        <x-page-banner :eyebrow="['Reports', $term?->label ?? config('academy.term_label')]" title="Term reports">
-            @if ($term && $report)
-                @php $s = $report['summary']; @endphp
-                <x-slot name="sub"><span class="font-semibold">{{ $s['teams'] }} {{ str('team')->plural($s['teams']) }}</span> and {{ $s['students'] }} {{ str('student')->plural($s['students']) }}. <span class="font-semibold">{{ $s['verdicts'] }}</span> of {{ $s['defenses'] }} {{ str('defense')->plural($s['defenses']) }} {{ $s['defenses'] === 1 ? 'has' : 'have' }} a verdict, and <span class="font-semibold">{{ $s['approved'] }}</span> {{ $s['approved'] === 1 ? 'is' : 'are' }} fully approved.</x-slot>
-            @endif
+    <div class="mx-auto w-full max-w-7xl px-space-md py-space-xl sm:px-space-lg" x-data="{ at: 'results' }">
+        <div class="flex flex-col justify-between gap-space-md md:flex-row md:items-end">
+            <div>
+                <h1 class="font-heading text-[28px] font-semibold leading-tight tracking-tight text-on-surface">Term reports</h1>
+                <p class="mt-1 font-body-md text-body-md text-secondary">{{ $term?->fullLabel() ?? config('academy.term_label') }}</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-space-sm">
                 @if ($terms->count() > 1)
-                    <form method="GET"><label for="term" class="sr-only">Term</label><select id="term" name="term" onchange="this.form.submit()" class="cursor-pointer rounded-full border-0 bg-white py-1.5 pl-4 pr-8 font-label-md text-label-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary">@foreach ($terms as $t)<option value="{{ $t->id }}" @selected($term?->id === $t->id)>{{ $t->label }}</option>@endforeach</select></form>
+                    <form method="GET"><label for="term" class="sr-only">Term</label><select id="term" name="term" onchange="this.form.submit()" class="cursor-pointer rounded-lg border-0 bg-surface-container py-2 pl-space-md pr-10 font-label-md text-label-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary">@foreach ($terms as $t)<option value="{{ $t->id }}" @selected($term?->id === $t->id)>{{ $t->fullLabel() }}</option>@endforeach</select></form>
                 @endif
                 @if ($term && $report)
-                    <div class="relative" x-data="{ open: false }" @click.outside="open = false">
-                        <button type="button" @click="open = ! open" class="flex items-center gap-1.5 rounded-full bg-white px-space-md py-2 font-label-md font-semibold text-label-md text-primary transition-opacity hover:opacity-90"><span class="material-symbols-outlined text-[18px]">download</span>Download<span class="material-symbols-outlined text-[18px]">expand_more</span></button>
-                        <div x-show="open" x-cloak x-transition class="absolute right-0 z-20 mt-2 w-64 rounded-xl bg-surface-container-lowest py-space-xs shadow-lg ring-1 ring-outline-variant/40">
+                    <div class="relative" x-data="{ open: false }" @click.outside="open = false" @keydown.escape="open = false">
+                        <button type="button" @click="open = ! open" :aria-expanded="open" class="flex items-center gap-space-xs rounded-lg bg-primary px-space-md py-2 font-label-md text-label-md font-medium text-on-primary hover:opacity-90">Download<span class="material-symbols-outlined text-[18px]" aria-hidden="true">expand_more</span></button>
+                        <div x-show="open" x-cloak x-transition class="absolute left-0 z-20 mt-2 w-64 rounded-xl bg-surface-container-lowest py-space-xs shadow-lg ring-1 ring-outline-variant/40 md:left-auto md:right-0">
                             @foreach (['grades' => 'Grades per student', 'projects' => 'Teams and projects', 'workload' => 'Adviser and panel workload'] as $type => $label)
-                                <a href="{{ route('reports.export', ['type' => $type, 'term' => $term->id]) }}" class="flex items-center justify-between px-space-md py-space-sm font-body-md text-body-md text-on-surface hover:bg-surface-container-low"><span>{{ $label }} (.csv)</span><span class="material-symbols-outlined text-[18px] text-outline">table_view</span></a>
+                                <a href="{{ route('reports.export', ['type' => $type, 'term' => $term->id]) }}" class="block px-space-md py-space-sm font-body-md text-body-md text-on-surface hover:bg-surface-container-low">{{ $label }} (.csv)</a>
                             @endforeach
                         </div>
                     </div>
                 @endif
-        </x-page-banner>
+            </div>
+        </div>
+
+        @if ($term && $report)
+            @php $s = $report['summary']; @endphp
+            {{-- The term from first team to last signature: each step is a share of the one it comes from. --}}
+            <section aria-label="The term so far" class="mt-space-lg rounded-2xl bg-board p-space-md text-on-board sm:p-space-lg">
+                <dl class="grid grid-cols-1 gap-space-lg sm:grid-cols-3">
+                    @foreach ([
+                        [$s['teams'], str('team')->plural($s['teams']), $s['students'].' '.str('student')->plural($s['students']), null],
+                        [$s['verdicts'], str('verdict')->plural($s['verdicts']).' issued', 'of '.$s['defenses'].' '.str('defense')->plural($s['defenses']), $pct($s['verdicts'], $s['defenses'])],
+                        [$s['approved'], 'fully approved', 'of '.$s['teams'].' '.str('team')->plural($s['teams']), $pct($s['approved'], $s['teams'])],
+                    ] as [$n, $what, $of, $share])
+                        <div>
+                            <dt class="flex items-baseline gap-space-sm font-title-md text-[16px] font-semibold text-white"><span class="font-heading text-[40px] leading-none tracking-tight">{{ $n }}</span>{{ $what }}</dt>
+                            <dd class="mt-space-xs font-body-md text-body-md">{{ $of }}</dd>
+                            @if ($share !== null)<dd class="mt-space-sm h-2 overflow-hidden rounded-full bg-board-seat" aria-hidden="true"><span class="block h-full rounded-full bg-amber-300" style="width: {{ min(100, $share) }}%"></span></dd>@endif
+                        </div>
+                    @endforeach
+                </dl>
+            </section>
+        @endif
 
         @unless ($term && $report)
-            <div class="mt-space-xl rounded-xl bg-amber-50 p-space-md font-body-md text-body-md text-amber-900 ring-1 ring-amber-200">No term is open yet.</div>
+            <div class="mt-space-xl rounded-lg bg-amber-100 p-space-md font-body-md text-body-md text-amber-900">No term is open yet.</div>
         @else
             @php $c = $report['compliance']; @endphp
 
@@ -40,17 +62,17 @@
                 {{-- Section index --}}
                 <nav class="sticky top-20 hidden self-start lg:block" aria-label="Sections">
                     <ol class="space-y-space-sm border-l border-outline-variant/60">
-                        @foreach ($sections as $i => [$id, $label])
-                            <li><a href="#{{ $id }}" class="-ml-px flex items-center gap-space-sm border-l-2 py-1 pl-space-sm font-label-md text-label-md transition-colors" :class="at === '{{ $id }}' ? 'border-primary text-on-surface' : 'border-transparent text-outline hover:text-on-surface'"><span class="font-data-tabular text-data-tabular text-outline">0{{ $i + 1 }}</span>{{ $label }}</a></li>
+                        @foreach ($sections as [$id, $label])
+                            <li><a href="#{{ $id }}" class="-ml-px flex items-center gap-space-sm border-l-2 py-1 pl-space-sm font-label-md text-label-md transition-colors" :class="at === '{{ $id }}' ? 'border-primary text-on-surface' : 'border-transparent text-outline hover:text-on-surface'">{{ $label }}</a></li>
                         @endforeach
                     </ol>
                 </nav>
 
                 <div class="space-y-space-xl divide-y divide-outline-variant/40 [&>section]:pt-space-xl [&>section:first-child]:pt-0">
 
-                    {{-- 01 Results --}}
+                    {{-- Results --}}
                     <section id="results" class="scroll-mt-24" x-intersect.margin.-30%="at = 'results'">
-                        <div class="flex items-baseline gap-space-sm"><span class="font-data-tabular text-data-tabular text-outline">01</span><h2 class="font-headline-sm text-headline-sm text-on-surface">Results</h2></div>
+                        <h2 class="font-headline-sm text-headline-sm text-on-surface">Results</h2>
 
                         <div class="mt-space-md grid grid-cols-1 gap-x-space-xl gap-y-space-lg md:grid-cols-2">
                             @foreach ($report['verdicts'] as $kind)
@@ -71,7 +93,7 @@
                         <h3 class="mt-space-xl font-label-md text-label-md font-semibold text-on-surface">Mean score by part</h3>
                         <div class="mt-space-sm grid grid-cols-1 gap-x-space-xl gap-y-space-lg md:grid-cols-2">
                             @foreach ($report['components'] as $kind)
-                                <div><div class="font-label-sm text-label-sm uppercase tracking-wider text-outline">{{ $kind['label'] }}</div>
+                                <div><div class="font-body-md text-body-md text-secondary">{{ $kind['label'] }}</div>
                                     <ul class="mt-space-xs space-y-space-sm">@foreach ($kind['parts'] as $p)
                                         @php $w = $p['mean'] === null ? 0 : min(100, round($p['mean'] / $p['max'] * 100)); @endphp
                                         <li><div class="flex items-baseline justify-between gap-space-sm font-body-md text-body-md text-on-surface"><span class="truncate">{{ $p['label'] }}</span><span class="shrink-0 font-data-tabular text-data-tabular text-secondary"><span class="font-semibold text-on-surface">{{ $fmt($p['mean']) }}</span> / {{ $p['max'] }}</span></div>
@@ -89,9 +111,9 @@
                         @endif
                     </section>
 
-                    {{-- 02 Progress --}}
+                    {{-- Progress --}}
                     <section id="progress" class="scroll-mt-24" x-intersect.margin.-30%="at = 'progress'">
-                        <div class="flex items-baseline gap-space-sm"><span class="font-data-tabular text-data-tabular text-outline">02</span><h2 class="font-headline-sm text-headline-sm text-on-surface">Progress</h2></div>
+                        <h2 class="font-headline-sm text-headline-sm text-on-surface">Progress</h2>
 
                         <h3 class="mt-space-md font-label-md text-label-md font-semibold text-on-surface">Teams by status</h3>
                         @if ($s['teams'] > 0)
@@ -111,9 +133,9 @@
                         </div>
                     </section>
 
-                    {{-- 03 Compliance --}}
+                    {{-- Compliance --}}
                     <section id="compliance" class="scroll-mt-24" x-intersect.margin.-30%="at = 'compliance'">
-                        <div class="flex items-baseline gap-space-sm"><span class="font-data-tabular text-data-tabular text-outline">03</span><h2 class="font-headline-sm text-headline-sm text-on-surface">Compliance</h2></div>
+                        <h2 class="font-headline-sm text-headline-sm text-on-surface">Compliance</h2>
                         <p class="mt-1 font-body-sm text-body-sm text-secondary">What the guidelines ask of teams and advisers, and how many keep to it.</p>
 
                         <div class="mt-space-md grid grid-cols-1 gap-space-lg sm:grid-cols-3">
@@ -121,21 +143,21 @@
                                 @php $p = $pct($row['done'], $row['total']); @endphp
                                 <div class="flex items-center gap-space-md">
                                     <svg viewBox="0 0 64 64" class="h-16 w-16 shrink-0 -rotate-90" role="img" aria-label="{{ $label }}: {{ $p }}%"><circle cx="32" cy="32" r="26" fill="none" stroke="var(--color-surface-container)" stroke-width="6"/><circle cx="32" cy="32" r="26" fill="none" stroke="{{ $p >= 80 ? '#10b981' : ($p >= 40 ? 'var(--color-primary)' : '#f59e0b') }}" stroke-width="6" stroke-linecap="round" stroke-dasharray="{{ $circ * $p / 100 }} {{ $circ }}"/></svg>
-                                    <div><div class="font-heading text-[24px] font-light leading-none text-on-surface">{{ $p }}%</div><div class="mt-1 font-body-sm text-body-sm text-secondary">{{ $label }}</div><div class="font-data-tabular text-data-tabular text-outline">{{ $row['done'] }} of {{ $row['total'] }}</div></div>
+                                    <div><div class="font-heading text-[24px] font-semibold leading-none text-on-surface">{{ $p }}%</div><div class="mt-1 font-body-sm text-body-sm text-secondary">{{ $label }}</div><div class="font-data-tabular text-data-tabular text-outline">{{ $row['done'] }} of {{ $row['total'] }}</div></div>
                                 </div>
                             @endforeach
                         </div>
 
-                        <dl class="mt-space-lg grid grid-cols-3 divide-x divide-outline-variant/40 border-y border-outline-variant/40">
-                            @foreach ([['Open review comments', $c['openComments'], false], ['Critical findings open', $c['criticalFindings'], true], ['Approvals waiting', $c['approvalsWaiting'], false]] as $i => [$label, $n, $alarm])
-                                <div class="py-space-md {{ $i > 0 ? 'pl-space-md' : '' }}"><dd class="font-heading text-[28px] font-light leading-none {{ $alarm && $n ? 'text-error' : 'text-on-surface' }}">{{ $n }}</dd><dt class="mt-1 font-label-md text-label-md text-secondary">{{ $label }}</dt></div>
+                        <dl class="mt-space-lg grid grid-cols-3 rounded-xl bg-surface-container-low px-space-md">
+                            @foreach ([['Open review comments', $c['openComments'], false], ['Critical findings open', $c['criticalFindings'], true], ['Approvals waiting', $c['approvalsWaiting'], false]] as [$label, $n, $alarm])
+                                <div class="py-space-md"><dd class="font-heading text-[28px] font-semibold leading-none {{ $alarm && $n ? 'text-error' : 'text-on-surface' }}">{{ $n }}</dd><dt class="mt-1 font-label-md text-label-md text-secondary">{{ $label }}</dt></div>
                             @endforeach
                         </dl>
                     </section>
 
-                    {{-- 04 Workload --}}
+                    {{-- Workload --}}
                     <section id="workload" class="scroll-mt-24" x-intersect.margin.-30%="at = 'workload'">
-                        <div class="flex items-baseline gap-space-sm"><span class="font-data-tabular text-data-tabular text-outline">04</span><h2 class="font-headline-sm text-headline-sm text-on-surface">Adviser and panel workload</h2></div>
+                        <h2 class="font-headline-sm text-headline-sm text-on-surface">Adviser and panel workload</h2>
                         @if (! count($report['faculty']))
                             <p class="mt-space-sm font-body-md text-body-md text-secondary">No faculty accounts yet.</p>
                         @else
@@ -152,7 +174,7 @@
                         @endif
 
                         @if ($report['upcoming']->isNotEmpty())
-                            <div class="mt-space-xl flex items-baseline justify-between"><h3 class="font-label-md text-label-md font-semibold text-on-surface">Defenses in the next two weeks</h3><a href="{{ route('schedule.index') }}" class="font-label-md text-label-md text-primary hover:underline">Calendar</a></div>
+                            <div class="mt-space-xl flex items-baseline justify-between"><h3 class="font-label-md text-label-md font-semibold text-on-surface">Defenses in the next two weeks</h3>@if (auth()->user()->hasPermission(\App\Enums\Permission::ScheduleView))<a href="{{ route('schedule.index') }}" class="font-label-md text-label-md text-primary hover:underline">Calendar</a>@endif</div>
                             <ul class="mt-space-xs divide-y divide-outline-variant/40">@foreach ($report['upcoming'] as $d)<li class="flex flex-wrap items-center justify-between gap-space-sm py-space-sm font-body-md text-body-md"><span class="text-on-surface">Team {{ $d->team->alias }} · {{ $d->kindLabel() }}</span><span class="text-secondary">{{ $d->scheduled_at->format('D, M j · g:i A') }} · {{ $d->venue }} · {{ $d->isPanelComplete() ? 'Panel complete' : 'Needs panel' }}</span></li>@endforeach</ul>
                         @endif
                     </section>

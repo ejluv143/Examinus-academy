@@ -15,24 +15,22 @@
 <x-app-layout>
     <x-slot name="title">Settings</x-slot>
 
-    <div class="mx-auto w-full max-w-6xl px-space-lg py-space-xl">
-        <header class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary via-primary to-primary-container p-space-lg text-on-primary shadow-sm">
-            <div class="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-white/10 blur-2xl"></div>
-            <div class="pointer-events-none absolute -bottom-28 left-1/3 h-60 w-60 rounded-full bg-white/10 blur-3xl"></div>
-            <div class="relative">
-                <div class="flex flex-wrap items-center gap-x-space-sm font-label-sm text-label-sm uppercase tracking-[0.16em] text-on-primary/80"><span>Your account</span><span class="h-px w-6 bg-on-primary/40"></span><span>{{ auth()->user()->role->label() }}</span></div>
-                <h1 class="mt-space-sm font-heading text-[32px] font-semibold leading-[1.15] tracking-tight">Settings</h1>
-                <p class="mt-space-xs max-w-2xl font-body-md text-body-md text-on-primary/90">How the app looks and how your account is protected. Your name and email are in <a href="{{ route('profile') }}" class="font-semibold underline underline-offset-2 hover:opacity-90">Profile</a>.</p>
-            </div>
-        </header>
+    <div class="mx-auto w-full max-w-7xl px-space-md py-space-xl sm:px-space-lg">
+        <h1 class="font-heading text-[28px] font-semibold leading-tight tracking-tight text-on-surface">Settings</h1>
+        <p class="mt-1 max-w-2xl font-body-md text-body-md text-secondary">How the app looks and how your account is protected.</p>
 
-        <div class="mt-space-lg space-y-space-md">
-            @foreach ($sections as $i => $sec)
-                <section id="{{ $sec['key'] }}" class="grid scroll-mt-24 grid-cols-1 gap-x-space-xl gap-y-space-md rounded-2xl bg-surface-container-lowest p-space-lg ring-1 {{ ($sec['danger'] ?? false) ? 'ring-rose-200' : 'ring-outline-variant/40' }} md:grid-cols-12">
+        <a href="{{ route('profile') }}" class="mt-space-lg flex items-center gap-space-md rounded-2xl bg-board p-space-md text-on-board hover:opacity-95 sm:p-space-lg">
+            @if (auth()->user()->avatar_path)<x-avatar :user="auth()->user()" size="h-14 w-14" />@else<span aria-hidden="true" class="flex h-14 w-14 shrink-0 items-center justify-center rounded-t-2xl rounded-b-md bg-board-seat font-heading text-[18px] font-semibold text-white">{{ auth()->user()->initials() }}</span>@endif
+            <span class="min-w-0 flex-1"><span class="block truncate font-heading text-[20px] font-semibold text-white">{{ auth()->user()->name }}</span><span class="block truncate font-body-md text-body-md">{{ auth()->user()->email }}, {{ auth()->user()->role->label() }}</span></span>
+            <span class="shrink-0 font-label-md text-label-md font-medium text-white">Edit profile</span>
+        </a>
+
+        <div class="mt-space-md divide-y divide-outline-variant/60">
+            @foreach ($sections as $sec)
+                <section id="{{ $sec['key'] }}" class="grid scroll-mt-24 grid-cols-1 gap-x-space-xl gap-y-space-md py-space-xl md:grid-cols-12">
                     <div class="md:col-span-4">
-                        <div class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-primary-fixed font-data-tabular text-data-tabular font-bold text-primary">{{ $i + 1 }}</div>
-                        <h2 class="font-heading text-[18px] font-semibold {{ ($sec['danger'] ?? false) ? 'text-rose-700' : 'text-on-surface' }}">{{ $sec['title'] }}</h2>
-                        <p class="mt-1 max-w-xs font-body-sm text-body-sm text-secondary">{{ $sec['text'] }}</p>
+                        <h2 class="font-heading text-[18px] font-semibold {{ ($sec['danger'] ?? false) ? 'text-error' : 'text-on-surface' }}">{{ $sec['title'] }}</h2>
+                        <p class="mt-1 max-w-xs font-body-md text-body-md text-secondary">{{ $sec['text'] }}</p>
                     </div>
 
                     <div class="md:col-span-8">
@@ -48,15 +46,15 @@
                                         'dark' => ['Dark', 'Easy on the eyes at night', '#0b1220', '#0f172a', '#1e293b', '#475569'],
                                     ] as $value => [$label, $hint, $side, $page, $card, $line])
                                         <button type="button" role="radio" :aria-checked="t === '{{ $value }}'" aria-label="{{ $label }} theme" title="{{ $label }} theme" @click="set('{{ $value }}')"
-                                            class="group rounded-xl p-space-xs text-left transition-all" :class="t === '{{ $value }}' ? 'ring-2 ring-primary' : 'ring-1 ring-outline-variant/60 hover:ring-outline'">
-                                            <span class="flex h-24 overflow-hidden rounded-lg ring-1 ring-black/10" style="background: {{ $page }}" aria-hidden="true">
+                                            class="group flex flex-col rounded-xl p-space-xs text-left transition-all" :class="t === '{{ $value }}' ? 'ring-2 ring-primary' : 'ring-1 ring-outline-variant/60 hover:ring-outline'">
+                                            <span class="flex h-24 w-full overflow-hidden rounded-lg ring-1 ring-black/10" style="background: {{ $page }}" aria-hidden="true">
                                                 <span class="w-1/4" style="background: {{ $side }}; {{ $value === 'light' ? 'border-right: 1px solid #e2e8f0' : '' }}"></span>
                                                 <span class="flex flex-1 flex-col gap-1.5 p-2">
                                                     <span class="h-2 w-1/2 rounded" style="background: {{ $line }}"></span>
                                                     <span class="flex-1 rounded" style="background: {{ $card }}; box-shadow: 0 0 0 1px {{ $line }}55"></span>
                                                 </span>
                                             </span>
-                                            <span class="mt-space-xs flex items-center justify-between px-1 pb-1"><span><span class="block font-label-md text-label-md font-semibold text-on-surface">{{ $label }}</span><span class="block font-body-sm text-[12px] text-secondary">{{ $hint }}</span></span>
+                                            <span class="mt-space-xs flex w-full items-start justify-between px-1 pb-1"><span><span class="block font-label-md text-label-md font-semibold text-on-surface">{{ $label }}</span><span class="block font-body-sm text-[12px] text-secondary">{{ $hint }}</span></span>
                                                 <span class="material-symbols-outlined text-[18px] text-primary" x-show="t === '{{ $value }}'" x-cloak>check_circle</span></span>
                                         </button>
                                     @endforeach

@@ -39,51 +39,43 @@
         });
     </script>
 
-    <div class="mx-auto w-full max-w-6xl px-space-lg py-space-xl" x-data="liveLogs('{{ route('super-admin.logs.feed') }}')" x-init="start()">
-        <div class="font-label-sm text-label-sm uppercase tracking-[0.14em] text-outline">Super Admin</div>
-        <h1 class="mt-space-sm font-heading text-[28px] font-semibold leading-tight tracking-tight text-on-surface">Live <span class="text-primary">logs</span></h1>
-        <p class="mt-1 max-w-2xl font-body-md text-body-md text-secondary">Requests and errors from this server, as they happen. Query strings, tokens and passwords are never shown. The file is capped in size, and it restarts when the server restarts. Times are {{ $timezone }}.</p>
+    <div class="mx-auto w-full max-w-7xl px-space-md py-space-xl sm:px-space-lg" x-data="liveLogs('{{ route('super-admin.logs.feed') }}')" x-init="start()">
+        <h1 class="font-heading text-[28px] font-semibold leading-tight tracking-tight text-on-surface">Logs</h1>
+        <p class="mt-1 max-w-2xl font-body-md text-body-md text-secondary">Requests and errors from this server, as they happen. Passwords, tokens and query strings are never shown. The log starts over when the server restarts. Times are {{ $timezone }}.</p>
 
-        <div class="mt-space-lg flex flex-wrap items-center gap-space-sm">
-            <label class="sr-only" for="log-filter">Show</label>
-            <select id="log-filter" x-model="filter" @change="restart()" class="rounded-lg border-0 bg-surface-container-low px-space-sm py-space-xs font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary">
-                <option value="all">All logs</option>
-                <option value="error">Errors</option>
-                <option value="warning">Warnings</option>
-                <option value="request">Requests</option>
-            </select>
-
-            <div class="relative min-w-64 flex-1">
-                <span class="material-symbols-outlined pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[18px] text-outline">search</span>
-                <label class="sr-only" for="log-search">Search logs</label>
-                <input id="log-search" type="search" x-model.debounce.400ms="q" @input.debounce.400ms="restart()" placeholder="Search logs" maxlength="100" class="w-full rounded-lg border-0 bg-surface-container-low py-space-xs pl-10 pr-space-sm font-body-md text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary">
+        <div class="mt-space-lg overflow-hidden rounded-2xl bg-board text-on-board">
+            <div class="flex flex-col gap-space-sm p-space-md lg:flex-row lg:items-center">
+                <div class="grid grid-cols-4 gap-1" role="group" aria-label="Show">
+                    @foreach (['all' => 'All', 'error' => 'Errors', 'warning' => 'Warnings', 'request' => 'Requests'] as $value => $label)
+                        <button type="button" @click="filter = '{{ $value }}'; restart()" :aria-pressed="filter === '{{ $value }}'" class="rounded-t-lg rounded-b-[4px] px-space-sm py-2 font-label-md text-label-md font-medium focus-visible:outline-2 focus-visible:outline-white sm:px-space-md" :class="filter === '{{ $value }}' ? 'bg-on-board text-board' : 'bg-board-seat/60 hover:bg-board-seat'">{{ $label }}</button>
+                    @endforeach
+                </div>
+                <label class="flex-1"><span class="sr-only">Search logs</span><input type="search" x-model.debounce.400ms="q" @input.debounce.400ms="restart()" placeholder="Search logs" maxlength="100" class="w-full rounded-lg border-0 bg-board-seat/60 px-space-md py-2 font-body-md text-body-md text-white placeholder:text-on-board-muted focus:outline-none focus:ring-2 focus:ring-white"></label>
+                <div class="flex flex-wrap gap-1 font-label-md text-label-md font-medium">
+                    <button type="button" @click="toggle()" :aria-pressed="live" class="flex items-center gap-space-sm rounded-lg px-space-sm py-2 hover:bg-board-seat">
+                        <span class="h-2 w-2 rounded-full" :class="live ? 'animate-pulse bg-emerald-300' : 'bg-board-line'"></span>
+                        <span x-text="live ? 'Live tail' : 'Paused'">Live tail</span>
+                    </button>
+                    <button type="button" @click="wrap = ! wrap" :aria-pressed="wrap" class="rounded-lg px-space-sm py-2 hover:bg-board-seat" :class="wrap && 'bg-board-seat'">Wrap lines</button>
+                    <button type="button" @click="clear()" class="rounded-lg px-space-sm py-2 hover:bg-board-seat">Clear</button>
+                </div>
             </div>
-
-            <button type="button" @click="toggle()" :aria-pressed="live" class="inline-flex items-center gap-2 rounded-lg px-space-md py-space-xs font-label-md text-label-md font-semibold" :class="live ? 'bg-emerald-100 text-emerald-800' : 'bg-surface-container-low text-on-surface'">
-                <span class="h-2 w-2 rounded-full" :class="live ? 'animate-pulse bg-emerald-500' : 'bg-outline'"></span>
-                <span x-text="live ? 'Live tail' : 'Paused'"></span>
-            </button>
-            <button type="button" @click="wrap = ! wrap" :aria-pressed="wrap" class="rounded-lg bg-surface-container-low px-space-md py-space-xs font-label-md text-label-md text-on-surface">Wrap lines</button>
-            <button type="button" @click="clear()" class="rounded-lg bg-surface-container-low px-space-md py-space-xs font-label-md text-label-md text-on-surface">Clear</button>
-        </div>
-
-        <div class="mt-space-sm overflow-hidden rounded-xl bg-[#0d1117] ring-1 ring-black/10">
-            <div x-ref="box" @scroll.passive="onScroll()" class="h-[62vh] overflow-auto px-space-sm py-space-xs font-mono text-[12.5px] leading-[1.55]" role="log" aria-live="off" aria-label="Application log">
+            <div x-ref="box" @scroll.passive="onScroll()" class="h-[62vh] overflow-auto border-t border-board-seat px-space-sm py-space-sm font-mono text-[12.5px] leading-[1.55]" role="log" aria-live="off" aria-label="Application log">
                 <template x-for="(e, i) in entries" :key="e.date + e.time + i">
                     <div>
-                        <button type="button" @click="open = (open === i ? null : i)" class="flex w-full items-start gap-3 rounded px-1 py-0.5 text-left hover:bg-white/5" :aria-expanded="open === i">
-                            <span class="shrink-0 text-slate-500" x-text="e.time"></span>
-                            <span class="w-[4.5rem] shrink-0 rounded px-1.5 text-center text-[10.5px] font-semibold uppercase tracking-wide" :class="badge(e)" x-text="e.level"></span>
+                        <button type="button" @click="open = (open === i ? null : i)" class="flex w-full items-start gap-3 rounded px-1 py-0.5 text-left hover:bg-board-seat/40" :aria-expanded="open === i">
+                            <span class="shrink-0 text-on-board-muted" x-text="e.time"></span>
+                            <span class="w-[4.5rem] shrink-0 rounded px-1.5 text-center text-[10.5px] font-semibold" :class="badge(e)" x-text="e.level"></span>
                             <span class="min-w-0 flex-1" :class="[tone(e), wrap ? 'whitespace-pre-wrap break-all' : 'truncate']" x-text="e.message"></span>
                         </button>
-                        <pre x-show="open === i && e.detail" x-cloak class="mb-1 ml-[7.5rem] overflow-x-auto whitespace-pre-wrap break-all rounded bg-black/30 p-2 text-[11.5px] text-slate-400" x-text="e.detail"></pre>
+                        <pre x-show="open === i && e.detail" x-cloak class="mb-1 overflow-x-auto whitespace-pre-wrap break-all rounded bg-black/30 p-2 text-[11.5px] text-slate-400" x-text="e.detail"></pre>
                     </div>
                 </template>
-                <p x-show="! entries.length && ! error" x-cloak class="px-1 py-space-lg text-center text-slate-500">Nothing logged yet. New requests appear here by themselves.</p>
+                <p x-show="! entries.length && ! error" x-cloak class="px-1 py-space-lg text-center text-on-board-muted">Nothing logged yet. New requests appear here by themselves.</p>
                 <p x-show="error" x-cloak class="px-1 py-space-sm text-rose-300" x-text="error"></p>
             </div>
-            <div class="flex items-center justify-between border-t border-white/10 px-space-sm py-1.5 font-label-sm text-label-sm text-slate-500">
-                <span><span x-text="entries.length"></span> lines<span x-show="updated" x-cloak> &middot; updated <span x-text="updated"></span></span></span>
+            <div class="flex items-center justify-between border-t border-board-seat px-space-md py-space-sm font-body-sm text-body-sm text-on-board-muted">
+                <span><span x-text="entries.length"></span> lines<span x-show="updated" x-cloak>, updated <span x-text="updated"></span></span></span>
                 <span x-show="! stick" x-cloak><button type="button" class="text-sky-300 hover:underline" @click="stick = true; $refs.box.scrollTop = $refs.box.scrollHeight">Jump to latest</button></span>
             </div>
         </div>
