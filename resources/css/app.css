@@ -67,6 +67,14 @@
     --color-outline: #737686;
     --color-outline-variant: #c3c6d7;
 
+    /* The super admin's navy board (seating chart, role tabs, current term). Navy in every theme, a step lighter in the dark one. */
+    --color-board: #0f1b33;
+    --color-board-seat: #2a4278;
+    --color-board-seat-hover: #3d5da6;
+    --color-board-line: #8fa3cc;
+    --color-on-board: #dbe4f7;
+    --color-on-board-muted: #a9b8d6;
+
     --radius-lg: 0.5rem;
     --radius-xl: 0.75rem;
 
@@ -250,6 +258,13 @@ body {
     --color-inverse-on-surface: #eaf1ff;
     --color-outline: #8b95a8;
     --color-outline-variant: #3a465b;
+
+    --color-board: #14223f;
+    --color-board-seat: #2f4a85;
+    --color-board-seat-hover: #4567b3;
+    --color-board-line: #8fa3cc;
+    --color-on-board: #dbe4f7;
+    --color-on-board-muted: #a9b8d6;
 
     --color-primary: #b4c5ff;
     --color-primary-container: #2f5fe0;

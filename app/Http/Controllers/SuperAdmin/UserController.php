@@ -28,15 +28,17 @@ class UserController extends Controller
         $role = UserRole::tryFrom((string) $request->query('role', ''));
         $state = $request->query('state');
 
-        $users = User::query()
+        $matching = User::query()
             ->when($q !== '', fn ($query) => $query->where(fn ($w) => $w->where('name', 'like', "%{$q}%")->orWhere('email', 'like', "%{$q}%")->orWhere('student_no', 'like', "%{$q}%")))
-            ->when($role, fn ($query) => $query->where('role', $role->value))
             ->when($state === 'inactive', fn ($query) => $query->whereNotNull('deactivated_at'))
             ->when($state === 'active', fn ($query) => $query->whereNull('deactivated_at'))
-            ->when($state === 'unverified', fn ($query) => $query->whereNull('email_verified_at'))
-            ->orderBy('name')->paginate(25)->withQueryString();
+            ->when($state === 'unverified', fn ($query) => $query->whereNull('email_verified_at'));
 
-        return view('super-admin.users', ['users' => $users, 'q' => $q, 'role' => $role, 'state' => $state, 'roles' => UserRole::cases()]);
+        // The role tabs count what the search and state filter leave, so a tab never promises people it will not show.
+        $byRole = (clone $matching)->selectRaw('role, count(*) as n')->groupBy('role')->toBase()->pluck('n', 'role');
+        $users = $matching->when($role, fn ($query) => $query->where('role', $role->value))->orderBy('name')->paginate(25)->withQueryString();
+
+        return view('super-admin.users', ['users' => $users, 'q' => $q, 'role' => $role, 'state' => $state, 'roles' => UserRole::cases(), 'byRole' => $byRole]);
     }
 
     public function store(Request $request): RedirectResponse

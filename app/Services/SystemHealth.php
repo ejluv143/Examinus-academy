@@ -4,6 +4,7 @@ namespace App\Services;
 
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Throwable;
 
 /** Read-only checks of the database, queue, storage and environment, for the super admin. */
@@ -17,6 +18,30 @@ class SystemHealth
             'queue' => $this->queue(),
             'storage' => $this->storage(),
             'environment' => $this->environment(),
+        ];
+    }
+
+    /**
+     * The system checks in plain words.
+     *
+     * @param  array<string, mixed>  $report
+     * @return list<array{label: string, ok: bool, note: string}>
+     */
+    public function checks(array $report): array
+    {
+        $pending = $report['database']['pending_migrations'] ?? 0;
+        $failed = $report['queue']['failed'] ?? 0;
+        $warnings = $report['environment']['warnings'];
+
+        return [
+            ['label' => 'Database', 'ok' => $report['database']['ok'] && $pending === 0, 'note' => match (true) {
+                ! $report['database']['ok'] => 'Cannot be reached',
+                $pending > 0 => $pending.' '.Str::plural('update', $pending).' not applied',
+                default => 'Answers in '.$report['database']['latency_ms'].' ms',
+            }],
+            ['label' => 'Background jobs', 'ok' => $failed === 0, 'note' => $failed > 0 ? $failed.' failed' : ($report['queue']['pending'] ?? 0).' waiting'],
+            ['label' => 'Server storage', 'ok' => $report['storage']['writable'], 'note' => $report['storage']['writable'] ? 'Can save files' : 'Cannot save files'],
+            ['label' => 'Server settings', 'ok' => ! $warnings, 'note' => $warnings ? count($warnings).' to fix' : 'Nothing to fix'],
         ];
     }
 

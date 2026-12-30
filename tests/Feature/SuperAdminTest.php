@@ -460,3 +460,43 @@ test('staff pick which term the screens show, and a student cannot', function ()
     $this->actingAs(User::factory()->student()->create())->post('/term/select', ['term' => $old->id])->assertForbidden();
     $this->actingAs($this->boss)->post('/term/select', ['term' => 9999])->assertSessionHasErrors('term');
 });
+
+test('the overview counts activity per local day and draws a seat per account', function () {
+    config(['academy.timezone' => 'Asia/Manila']);
+    $this->travelTo('2027-03-10 02:00:00');
+    Event::query()->toBase()->delete();
+    // 17:00 UTC on the 8th is already the 9th in Manila.
+    Event::query()->toBase()->insert(['type' => 'term.created', 'subject_type' => 'user', 'subject_id' => $this->boss->id, 'created_at' => '2027-03-08 17:00:00']);
+    User::factory()->student()->create(['name' => 'Gone Student', 'deactivated_at' => now()]);
+
+    $this->actingAs($this->boss)->get('/super-admin')->assertOk()
+        ->assertSee('Tue, Mar 9: 1 change')->assertSee('Mon, Mar 8: 0 changes')
+        ->assertSee('Gone Student (deactivated)')->assertSee('1 deactivated');
+});
+
+test('the role tabs count only the accounts the search leaves', function () {
+    User::factory()->faculty()->create(['name' => 'Dr. Findable Prof']);
+    User::factory()->student()->count(2)->create(['name' => 'Someone Else']);
+
+    $this->actingAs($this->boss)->get('/super-admin/users?q=Findable')->assertOk()
+        ->assertViewHas('byRole', fn ($byRole) => $byRole->all() === ['faculty' => 1])->assertSee('FP');
+});
+
+test('a permission that differs from the default is marked', function () {
+    $this->actingAs($this->boss)->get('/super-admin/permissions')->assertDontSee('(changed from the default)');
+    $grants = collect(Permission::editableRoles())->mapWithKeys(fn ($r) => [$r->value => collect(Permission::defaultsFor($r))->map->value->all()])->all();
+    $grants['faculty'][] = 'reports.view';
+    $this->actingAs($this->boss)->put('/super-admin/permissions', ['grants' => $grants]);
+
+    $this->actingAs($this->boss)->get('/super-admin/permissions')->assertSee('Faculty: Reports (changed from the default)');
+});
+
+test('the audit log says what changed in plain words, in the school time zone', function () {
+    config(['academy.timezone' => 'Asia/Manila']);
+    $this->travelTo('2027-03-08 17:00:00');
+    $user = User::factory()->student()->create();
+    $this->actingAs($this->boss)->put("/super-admin/users/{$user->id}", ['role' => 'faculty']);
+
+    $this->actingAs($this->boss)->get('/super-admin/audit-log?type=user')->assertOk()
+        ->assertSee('Tuesday, March 9, 2027')->assertSee('1:00 AM')->assertSee('student to faculty');
+});

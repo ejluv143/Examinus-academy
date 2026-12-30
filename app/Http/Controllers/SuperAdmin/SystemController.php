@@ -14,7 +14,9 @@ class SystemController extends Controller
 {
     public function __invoke(SystemHealth $health, StorageProbe $probe)
     {
-        return view('super-admin.system', ['health' => $health->report(), 'storageWhere' => $probe->describe()]);
+        $report = $health->report();
+
+        return view('super-admin.system', ['health' => $report, 'checks' => $health->checks($report), 'storageWhere' => $probe->describe()]);
     }
 
     /** Write, read and delete a small test file in the upload storage, and show the result. */
