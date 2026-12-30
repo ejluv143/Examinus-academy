@@ -436,7 +436,7 @@ tests/Feature/      One test file per screen, plus auth
 
 - **Questions and bugs:** open an [issue](https://github.com/ejluv143/Examinus-academy/issues) using the format below.
 - **Hosting, accounts and data policy:** ask the School of IT office or the school IT office (see [docs/IT-REQUEST.md](docs/IT-REQUEST.md)).
-- **Security problems:** do not open a public issue. Contact the maintainer directly.
+- **Security problems:** do not open a public issue. Report them privately as described in [SECURITY.md](SECURITY.md).
 
 ## Roadmap
 
@@ -496,7 +496,11 @@ GitHub Actions runs the checks and builds the package. The workflows are in `.gi
 |---|---|---|
 | `ci.yml` | Every push to any branch, and by hand | **Code style**: Laravel Pint. **Tests**: PHP 8.3 and a MySQL 8.0 service, builds the assets, runs the Pest suite on `academy_test`. |
 | `release.yml` | A version tag (`v0.1.0`) or by hand | Builds `examinus-academy.zip`, uploads it as an artifact and, on a tag, attaches it to a GitHub release. An optional **deploy** job pushes it to the school server (see below). |
-| Dependabot | Weekly | Opens pull requests for Composer, npm, GitHub Actions and Docker updates. |
+| Dependabot | Weekly, and when a vulnerability is published | Opens pull requests for Composer, npm, GitHub Actions and Docker updates, and for security fixes. |
+| CodeQL | Every pull request, every push to `main`, and weekly | Scans the JavaScript, TypeScript and workflow files (default setup, in the repository settings). It does not support PHP. |
+| Secret scanning | Every push | Blocks a push that contains a known type of key or token. |
+
+Actions that GitHub does not publish are pinned to a full commit hash; Dependabot updates the hash.
 
 Run the same checks locally before you push:
 
