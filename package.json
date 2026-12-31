@@ -29,7 +29,7 @@
         "@fullcalendar/interaction": "^6.1.22",
         "@fullcalendar/list": "^6.1.22",
         "@fullcalendar/timegrid": "^6.1.22",
-        "@mantine/core": "^9.9.1",
+        "@mantine/core": "^9.9.2",
         "@mantine/hooks": "^9.9.1",
         "@neon/config": "^1.18.1",
         "@neon/env": "^2.1.30",
