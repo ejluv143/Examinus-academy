@@ -572,6 +572,7 @@ The runbook is tracked as [#10](https://github.com/ejluv143/Examinus-academy/iss
 - Grades, verdicts and status changes are written to an append-only audit log.
 - The app stores student names, school email, contact details and academic work, so it follows the Data Privacy Act of 2012 (RA 10173) and the school's data policy.
 - **Do not** commit `.env` files, real student data or credentials. The sample data in this repository is fictional.
+- Check the locked packages for known vulnerabilities with `composer audit --locked` and `npm audit` before a release.
 
 ## Authors and acknowledgment
 
